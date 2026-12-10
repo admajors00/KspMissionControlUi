@@ -138,6 +138,9 @@ export const CMD = {
   mapToggle: "m.toggleMapView",
   setFbW: "v.setFbW",
   setAttitude: "v.setAttitude",
+  /** pitch, yaw, roll (-1..1) and X, Y, Z translation (sign only) in one fly-by-wire update. */
+  setPYRXYZ: "v.setPitchYawRollXYZ",
+  setTranslation: "v.setTranslation",
   addNode: "o.addManeuverNode",
   removeNode: "o.removeManeuverNode",
   clearTarget: "tar.clearTarget",

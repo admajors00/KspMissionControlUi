@@ -145,89 +145,9 @@ export function StripChart(props: {
   );
 }
 
-// ---------- Attitude indicator ("8-ball") ----------
+// ---------- Attitude indicator: see ./navball.tsx ----------
 
-export function Navball(props: { heading?: number; pitch?: number; roll?: number; size?: number }) {
-  const size = props.size ?? 260;
-  const pitch = props.pitch ?? 0;
-  const roll = props.roll ?? 0;
-  const heading = props.heading ?? 0;
-  const pxPerDeg = 2.2;
-  const lines = [];
-  for (let p = -90; p <= 90; p += 10) {
-    const y = -p * pxPerDeg;
-    const w = p === 0 ? 260 : p % 30 === 0 ? 70 : 40;
-    lines.push(
-      <g key={p}>
-        <line x1={-w / 2} x2={w / 2} y1={y} y2={y} stroke={p === 0 ? "#fff" : "#e8e2cf"} strokeWidth={p === 0 ? 2 : 1} />
-        {p !== 0 && p % 30 === 0 && (
-          <>
-            <text x={w / 2 + 6} y={y + 4} fill="#e8e2cf" fontSize="11" fontFamily="Share Tech Mono">{Math.abs(p)}</text>
-            <text x={-w / 2 - 22} y={y + 4} fill="#e8e2cf" fontSize="11" fontFamily="Share Tech Mono">{Math.abs(p)}</text>
-          </>
-        )}
-      </g>,
-    );
-  }
-  const hdgTicks = [];
-  for (let d = -60; d <= 60; d += 10) {
-    const h = Math.round((heading + d) / 10) * 10;
-    const x = (h - heading) * 2.5;
-    const label = ((h % 360) + 360) % 360;
-    hdgTicks.push(
-      <g key={d} transform={`translate(${x},0)`}>
-        <line y1={0} y2={label % 30 === 0 ? 8 : 4} stroke="#ffb000" />
-        {label % 30 === 0 && (
-          <text y={20} textAnchor="middle" fill="#ffb000" fontSize="11" fontFamily="Share Tech Mono">
-            {({ 0: "N", 90: "E", 180: "S", 270: "W" } as Record<number, string>)[label] ?? label / 10}
-          </text>
-        )}
-      </g>,
-    );
-  }
-  return (
-    <svg viewBox="-140 -150 280 300" width={size} height={size * 1.07} role="img" aria-label={`Attitude: heading ${heading.toFixed(0)}, pitch ${pitch.toFixed(0)}, roll ${roll.toFixed(0)}`}>
-      <defs>
-        <clipPath id="ballclip">
-          <circle r="110" />
-        </clipPath>
-        <radialGradient id="ballshade" cx="40%" cy="35%" r="75%">
-          <stop offset="0%" stopColor="rgba(255,255,255,0.18)" />
-          <stop offset="70%" stopColor="rgba(0,0,0,0)" />
-          <stop offset="100%" stopColor="rgba(0,0,0,0.75)" />
-        </radialGradient>
-        <clipPath id="hdgclip">
-          <rect x="-80" y="-2" width="160" height="24" />
-        </clipPath>
-      </defs>
-      <circle r="124" fill="#15181a" stroke="#000" strokeWidth="4" />
-      <g clipPath="url(#ballclip)">
-        <g transform={`rotate(${-roll}) translate(0 ${pitch * pxPerDeg})`}>
-          <rect x="-300" y="-400" width="600" height="400" fill="#1e5a8c" />
-          <rect x="-300" y="0" width="600" height="400" fill="#7a4a1c" />
-          {lines}
-        </g>
-        <circle r="110" fill="url(#ballshade)" />
-      </g>
-      {/* roll scale */}
-      {[-60, -45, -30, -20, -10, 0, 10, 20, 30, 45, 60].map((a) => (
-        <line key={a} x1="0" x2="0" y1="-110" y2={a % 30 === 0 ? -122 : -117} stroke="#e8e2cf" strokeWidth="2" transform={`rotate(${a})`} />
-      ))}
-      <polygon points="0,-108 -6,-98 6,-98" fill="#ffb000" transform={`rotate(${-roll})`} />
-      {/* fixed aircraft symbol */}
-      <g stroke="#ffb000" strokeWidth="4" fill="none" strokeLinecap="round">
-        <path d="M-55 0 H-18 L-8 10 L0 0 L8 10 L18 0 H55" />
-        <circle r="3" fill="#ffb000" />
-      </g>
-      {/* heading tape */}
-      <g transform="translate(0,128)">
-        <rect x="-80" y="-2" width="160" height="24" fill="#000" stroke="#333" />
-        <g clipPath="url(#hdgclip)">{hdgTicks}</g>
-        <polygon points="0,-6 -5,-14 5,-14" fill="#ffb000" />
-      </g>
-    </svg>
-  );
-}
+export { Navball } from "./navball";
 
 // ---------- Orbit plot ----------
 

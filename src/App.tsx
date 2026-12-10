@@ -15,6 +15,7 @@ import { IncoConsole } from "./consoles/Inco";
 import { RetroConsole } from "./consoles/Retro";
 import { Kit } from "./Kit";
 import { setEditing, useLayout } from "./state/layout";
+import { setArmed, useKeyboardFlightControl, useManual } from "./state/manual";
 
 const STATIONS = [
   { id: "flight", name: "FLIGHT", sub: "OVERVIEW", C: FlightConsole },
@@ -47,6 +48,7 @@ export function App() {
     return () => disconnect();
   }, []);
   useEffect(() => localStorage.setItem("mc.crt", crt ? "1" : "0"), [crt]);
+  useKeyboardFlightControl();
 
   const active = STATIONS.find((s) => s.id === station);
   return (
@@ -74,8 +76,9 @@ export function App() {
 function TopBar(props: { onConn: () => void; crt: boolean; setCrt: (b: boolean) => void }) {
   const [met, ut, name, body, sit] = useTelemetry([K.missionTime, K.ut, K.name, K.body, K.situation]);
   const link = useMC((s) => s.link);
-  const { code } = useSignal();
+  const { code, canCommand } = useSignal();
   const editing = useLayout((s) => s.editing);
+  const keysArmed = useManual((s) => s.armed);
   return (
     <header className="topbar">
       <div className="brand">
@@ -105,6 +108,15 @@ function TopBar(props: { onConn: () => void; crt: boolean; setCrt: (b: boolean) 
         <div style={{ width: 92 }}>
           <Lamp label={link === "open" ? (code === 0 ? "AOS" : SIGNAL_TEXT[code] ?? "SIG") : "LOS"} on color={link === "open" ? (code === 0 ? "green" : "amber") : "red"} blink={link !== "open"} />
         </div>
+        <PushButton
+          label="KEYS"
+          lit={keysArmed}
+          tone="red"
+          face={keysArmed ? "red" : undefined}
+          disabled={!canCommand && !keysArmed}
+          onPress={() => setArmed(!keysArmed)}
+          title="Keyboard flight control: W/S pitch, A/D yaw, Q/E roll, I/K J/L H/N translate, Caps Lock fine, Esc safes"
+        />
         <PushButton label="LINK" onPress={props.onConn} />
         <PushButton label="LAYOUT" lit={editing} tone="amber" onPress={() => setEditing(!editing)} title="Move, resize, hide and add panels; edit data fields" />
         <PushButton label="CRT" lit={props.crt} onPress={() => props.setCrt(!props.crt)} title="Toggle scanline / flicker overlay" />
@@ -118,6 +130,9 @@ function StatusBar() {
   const hostPort = useMC((s) => s.hostPort);
   const rate = useMC((s) => s.rate);
   const last = useMC((s) => s.log[s.log.length - 1]);
+  const armed = useManual((s) => s.armed);
+  const held = useManual((s) => s.held);
+  const engaged = useManual((s) => s.engaged);
   return (
     <footer className="statusbar">
       <span>
@@ -126,7 +141,9 @@ function StatusBar() {
       <span className="ticker">
         {last ? `${last.dir === "up" ? "▲" : "◆"} ${last.text} ${last.status ? last.status.toUpperCase() : ""} ${last.detail ?? ""}` : "STANDING BY"}
       </span>
-      <span>ALT+1..8 STATIONS</span>
+      <span className={armed ? "keys-armed" : ""}>
+        {armed ? `KEYS ARMED${engaged ? " · FBW" : ""}${held.length ? " · " + held.join(" ").toUpperCase() : ""} · ESC SAFES` : "ALT+1..8 STATIONS"}
+      </span>
     </footer>
   );
 }
