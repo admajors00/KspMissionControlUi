@@ -1,0 +1,38 @@
+{
+  "name": "telemachus-mission-control",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "mock": "tsx mock/server.ts",
+    "test": "vitest run",
+    "typecheck": "tsc -b"
+  },
+  "dependencies": {
+    "@fontsource/share-tech-mono": "^5.3.1",
+    "@fontsource/stardos-stencil": "^5.3.1",
+    "@fontsource/vt323": "^5.3.1",
+    "dseg": "^0.46.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "zustand": "^5.1.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@types/ws": "^8.18.2",
+    "@vitejs/plugin-react": "^6.3.1",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2",
+    "vitest": "^5.1.2",
+    "ws": "^8.23.2"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true
+  }
+}

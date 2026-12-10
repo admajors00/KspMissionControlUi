@@ -1,0 +1,90 @@
+# MISSION CONTROL — a NASA-punk ground station for Telemachus
+
+A standalone web console for the [Telemachus](https://github.com/TeaGuild/Telemachus-1) Kerbal Space Program plugin. It streams telemetry and sends commands to the spacecraft over Telemachus's `/datalink` WebSocket. It's styled after an Apollo-era Mission Control console: CRT phosphor screens, seven-segment readouts, caution and warning lamps, and guarded switches.
+
+## Quick start
+
+```bash
+npm install
+npm run mock      # fake Telemachus on ws://localhost:8085/datalink (toy ascent sim)
+npm run dev       # http://localhost:5173
+```
+
+In the mock, open **CAPCOM** or **BOOSTER**, lift the STAGE guard and flip the switch, then push the throttle to FULL.
+
+To fly for real, start KSP with Telemachus installed and put a vessel with a powered, active Telemachus antenna on the pad. Then click **LINK** and enter `host:port` (the default is `localhost:8085`).
+
+Other scripts:
+
+- `npm test`: Vitest unit tests (protocol client, formatters).
+- `npm run build`: builds static files into `dist/`, using relative paths. You can host them anywhere or open them from a file share.
+
+## Stations
+
+| Tab | Role | Highlights |
+|---|---|---|
+| FLIGHT | Overview | Altitude, velocity, Ap/Pe, strip charts, caution and warning panel, camera feed, STAGE and ABORT |
+| CAPCOM | Command | SAS, RCS, gear, brakes, lights, AG1–10, uplink/downlink log, raw command line, critical commands (quicksave/quickload/revert) |
+| BOOSTER | Propulsion | Throttle lever, ΔV and per-stage table, mass, consumables gauges |
+| GUIDO | Guidance | Attitude indicator, SAS mode rotary switch, MechJeb SmartASS, armed fly-by-wire |
+| FIDO | Flight dynamics | Orbital elements, orbit plot, target, maneuver node uplink and delete |
+| EECOM | Environment | Pressures, temperatures, thermal margins, EC, crew |
+| RETRO | Time and landing | MET/UT clocks, time-warp rotary switch, pause, impact prediction |
+| INCO | Comms and API | Link state, downlink rate, CommNet, `a.mods`, live `a.api` catalog with a click-to-watch list |
+
+Keyboard shortcuts:
+
+- `Alt+1…8` switches stations.
+- With a camera monitor focused: `←`/`→` cycle sources, `1`–`9` pick one.
+- With the throttle lever focused: `↑`/`↓` (hold Shift for fine steps), `Z` for full, `X` for cut.
+- While fly-by-wire is armed: `W/S`, `A/D`, `Q/E`.
+
+`#/kit` opens a living style sheet of every console part.
+
+## Customizing the layout
+
+Click **LAYOUT** in the top bar to edit the open station. Out of the box every station looks as shipped; your changes are saved in this browser (`localStorage`, key `mc.layout.v1`).
+
+- **Move** a panel by dragging its nameplate onto another panel, or with ◀ ▶.
+- **Resize** with − / + (width in grid columns, 3–12).
+- **Hide** with ✕. Hidden panels are listed in the edit bar; click one to bring it back. ✕ deletes panels you added.
+- **Edit fields** with ✎ on data panels (FLIGHT summary and trajectory, EECOM atmosphere, RETRO landing prediction, and any panel you add). In the editor you can reorder fields, change labels, formats, units and alarm limits, switch a field between big readout, readout, list row, strip chart and bar gauge, and add any Telemachus key. The key picker lists the curated keys plus the live `a.api` catalog when linked. **RESET TO DEFAULT** restores the shipped fields.
+- **Add panels**: **+ DATA PANEL**, **+ STRIP CHART** or **+ CAMERA** (a second monitor can watch a different camera).
+- **RESET STATION** restores one station; **EXPORT / IMPORT** copies the whole layout as JSON (back it up, move it to another PC, or reset everything).
+
+## How it talks to Telemachus
+
+- **Everything goes over the WebSocket** `ws://host:port/datalink`. Telemachus doesn't check the origin of WebSocket connections, so this standalone app needs no plugin config changes. Subscriptions are sent as `{"+":[…], "-":[…], "rate":ms}`, and commands as `{"run":["f.stage"]}`.
+- **Command results:** a command resolves with the value from the next push that carries it. `f.*` and `mj.*` actions reply with a `p.paused`-style code (0 = OK). The CAPCOM log shows each command as ACK or NAK with the reason.
+- **Toggles send an explicit state.** For example, `f.sas[true]` is computed from live `v.sasValue`, so network lag can't cause a double toggle.
+- **`p.paused` codes** (1 paused, 2 no power, 3 antenna off, 4 no antenna, 5 not in flight) light annunciators and inhibit flight controls. Time warp and pause stay available.
+- **Guarded commands:** STAGE, ABORT, QUICKSAVE, QUICKLOAD and REVERT sit behind a two-step cover-and-switch. ABORT, QUICKLOAD and REVERT also need a second flip within 2 s. On the raw command line, these commands need a second **CONFIRM** press.
+- **Cameras:** `/telemachus/cameras/<name>` snapshots load through an `<img>` tag, double-buffered so a refresh or a source switch never flashes black. Each monitor has a source switcher (buttons, ◀ ▶, or a menu when there are more than six cameras) and a frame-rate selector (0.5–4 FPS); its choice is remembered. The camera list is re-read every 10 s, so hull cams that come online show up. The list endpoint sends no CORS headers unless `ALLOWED_ORIGINS` includes this page, so a cross-origin page may only see `TelemachusFlightCamera`; add other cameras by name with **+ CAM**.
+- **Strip charts** plot against arrival time, not game UT, so pause, time warp and revert/quickload can't scramble them. A trace starts at the left edge and fills to the right; once the 120 s window is full it scrolls smoothly, newest sample at the right edge. A loss of signal over 3 s leaves a gap in the trace, and a backwards UT jump (revert/quickload) starts a fresh trace.
+
+### Running KSP on another machine
+
+In `GameData/Telemachus/Plugins/PluginData/Telemachus/config.xml`:
+
+- Leave `IPADDRESS` at its default (any interface), or set it to the LAN IP.
+- Open TCP port `8085` in the firewall.
+- (Optional) Set `ALLOWED_ORIGINS` to this app's origin, e.g. `http://192.168.1.20:5173`. That lets the camera *list* load cross-origin. Nothing else needs it.
+
+## Mock server
+
+`mock/server.ts` speaks the same protocol: `+`, `-`, `rate` and `run`, plus `unknown` for unrecognized keys. It flies a three-stage 2D ascent around Kerbin. It also serves three SVG "cameras" (`TelemachusFlightCamera`, `NoseCam`, `EngineCam`) for testing the switcher, and a mock `a.api` list.
+
+To emulate signal states, type `0`–`5` and Enter in its terminal, or call `GET /mock/paused/<code>`.
+
+## Layout
+
+```
+src/api/        protocol types, key catalog, WebSocket client (TelemachusClient), cameras
+src/state/      zustand store, useTelemetry hooks, command log, ring buffers for charts, layout + camera stores
+src/ui/         theme.css, panel, seven-segment, lamps, guarded switch, rotary, throttle, charts, navball, orbit plot,
+                camera monitor, StationGrid (layout editing), data panels + field editor
+src/consoles/   the eight MCC stations
+mock/           Node mock of the Telemachus datalink
+```
+
+Fonts: DSEG7/DSEG14 (SIL OFL), VT323, Share Tech Mono and Stardos Stencil (all via npm, all self-hosted in the build).
