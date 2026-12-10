@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import type { Axes } from "../state/manual";
-import { Basis, angleDelta, attitudeBasis, dirFromLatLon, project } from "./navballMath";
+import { Basis, NavMarker, angleDelta, basisFromTelemachus, dirFromLatLon, project } from "./navballMath";
 
 const RES = 240; // internal pixel size of the shaded ball; scaled up to fit
 const SKY = [58, 128, 196];
@@ -76,15 +76,31 @@ interface Att {
 
 /**
  * KSP-style navball: a gimbal ball that turns about all three axes. The centre is where the nose points; the
- * yellow chevron stays fixed, like the vessel marker in KSP. Optional `input` drives the control-input gauges
- * (pitch left, yaw below, roll above), as KSP shows them around its navball.
+ * yellow chevron stays fixed, like the vessel marker in KSP. Angles are Telemachus's n.heading / n.pitch /
+ * n.roll (roll positive = left wing down). Optional `input` drives the control-input gauges (pitch left, yaw
+ * below, roll above); `markers` draws prograde/normal/radial markers; `speed` adds KSP's speed readout.
  */
-export function Navball(props: { heading?: number; pitch?: number; roll?: number; size?: number; input?: Axes }) {
+export function Navball(props: {
+  heading?: number;
+  pitch?: number;
+  roll?: number;
+  size?: number;
+  input?: Axes;
+  markers?: NavMarker[];
+  speed?: { mode: string; value?: number };
+}) {
   const size = props.size ?? 260;
   const canvas = useRef<HTMLCanvasElement>(null);
   const target = useRef<Att>({ heading: 0, pitch: 0, roll: 0 });
   target.current = { heading: props.heading ?? 0, pitch: props.pitch ?? 0, roll: props.roll ?? 0 };
   const ball = size * 0.8;
+  const markers = useRef<{ list: NavMarker[]; ver: number }>({ list: [], ver: 0 });
+  const sig = (props.markers ?? []).map((m) => `${m.kind}:${m.dir.map((x) => x.toFixed(3)).join(",")}`).join("|");
+  const lastSig = useRef("");
+  if (sig !== lastSig.current) {
+    lastSig.current = sig;
+    markers.current = { list: props.markers ?? [], ver: markers.current.ver + 1 };
+  }
 
   useEffect(() => {
     const c = canvas.current!;
@@ -95,6 +111,7 @@ export function Navball(props: { heading?: number; pitch?: number; roll?: number
     const cur: Att = { ...target.current };
     let last = performance.now();
     let drawn: Att | null = null;
+    let drawnVer = -1;
     let raf = 0;
 
     const draw = () => {
@@ -104,7 +121,7 @@ export function Navball(props: { heading?: number; pitch?: number; roll?: number
         c.width = c.height = px;
         drawn = null;
       }
-      const b = attitudeBasis(cur.heading, cur.pitch, cur.roll);
+      const b = basisFromTelemachus(cur.heading, cur.pitch, cur.roll);
       shadeBall(img, b);
       octx.putImageData(img, 0, 0);
       const g = c.getContext("2d")!;
@@ -116,8 +133,10 @@ export function Navball(props: { heading?: number; pitch?: number; roll?: number
       g.imageSmoothingEnabled = true;
       g.drawImage(off, 0, 0, px, px);
       drawLabels(g, b, px, dpr);
+      drawMarkers(g, b, px, dpr, markers.current.list);
       g.restore();
       drawn = { ...cur };
+      drawnVer = markers.current.ver;
     };
 
     const loop = (now: number) => {
@@ -134,7 +153,8 @@ export function Navball(props: { heading?: number; pitch?: number; roll?: number
         drawn &&
         Math.abs(angleDelta(drawn.heading, cur.heading)) < 0.02 &&
         Math.abs(drawn.pitch - cur.pitch) < 0.02 &&
-        Math.abs(angleDelta(drawn.roll, cur.roll)) < 0.02
+        Math.abs(angleDelta(drawn.roll, cur.roll)) < 0.02 &&
+        drawnVer === markers.current.ver
       )
         return;
       draw();
@@ -146,7 +166,7 @@ export function Navball(props: { heading?: number; pitch?: number; roll?: number
 
   const hdg = Math.round((((props.heading ?? 0) % 360) + 360) % 360);
   const inp = props.input;
-  const H = size * 1.1;
+  const H = size * (props.speed ? 1.2 : 1.1);
   const cx = size / 2;
   const cy = size * 0.1 + size / 2;
   const R = ball / 2;
@@ -171,6 +191,17 @@ export function Navball(props: { heading?: number; pitch?: number; roll?: number
           </text>
           <path d={`M -6 ${13} L 0 ${20} L 6 ${13}`} fill="#ffb000" />
         </g>
+        {props.speed && (
+          <g transform={`translate(${cx},${H - size * 0.035})`}>
+            <rect x={-62} y={-12} width={124} height={22} rx={3} fill="#050505" stroke="#3b4145" />
+            <text x={-56} y={4} fill="#ffb000" fontSize="11" fontFamily="Share Tech Mono, monospace">
+              {props.speed.mode}
+            </text>
+            <text x={56} y={5} textAnchor="end" fill="#7fd96a" fontSize="14" fontFamily="DSEG7, monospace">
+              {props.speed.value === undefined || !Number.isFinite(props.speed.value) ? "----" : props.speed.value.toFixed(1)}
+            </text>
+          </g>
+        )}
         {/* fixed vessel marker (KSP's yellow chevron) */}
         <g transform={`translate(${cx},${cy})`} stroke="#ffb000" strokeWidth={size / 70} fill="none" strokeLinecap="round" strokeLinejoin="round">
           <path d={`M ${-R * 0.42} 0 H ${-R * 0.16} L 0 ${R * 0.14} L ${R * 0.16} 0 H ${R * 0.42}`} />
@@ -233,5 +264,105 @@ function drawLabels(g: CanvasRenderingContext2D, b: Basis, px: number, dpr: numb
   }
   for (const lon of [0, 90, 180, 270]) {
     for (const lat of [-60, -30, 30, 60]) put(lat, lon + 4, String(Math.abs(lat)), 10, "#f2f2ea");
+  }
+}
+
+const MARKER_COLOR: Record<NavMarker["kind"], string> = {
+  prograde: "#d6e43a",
+  retrograde: "#d6e43a",
+  normal: "#d65cf0",
+  antinormal: "#d65cf0",
+  radialOut: "#46d6ea",
+  radialIn: "#46d6ea",
+};
+
+/** KSP's marker glyphs, drawn flat at each marker's spot on the visible face of the ball. */
+function drawMarkers(g: CanvasRenderingContext2D, b: Basis, px: number, dpr: number, list: NavMarker[]) {
+  const R = px / 2;
+  const s = px * 0.05; // glyph radius
+  for (const m of list) {
+    const p = project(b, m.dir);
+    if (p.z < 0.05) continue; // behind the ball
+    const x = R + p.x * R, y = R - p.y * R;
+    g.save();
+    g.translate(x, y);
+    g.globalAlpha = Math.min(1, p.z * 4);
+    g.lineCap = "round";
+    g.lineJoin = "round";
+    const color = MARKER_COLOR[m.kind];
+    const stroke = (w: number, path: () => void) => {
+      // dark outline first so the glyph reads on both sky and ground
+      g.beginPath();
+      path();
+      g.strokeStyle = "rgba(0,0,0,0.75)";
+      g.lineWidth = w + 2.5 * dpr;
+      g.stroke();
+      g.beginPath();
+      path();
+      g.strokeStyle = color;
+      g.lineWidth = w;
+      g.stroke();
+    };
+    const w = 2.2 * dpr;
+    const ring = () => g.arc(0, 0, s * 0.55, 0, Math.PI * 2);
+    const spoke = (a: number, r0: number, r1: number) => {
+      g.moveTo(Math.cos(a) * r0, Math.sin(a) * r0);
+      g.lineTo(Math.cos(a) * r1, Math.sin(a) * r1);
+    };
+    const dotAt = () => {
+      g.beginPath();
+      g.arc(0, 0, 1.8 * dpr, 0, Math.PI * 2);
+      g.fillStyle = color;
+      g.fill();
+    };
+    switch (m.kind) {
+      case "prograde": // circle, centre dot, ticks up / left / right
+        stroke(w, () => {
+          ring();
+          for (const a of [-Math.PI / 2, Math.PI, 0]) spoke(a, s * 0.55, s);
+        });
+        dotAt();
+        break;
+      case "retrograde": // circle with an X, ticks down-left / down-right / up
+        stroke(w, () => {
+          ring();
+          for (const a of [Math.PI / 4, (3 * Math.PI) / 4, (5 * Math.PI) / 4, (7 * Math.PI) / 4]) spoke(a, 0, s * 0.55);
+          for (const a of [(3 * Math.PI) / 4, Math.PI / 4, -Math.PI / 2]) spoke(a, s * 0.55, s);
+        });
+        break;
+      case "normal": // triangle with a centre dot
+      case "antinormal": {
+        // anti-normal: same triangle with spokes from its corners
+        const tri = () => {
+          for (let i = 0; i < 3; i++) {
+            const a = -Math.PI / 2 + (i * 2 * Math.PI) / 3;
+            const fx = Math.cos(a) * s * 0.62, fy = Math.sin(a) * s * 0.62;
+            if (i === 0) g.moveTo(fx, fy);
+            else g.lineTo(fx, fy);
+          }
+          g.closePath();
+        };
+        stroke(w, () => {
+          tri();
+          if (m.kind === "antinormal") for (let i = 0; i < 3; i++) spoke(-Math.PI / 2 + (i * 2 * Math.PI) / 3, s * 0.62, s * 1.05);
+        });
+        if (m.kind === "normal") dotAt();
+        break;
+      }
+      case "radialOut": // circle with four spokes pointing out
+        stroke(w, () => {
+          ring();
+          for (let i = 0; i < 4; i++) spoke(Math.PI / 4 + (i * Math.PI) / 2, s * 0.55, s);
+        });
+        dotAt();
+        break;
+      case "radialIn": // circle with four spokes pointing in
+        stroke(w, () => {
+          ring();
+          for (let i = 0; i < 4; i++) spoke(Math.PI / 4 + (i * Math.PI) / 2, s * 0.15, s * 0.55);
+        });
+        break;
+    }
+    g.restore();
   }
 }

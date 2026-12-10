@@ -32,3 +32,48 @@ describe("navball geometry", () => {
     expect(angleDelta(10, 350)).toBe(-20);
   });
 });
+
+import { basisFromTelemachus, navMarkers } from "./navballMath";
+
+describe("Telemachus roll convention", () => {
+  it("shows east on the right of the ball for a rocket on the pad (KSP reports roll -90)", () => {
+    // VAB rocket on the pad: heading 90, pitch 90, Telemachus roll -90; KSP's D key (yaw right) tips it east.
+    const b = basisFromTelemachus(90, 90, -90);
+    const east = project(b, [0, 1, 0]);
+    expect(east.x).toBeGreaterThan(0.99);
+    // and screen-up (the vessel's top) points south: N sits at the bottom of the ball
+    expect(project(b, [1, 0, 0]).y).toBeLessThan(-0.99);
+  });
+});
+
+describe("navball markers", () => {
+  const R = 600000 + 80000;
+  // KSP orbit frame: z = spin axis. Equatorial, eastward circular orbit at 80 km.
+  const pos: [number, number, number] = [R, 0, 0];
+  const vel: [number, number, number] = [0, 2279, 0];
+  const find = (ms: ReturnType<typeof navMarkers>, k: string) => ms.find((m) => m.kind === k)!.dir;
+
+  it("puts orbital prograde due east on the horizon, normal north, radial out at the zenith", () => {
+    const ms = navMarkers(pos, vel, "ORB");
+    const pro = latLon(find(ms, "prograde"));
+    near(pro.lat, 0);
+    near(pro.lon, 90);
+    const nrm = latLon(find(ms, "normal"));
+    near(nrm.lat, 0);
+    near(nrm.lon, 0);
+    near(latLon(find(ms, "radialOut")).lat, 90);
+    near(latLon(find(ms, "radialIn")).lat, -90);
+    near(latLon(find(ms, "antinormal")).lon, 180);
+  });
+
+  it("removes the ground's rotation in surface mode", () => {
+    // sitting on the equator: orbital velocity is exactly the surface rotation, so no surface prograde
+    const rot = 21549.425;
+    const ground: [number, number, number] = [0, (2 * Math.PI * 600000) / rot, 0];
+    const ms = navMarkers([600000, 0, 0], ground, "SRF", rot);
+    expect(ms.find((m) => m.kind === "prograde")).toBeUndefined();
+    // climbing straight up at 100 m/s while riding the ground: surface prograde is the zenith
+    const up = navMarkers([600000, 0, 0], [100, ground[1], 0], "SRF", rot);
+    near(latLon(find(up, "prograde")).lat, 90);
+  });
+});

@@ -2,6 +2,7 @@ import { CMD, K, MECHJEB, SAS_MODES, SAS_SHORT } from "../api/keys";
 import { action, asBool, asNumber } from "../api/protocol";
 import { send, useSignal, useTelemetry } from "../state/store";
 import { Axes, setArmed, setSlider, useManual } from "../state/manual";
+import { useNavMarkers } from "../ui/useNavMarkers";
 import { Lamp, Panel, PushButton, Rotary, SevenSeg } from "../ui/components";
 import { Navball } from "../ui/instruments";
 import { fmtNum } from "../ui/format";
@@ -14,11 +15,27 @@ export function GuidoConsole() {
   const mj = typeof mods === "object" && mods && !Array.isArray(mods) && asBool(mods.mechjeb) === true;
   const mode = typeof sasMode === "string" ? sasMode : undefined;
   const manualOut = useManual((s) => s.output);
+  const nav = useNavMarkers();
   return (
     <StationGrid station="guido">
       <Panel title="FLIGHT DIRECTOR / ATTITUDE INDICATOR" className="span-5">
         <div style={{ display: "grid", placeItems: "center" }}>
-          <Navball heading={asNumber(hdg)} pitch={asNumber(pitch)} roll={asNumber(roll)} size={300} input={manualOut} />
+          <Navball
+            heading={asNumber(hdg)}
+            pitch={asNumber(pitch)}
+            roll={asNumber(roll)}
+            size={300}
+            input={manualOut}
+            markers={nav.markers}
+            speed={nav.speed}
+          />
+          <div className="nav-mode" role="group" aria-label="Navball speed mode">
+            {(["AUTO", "SRF", "ORB"] as const).map((m) => (
+              <button key={m} className={`cam-btn ${nav.mode === m ? "on" : ""}`} aria-pressed={nav.mode === m} onClick={() => nav.setMode(m)}>
+                {m === "AUTO" ? "AUTO" : m === "SRF" ? "SURFACE" : "ORBIT"}
+              </button>
+            ))}
+          </div>
         </div>
         <div className="row">
           <SevenSeg label="HDG" value={fmtNum(asNumber(hdg), 1)} unit="°" tone="green" />

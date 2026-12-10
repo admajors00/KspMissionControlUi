@@ -19,6 +19,9 @@ export const K = {
   surfaceSpeed: "v.surfaceSpeed",
   verticalSpeed: "v.verticalSpeed",
   orbitalVelocity: "v.obtSpeed",
+  /** Orbit-frame state vectors (KSP "zup": z = spin axis), for navball markers. */
+  orbitPos: "o.pos",
+  orbitVel: "o.vel",
   geeForce: "v.geeForce",
   mass: "v.mass",
   mach: "v.mach",

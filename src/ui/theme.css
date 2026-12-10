@@ -375,6 +375,8 @@ button { font: inherit; color: inherit; }
 
 /* ---------- Navball ---------- */
 .navball { position: relative; flex: none; }
+.nav-mode { display: flex; gap: 6px; margin-top: 6px; }
+.nav-mode .cam-btn.on { background: linear-gradient(#5a4200, #2e2100); color: var(--amber); box-shadow: 0 2px 0 #000, 0 0 8px rgba(255,176,0,0.35); }
 
 /* ---------- Keyboard flight control ---------- */
 .keypad { display: flex; flex-direction: column; gap: 4px; }
