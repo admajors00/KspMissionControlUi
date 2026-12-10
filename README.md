@@ -21,7 +21,6 @@ A standalone web console for the [Telemachus](https://github.com/TeaGuild/Telema
 
 ```bash
 npm install
-npm run mock      # fake Telemachus on ws://localhost:8085/datalink (toy ascent sim)
 npm run dev       # http://localhost:5173
 ```
 
