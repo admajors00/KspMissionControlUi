@@ -373,6 +373,24 @@ button { font: inherit; color: inherit; }
 .modal { width: min(460px, 92vw); }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
+/* ---------- Navball ---------- */
+.navball { position: relative; flex: none; }
+
+/* ---------- Keyboard flight control ---------- */
+.keypad { display: flex; flex-direction: column; gap: 4px; }
+.keypad-row { display: flex; gap: 4px; }
+.key {
+  width: 52px; height: 46px; border-radius: 5px; border: 2px solid #000; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: linear-gradient(#3a4044, #23282b); box-shadow: 0 3px 0 #000; color: #c9cfcb; font-family: var(--tech);
+}
+.key b { font-size: 16px; line-height: 1; }
+.key span { font-size: 8px; letter-spacing: 0.5px; color: #8b938e; margin-top: 3px; }
+.key.safe { opacity: 0.45; }
+.key.down { background: linear-gradient(#7a5200, #3d2900); color: var(--amber); box-shadow: 0 1px 0 #000, 0 0 12px rgba(255,176,0,0.5); transform: translateY(2px); }
+.key.down span { color: var(--amber); }
+.key.gap { visibility: hidden; }
+.statusbar .keys-armed { color: var(--red); text-shadow: 0 0 6px rgba(255,59,47,0.6); }
+
 /* ---------- Camera switcher ---------- */
 .cam-feed:focus-visible { outline: 2px solid var(--amber); outline-offset: 4px; }
 .camera img { position: absolute; inset: 0; }

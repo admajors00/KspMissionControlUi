@@ -27,7 +27,7 @@ Other scripts:
 | FLIGHT | Overview | Altitude, velocity, Ap/Pe, strip charts, caution and warning panel, camera feed, STAGE and ABORT |
 | CAPCOM | Command | SAS, RCS, gear, brakes, lights, AG1–10, uplink/downlink log, raw command line, critical commands (quicksave/quickload/revert) |
 | BOOSTER | Propulsion | Throttle lever, ΔV and per-stage table, mass, consumables gauges |
-| GUIDO | Guidance | Attitude indicator, SAS mode rotary switch, MechJeb SmartASS, armed fly-by-wire |
+| GUIDO | Guidance | KSP-style navball, SAS mode rotary switch, MechJeb SmartASS, keyboard/fly-by-wire manual control |
 | FIDO | Flight dynamics | Orbital elements, orbit plot, target, maneuver node uplink and delete |
 | EECOM | Environment | Pressures, temperatures, thermal margins, EC, crew |
 | RETRO | Time and landing | MET/UT clocks, time-warp rotary switch, pause, impact prediction |
@@ -38,7 +38,20 @@ Keyboard shortcuts:
 - `Alt+1…8` switches stations.
 - With a camera monitor focused: `←`/`→` cycle sources, `1`–`9` pick one.
 - With the throttle lever focused: `↑`/`↓` (hold Shift for fine steps), `Z` for full, `X` for cut.
-- While fly-by-wire is armed: `W/S`, `A/D`, `Q/E`.
+- **Keyboard flight control** (arm with **KEYS** in the top bar or in GUIDO; works on every station). Keys match KSP's defaults:
+
+  | Keys | Action |
+  |---|---|
+  | `W` / `S` | pitch down / up |
+  | `A` / `D` | yaw left / right |
+  | `Q` / `E` | roll left / right |
+  | `I` / `K` | translate down / up |
+  | `J` / `L` | translate left / right |
+  | `H` / `N` | translate forward / back |
+  | `Caps Lock` | fine control (25 % rotation), like KSP |
+  | `Esc` | safe the keyboard |
+
+  Inputs go out as `v.setPitchYawRollXYZ` about 10 times a second. Fly-by-wire (`v.setFbW`) engages only while a key or GUIDO slider is active, then hands control back to the pilot in KSP. Rotation eases in like KSP's key input; translation is on/off per axis (Telemachus applies only the sign) and needs RCS on. Keys are ignored while you type in a field or hold Ctrl/Alt; the keyboard safes itself if the uplink drops.
 
 `#/kit` opens a living style sheet of every console part.
 
@@ -93,7 +106,7 @@ To emulate signal states, type `0`–`5` and Enter in its terminal, or call `GET
 ```
 src/api/        protocol types, key catalog, WebSocket client (TelemachusClient), cameras
 src/state/      zustand store, useTelemetry hooks, command log, ring buffers for charts, layout + camera stores
-src/ui/         theme.css, panel, seven-segment, lamps, guarded switch, rotary, throttle, charts, navball, orbit plot,
+src/ui/         theme.css, panel, seven-segment, lamps, guarded switch, rotary, throttle, charts, navball (canvas gimbal ball), orbit plot,
                 camera monitor, StationGrid (layout editing), data panels + field editor
 src/consoles/   the eight MCC stations
 mock/           Node mock of the Telemachus datalink

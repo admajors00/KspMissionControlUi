@@ -126,7 +126,11 @@ function step(dt: number) {
   if (s.sasMode === "Prograde" && s.sas) s.pitch = flightPathAngle();
   else if (s.fbw) s.pitch = Math.max(-90, Math.min(90, s.pitch + s.att[0] * 20 * dt));
   else if (s.launched) s.pitch = autoPitch;
-  s.roll += ((s.fbw ? s.att[2] * 30 : 0) - s.roll * 0.5) * dt;
+  // fly-by-wire: pitch/yaw/roll rates up to 20/20/30 deg/s; without input the mock's "SAS" levels the wings
+  if (s.fbw) {
+    s.heading = (s.heading + s.att[1] * 20 * dt + 360) % 360;
+    s.roll = ((s.roll + s.att[2] * 30 * dt + 540) % 360) - 180;
+  } else s.roll += -s.roll * 0.5 * dt;
 
   let ax = 0, ay = 0;
   let burning = 0;
@@ -346,8 +350,15 @@ function act(key: string, args: string[]): unknown {
     case "t.quickSave": return false;
     case "t.quickLoad": case "t.revertToLaunch": case "t.revertToEditor": reset(); return false;
     case "m.toggleMapView": return false;
-    case "v.setFbW": s.fbw = Number(args[0]) === 1; return false;
-    case "v.setAttitude": s.att = args.map(Number); return false;
+    case "v.setFbW": s.fbw = Number(args[0]) === 1; return 0;
+    case "v.setAttitude": s.att = args.map(Number); return 0;
+    case "v.setPitchYawRollXYZ": {
+      const v = args.map(Number);
+      s.att = v.slice(0, 3);
+      if (v.slice(3).some((x) => x !== 0)) console.log(`  ▲ RCS translate X=${v[3]} Y=${v[4]} Z=${v[5]}`);
+      return 0;
+    }
+    case "v.setTranslation": return 0;
     case "o.addManeuverNode": s.nodes.push({ UT: Number(args[0]), dv: [Number(args[1]), Number(args[2]), Number(args[3])] }); s.nodes.sort((a, b) => a.UT - b.UT); return null;
     case "o.removeManeuverNode": s.nodes.splice(Number(args[0]), 1); return null;
     case "tar.clearTarget": return false;

@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from "react";
 import { CMD, K, MECHJEB, SAS_MODES, SAS_SHORT } from "../api/keys";
 import { action, asBool, asNumber } from "../api/protocol";
-import { getClient, send, useSignal, useTelemetry } from "../state/store";
-import { Panel, PushButton, Rotary, SevenSeg } from "../ui/components";
+import { send, useSignal, useTelemetry } from "../state/store";
+import { Axes, setArmed, setSlider, useManual } from "../state/manual";
+import { Lamp, Panel, PushButton, Rotary, SevenSeg } from "../ui/components";
 import { Navball } from "../ui/instruments";
 import { fmtNum } from "../ui/format";
 import { SystemToggle } from "./common";
@@ -13,11 +13,12 @@ export function GuidoConsole() {
   const [hdg, pitch, roll, sasMode, mods] = useTelemetry([K.heading, K.pitch, K.roll, K.sasMode, K.mods]);
   const mj = typeof mods === "object" && mods && !Array.isArray(mods) && asBool(mods.mechjeb) === true;
   const mode = typeof sasMode === "string" ? sasMode : undefined;
+  const manualOut = useManual((s) => s.output);
   return (
     <StationGrid station="guido">
       <Panel title="FLIGHT DIRECTOR / ATTITUDE INDICATOR" className="span-5">
         <div style={{ display: "grid", placeItems: "center" }}>
-          <Navball heading={asNumber(hdg)} pitch={asNumber(pitch)} roll={asNumber(roll)} size={300} />
+          <Navball heading={asNumber(hdg)} pitch={asNumber(pitch)} roll={asNumber(roll)} size={300} input={manualOut} />
         </div>
         <div className="row">
           <SevenSeg label="HDG" value={fmtNum(asNumber(hdg), 1)} unit="°" tone="green" />
@@ -56,97 +57,94 @@ export function GuidoConsole() {
         )}
       </Panel>
 
-      <Panel title="MANUAL ATTITUDE — FLY-BY-WIRE" className="span-12" hazard>
-        <FlyByWire enabled={canCommand} />
+      <Panel title="MANUAL CONTROL — KEYBOARD / FLY-BY-WIRE" className="span-12" hazard>
+        <ManualControl enabled={canCommand} />
       </Panel>
     </StationGrid>
   );
 }
 
-/** Armed-only stick: drives v.setAttitude while armed, always releases with v.setFbW[0]. */
-function FlyByWire({ enabled }: { enabled: boolean }) {
-  const [armed, setArmed] = useState(false);
-  const [att, setAtt] = useState({ p: 0, y: 0, r: 0 });
-  const attRef = useRef(att);
-  attRef.current = att;
+const KEY_ROWS: [string, string][][] = [
+  [["Q", "ROLL L"], ["W", "PITCH DN"], ["E", "ROLL R"], ["", ""], ["", ""], ["I", "DOWN"], ["", ""]],
+  [["A", "YAW L"], ["S", "PITCH UP"], ["D", "YAW R"], ["", ""], ["J", "LEFT"], ["K", "UP"], ["L", "RIGHT"]],
+  [["", ""], ["", ""], ["", ""], ["", ""], ["H", "FWD"], ["N", "BACK"], ["", ""]],
+];
 
-  useEffect(() => {
-    if (!armed) return;
-    void send(action(CMD.setFbW, 1));
-    const t = setInterval(() => {
-      const { p, y, r } = attRef.current;
-      // high-rate stick input bypasses the log to keep it readable
-      void getClient()?.run(action(CMD.setAttitude, p.toFixed(2), y.toFixed(2), r.toFixed(2)));
-    }, 150);
-    const release = () => getClient()?.run(action(CMD.setFbW, 0));
-    window.addEventListener("beforeunload", release);
-    return () => {
-      clearInterval(t);
-      window.removeEventListener("beforeunload", release);
-      void send(action(CMD.setFbW, 0));
-    };
-  }, [armed]);
+/** Keyboard / mouse manual control through Telemachus fly-by-wire (see state/manual.ts). */
+function ManualControl({ enabled }: { enabled: boolean }) {
+  const armed = useManual((s) => s.armed);
+  const engaged = useManual((s) => s.engaged);
+  const held = useManual((s) => s.held);
+  const fine = useManual((s) => s.fine);
+  const sliders = useManual((s) => s.sliders);
+  const out = useManual((s) => s.output);
 
-  useEffect(() => {
-    if (!enabled) setArmed(false);
-  }, [enabled]);
-
-  useEffect(() => {
-    if (!armed) return;
-    const keys: Record<string, [keyof typeof att, number]> = {
-      w: ["p", 1], s: ["p", -1], a: ["y", -1], d: ["y", 1], q: ["r", -1], e: ["r", 1],
-    };
-    const down = (e: KeyboardEvent) => {
-      const m = keys[e.key.toLowerCase()];
-      if (!m || (e.target as HTMLElement)?.tagName === "INPUT") return;
-      setAtt((a) => ({ ...a, [m[0]]: m[1] }));
-    };
-    const up = (e: KeyboardEvent) => {
-      const m = keys[e.key.toLowerCase()];
-      if (m) setAtt((a) => ({ ...a, [m[0]]: 0 }));
-    };
-    window.addEventListener("keydown", down);
-    window.addEventListener("keyup", up);
-    return () => {
-      window.removeEventListener("keydown", down);
-      window.removeEventListener("keyup", up);
-    };
-  }, [armed]);
-
-  const axis = (k: "p" | "y" | "r", label: string) => (
+  const slider = (k: keyof Axes, label: string, step = 0.05) => (
     <label className="field" style={{ flex: 1 }}>
-      {label} {att[k].toFixed(2)}
+      {label} {out[k].toFixed(2)}
       <input
         type="range"
         min={-1}
         max={1}
-        step={0.05}
-        value={att[k]}
+        step={step}
+        value={sliders[k]}
         disabled={!armed}
-        onChange={(e) => setAtt((a) => ({ ...a, [k]: Number(e.target.value) }))}
-        onPointerUp={() => setAtt((a) => ({ ...a, [k]: 0 }))}
+        onChange={(e) => setSlider(k, Number(e.target.value))}
+        onPointerUp={() => setSlider(k, 0)}
+        onKeyUp={() => setSlider(k, 0)}
       />
     </label>
   );
 
   return (
-    <div className="row" style={{ alignItems: "center" }}>
-      <div style={{ flex: "0 0 160px" }}>
+    <div className="row" style={{ alignItems: "flex-start" }}>
+      <div className="panel-body" style={{ flex: "0 0 190px" }}>
         <PushButton
-          label={armed ? "FBW ARMED — DISARM" : "ARM FLY-BY-WIRE"}
+          label={armed ? "KEYS ARMED — SAFE" : "ARM KEYBOARD"}
           lit={armed}
           tone="red"
           face={armed ? "red" : undefined}
           disabled={!enabled}
-          onPress={() => setArmed((a) => !a)}
+          onPress={() => setArmed(!armed)}
+          title="Esc also safes the keyboard"
         />
+        <div className="annunciators" style={{ gridTemplateColumns: "1fr 1fr" }}>
+          <Lamp label="FBW" on={engaged} color="red" title="Fly-by-wire overriding pilot input (only while there is input)" />
+          <Lamp label="FINE" on={armed && fine} color="amber" title="Caps Lock: fine control, 25% rotation" />
+        </div>
       </div>
-      {axis("p", "PITCH (W/S)")}
-      {axis("y", "YAW (A/D)")}
-      {axis("r", "ROLL (Q/E)")}
-      <p className="dim" style={{ flex: "0 0 220px", margin: 0, fontSize: 11 }}>
-        OVERRIDES PILOT INPUT WHILE ARMED. SLIDERS SPRING TO CENTER ON RELEASE. RELEASED ON DISARM / TAB CLOSE.
-      </p>
+      <div className="keypad" aria-label="Flight keys" style={{ flex: "0 0 auto" }}>
+        {KEY_ROWS.map((row, i) => (
+          <div className="keypad-row" key={i}>
+            {row.map(([k, label], j) =>
+              k ? (
+                <div key={j} className={`key ${held.includes(k.toLowerCase()) ? "down" : ""} ${armed ? "" : "safe"}`} title={label}>
+                  <b>{k}</b>
+                  <span>{label}</span>
+                </div>
+              ) : (
+                <div key={j} className="key gap" />
+              ),
+            )}
+          </div>
+        ))}
+      </div>
+      <div className="panel-body" style={{ flex: "1 1 320px" }}>
+        <div className="row">
+          {slider("pitch", "PITCH")}
+          {slider("yaw", "YAW")}
+          {slider("roll", "ROLL")}
+        </div>
+        <div className="row">
+          {slider("x", "X (+L)", 1)}
+          {slider("y", "Y (+UP)", 1)}
+          {slider("z", "Z (+BACK)", 1)}
+        </div>
+        <p className="dim" style={{ margin: 0, fontSize: 11, lineHeight: 1.4 }}>
+          ARMED KEYS WORK ON EVERY STATION: W/S PITCH · A/D YAW · Q/E ROLL · I/K DOWN/UP · J/L LEFT/RIGHT · H/N FWD/BACK · CAPS LOCK FINE · ESC SAFES.
+          FLY-BY-WIRE ENGAGES ONLY WHILE A KEY OR SLIDER IS ACTIVE, THEN HANDS CONTROL BACK TO KSP. TRANSLATION NEEDS RCS ON.
+        </p>
+      </div>
     </div>
   );
 }
