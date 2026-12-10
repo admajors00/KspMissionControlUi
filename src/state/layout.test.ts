@@ -73,3 +73,12 @@ describe("cameras", () => {
     expect(m[1].url).toBe("http://h/telemachus/cameras/b");
   });
 });
+
+describe("camera labels", async () => {
+  const { shortName } = await import("../ui/camera");
+  it("strips Telemachus prefixes", () => {
+    expect(shortName("RPMCamera-ExtCam1")).toBe("ExtCam1");
+    expect(shortName("TelemachusFlightCamera")).toBe("Flight");
+    expect(shortName("vesselview")).toBe("vesselview");
+  });
+});

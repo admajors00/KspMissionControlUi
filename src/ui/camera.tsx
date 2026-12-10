@@ -221,7 +221,7 @@ export function CameraFeed(props: { id?: string; defaultCamera?: string }) {
             setAdding(false);
           }}
         >
-          <input autoFocus value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="CAMERA NAME e.g. NoseCam" aria-label="Camera name" spellCheck={false} />
+          <input autoFocus value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="CAMERA NAME e.g. RPMCamera-ExtCam3" aria-label="Camera name" spellCheck={false} />
           <button className="pb amber-face" type="submit">
             ADD
           </button>
@@ -236,7 +236,8 @@ export function CameraFeed(props: { id?: string; defaultCamera?: string }) {
   );
 }
 
-function shortName(n: string): string {
-  const s = n.replace(/^Telemachus/, "").replace(/Camera$/, "") || n;
+/** Button label: drop the prefixes Telemachus adds ("RPMCamera-ExtCam1" → "ExtCam1", "TelemachusFlightCamera" → "Flight"). */
+export function shortName(n: string): string {
+  const s = n.replace(/^RPMCamera-/i, "").replace(/^Telemachus/, "").replace(/Camera$/, "") || n;
   return s.length > 12 ? s.slice(0, 11) + "…" : s;
 }

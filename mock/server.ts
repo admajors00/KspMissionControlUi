@@ -444,11 +444,16 @@ const server = http.createServer((req, res) => {
   res.end("not found");
 });
 
-/** Mock cameras: the stock flight camera plus two "hull cams", each drawing a different view. */
+/**
+ * Mock cameras, named the way Telemachus names them: the flight camera, plus two Hullcam VDS parts, which
+ * Telemachus exposes through RasterPropMonitor as "RPMCamera-<cameraIDPrefix><Camera ID>".
+ */
+const NOSE_CAM = "RPMCamera-ExtCam1";
+const ENGINE_CAM = "RPMCamera-ExtCam2";
 const MOCK_CAMERAS: [string, string][] = [
   ["TelemachusFlightCamera", "FlightCamera"],
-  ["NoseCam", "Hullcam"],
-  ["EngineCam", "Hullcam"],
+  [NOSE_CAM, "RasterPropMonitor"],
+  [ENGINE_CAM, "RasterPropMonitor"],
 ];
 
 function cameraSvg(name: string) {
@@ -456,7 +461,7 @@ function cameraSvg(name: string) {
   const sky = alt > ATMO ? "#000" : `hsl(205, 70%, ${Math.max(4, 55 - (alt / ATMO) * 50)}%)`;
   const stamp = `<text x="8" y="16" fill="#fff" font-family="monospace" font-size="10">MOCK ${name.toUpperCase()} ${new Date().toISOString().slice(11, 19)}</text>`;
   const flame = s.throttle > 0 && s.stages[s.stage]?.fuel > 0;
-  if (name === "NoseCam") {
+  if (name === NOSE_CAM) {
     // looking forward along the nose: horizon tilts with roll and slides with pitch
     const horizon = 128 + (s.pitch - 90) * 2.2;
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
@@ -467,7 +472,7 @@ function cameraSvg(name: string) {
   ${stamp}
 </svg>`;
   }
-  if (name === "EngineCam") {
+  if (name === ENGINE_CAM) {
     // looking aft past the engine bell at the ground falling away
     const ground = Math.max(8, 220 - alt / 120);
     return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
