@@ -1,5 +1,6 @@
 # MISSION CONTROL — a NASA-punk ground station for Telemachus
 
+## This is completely vibe coded. This is just a fun project with a friend. Don't judge me.
 A standalone web console for the [Telemachus](https://github.com/TeaGuild/Telemachus-1) Kerbal Space Program plugin. It streams telemetry and sends commands to the spacecraft over Telemachus's `/datalink` WebSocket. It's styled after an Apollo-era Mission Control console: CRT phosphor screens, seven-segment readouts, caution and warning lamps, and guarded switches.
 
 ## Quick start
