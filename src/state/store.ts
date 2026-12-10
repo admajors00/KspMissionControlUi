@@ -33,7 +33,9 @@ interface MCState {
 }
 
 export const useMC = create<MCState>(() => ({
-  hostPort: (typeof localStorage !== "undefined" && localStorage.getItem(LS_HOST)) || "localhost:8085",
+  hostPort:
+    (typeof localStorage !== "undefined" && localStorage.getItem(LS_HOST)) ||
+    (typeof location !== "undefined" && location.protocol === "https:" ? location.host : "localhost:8085"),
   link: "idle",
   rate: Number((typeof localStorage !== "undefined" && localStorage.getItem(LS_RATE)) || 250),
   values: {},
