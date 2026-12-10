@@ -59,8 +59,19 @@ Click **LAYOUT** in the top bar to edit the open station. Out of the box every s
 - **Toggles send an explicit state.** For example, `f.sas[true]` is computed from live `v.sasValue`, so network lag can't cause a double toggle.
 - **`p.paused` codes** (1 paused, 2 no power, 3 antenna off, 4 no antenna, 5 not in flight) light annunciators and inhibit flight controls. Time warp and pause stay available.
 - **Guarded commands:** STAGE, ABORT, QUICKSAVE, QUICKLOAD and REVERT sit behind a two-step cover-and-switch. ABORT, QUICKLOAD and REVERT also need a second flip within 2 s. On the raw command line, these commands need a second **CONFIRM** press.
-- **Cameras:** `/telemachus/cameras/<name>` snapshots load through an `<img>` tag, double-buffered so a refresh or a source switch never flashes black. Each monitor has a source switcher (buttons, ◀ ▶, or a menu when there are more than six cameras) and a frame-rate selector (0.5–4 FPS); its choice is remembered. The camera list is re-read every 10 s, so hull cams that come online show up. The list endpoint sends no CORS headers unless `ALLOWED_ORIGINS` includes this page, so a cross-origin page may only see `TelemachusFlightCamera`; add other cameras by name with **+ CAM**.
+- **Cameras:** `/telemachus/cameras/<name>` snapshots load through an `<img>` tag, double-buffered so a refresh or a source switch never flashes black. Each monitor has a source switcher (buttons, ◀ ▶, or a menu when there are more than six cameras) and a frame-rate selector (0.5–4 FPS); its choice is remembered. The camera list is re-read every 10 s, so hull cams that come online show up. The list endpoint sends no CORS headers unless `ALLOWED_ORIGINS` includes this page, so when the browser can't read it directly, the app asks the Vite dev/preview server for it instead (`/__telemachus/cameras?hp=host:port`, see `vite.config.ts`); this needs no Telemachus config change. If you host `dist/` on another web server, that relay isn't there: set `ALLOWED_ORIGINS`, or add cameras by name with **+ CAM**.
 - **Strip charts** plot against arrival time, not game UT, so pause, time warp and revert/quickload can't scramble them. A trace starts at the left edge and fills to the right; once the 120 s window is full it scrolls smoothly, newest sample at the right edge. A loss of signal over 3 s leaves a gap in the trace, and a backwards UT jump (revert/quickload) starts a fresh trace.
+
+### Hullcam VDS cameras
+
+Telemachus doesn't read Hullcam VDS directly. It picks up hull cameras through **RasterPropMonitor**: Hullcam VDS's ModuleManager patches give its camera parts RPM's `JSIExternalCameraSelector` module (only when RPM is installed), and Telemachus's `rpm-camera-support.cfg` patch adds its capture module to every part that has it. So you need **ModuleManager + RasterPropMonitor + Hullcam VDS + Telemachus**, plus one fix:
+
+- **Install `ksp/GameData/TelemachusHullcamFix`** from this repo into KSP's `GameData`. Telemachus's patch runs in ModuleManager's early pass, before Hullcam VDS has added the RPM module to its cameras, so on its own it only catches RPM's two camera parts. This patch reapplies it in the `:FINAL` pass. To check it worked, search `GameData/ModuleManager.ConfigCache` for `RasterPropMonitorCamera`: the Hullcam parts (`hc_navcam`, `aerocam`, …) should have it.
+- A few Hullcam parts never get the RPM module (`mumech_hullcam`, `DC_munCam`, and the docking-port cams), so Telemachus can't stream them.
+
+- Each camera appears as `RPMCamera-<prefix><ID>`, e.g. `RPMCamera-ExtCam1`; the switcher shows it as `ExtCam1`.
+- Give every camera a different **Camera ID** (right-click the part, **ID +** / **ID −**), preferably in the VAB/SPH. Cameras with the same ID get the same name, so only one of them shows up. Telemachus remembers the name when the part loads, so an ID changed in flight takes effect after a scene change or reload.
+- Only cameras on the **active vessel** are listed. A camera answers 503 until it has rendered once; the monitor shows ACQUIRING… until then.
 
 ### Running KSP on another machine
 
@@ -68,11 +79,11 @@ In `GameData/Telemachus/Plugins/PluginData/Telemachus/config.xml`:
 
 - Leave `IPADDRESS` at its default (any interface), or set it to the LAN IP.
 - Open TCP port `8085` in the firewall.
-- (Optional) Set `ALLOWED_ORIGINS` to this app's origin, e.g. `http://192.168.1.20:5173`. That lets the camera *list* load cross-origin. Nothing else needs it.
+- (Optional) Set `ALLOWED_ORIGINS` to this app's origin, e.g. `http://192.168.1.20:5173`. That lets the camera *list* load cross-origin. It's only needed when you serve `dist/` from something other than `npm run dev` / `npm run preview`, which relay the list for you.
 
 ## Mock server
 
-`mock/server.ts` speaks the same protocol: `+`, `-`, `rate` and `run`, plus `unknown` for unrecognized keys. It flies a three-stage 2D ascent around Kerbin. It also serves three SVG "cameras" (`TelemachusFlightCamera`, `NoseCam`, `EngineCam`) for testing the switcher, and a mock `a.api` list.
+`mock/server.ts` speaks the same protocol: `+`, `-`, `rate` and `run`, plus `unknown` for unrecognized keys. It flies a three-stage 2D ascent around Kerbin. It also serves three SVG "cameras" (`TelemachusFlightCamera` and two Hullcam-style `RPMCamera-ExtCam1`/`RPMCamera-ExtCam2`) for testing the switcher, and a mock `a.api` list.
 
 To emulate signal states, type `0`–`5` and Enter in its terminal, or call `GET /mock/paused/<code>`.
 
