@@ -10,6 +10,16 @@
  */
 import http from "node:http";
 import { WebSocketServer, WebSocket } from "ws";
+import { existsSync, readFileSync, statSync } from "node:fs";
+import { extname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const DIST = fileURLToPath(new URL("../dist/", import.meta.url));
+/** Telemachus's own extension → MIME table (IOPageResponsibility.cs); anything else is sent without one. */
+const TELEMACHUS_MIME: Record<string, string> = {
+  ".html": "text/html", ".css": "text/css", ".js": "application/x-javascript", ".json": "application/json",
+  ".png": "image/png", ".jpg": "image/jpeg", ".svg": "image/svg+xml", ".woff": "application/font-woff", ".ttf": "application/font-sfnt",
+};
 
 const PORT = Number(process.env.PORT ?? 8085);
 const MU = 3.5316e12;
@@ -431,6 +441,21 @@ const server = http.createServer((req, res) => {
   if (url.pathname === "/telemachus/cameras") {
     res.setHeader("Content-Type", "application/json");
     res.end(JSON.stringify(MOCK_CAMERAS.map(([name, type]) => ({ name, type, url: `http://${req.headers.host}/telemachus/cameras/${name}` }))));
+    return;
+  }
+  // Like Telemachus's IOPageResponsibility: files under PluginData/Telemachus are served at /telemachus/...
+  // The packaged UI lives in mission-control/, so serve the built dist/ there with Telemachus's MIME table.
+  if (url.pathname.startsWith("/telemachus/mission-control/")) {
+    const rel = decodeURIComponent(url.pathname.slice("/telemachus/mission-control/".length)).replace(/\.\./g, "");
+    const file = join(DIST, rel);
+    if (rel && existsSync(file) && statSync(file).isFile()) {
+      const mime = TELEMACHUS_MIME[extname(file)];
+      if (mime) res.setHeader("Content-Type", mime);
+      res.end(readFileSync(file));
+    } else {
+      res.statusCode = 404;
+      res.end();
+    }
     return;
   }
   if (url.pathname.startsWith("/telemachus/cameras/")) {

@@ -55,6 +55,27 @@ Keyboard shortcuts:
 
 `#/kit` opens a living style sheet of every console part.
 
+## Packaging for players (no Node.js needed)
+
+```bash
+npm run package
+```
+
+This builds the UI and writes `release/TelemachusMissionControl-<version>.zip` (plus an unzipped copy). The zip is a KSP `GameData` bundle:
+
+```
+GameData/Telemachus/Plugins/PluginData/Telemachus/mission-control/   the web UI
+GameData/TelemachusHullcamFix/                                       optional Hullcam VDS patch
+INSTALL.txt
+```
+
+Players copy `GameData` into their KSP folder, start a flight, and open **http://localhost:8085/telemachus/mission-control/index.html** (or the KSP computer's address from another device). Telemachus's own web server serves the page, so there's nothing to install or run, and because the page comes from Telemachus's origin the camera list works without `ALLOWED_ORIGINS`. Notes:
+
+- Open it with `index.html` at the end: Telemachus doesn't serve a folder's index page, and it treats `?…` as part of the file name (the app's `#/station` links are fine).
+- The page defaults to connecting back to the address it came from.
+- A Telemachus update can replace its `Plugins` folder; copy `mission-control` back afterwards.
+- `npm run mock` serves the packaged build the same way at http://localhost:8085/telemachus/mission-control/index.html after `npm run build`.
+
 ## Navball
 
 GUIDO's attitude indicator works like KSP's navball: a gimbal ball that turns in heading, pitch and roll, with the fixed yellow vessel chevron, a heading readout and a speed readout.
