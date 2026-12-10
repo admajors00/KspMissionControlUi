@@ -3,6 +3,21 @@
 ## This is completely vibe coded. This is just a fun project with a friend. Don't judge me.
 A standalone web console for the [Telemachus](https://github.com/TeaGuild/Telemachus-1) Kerbal Space Program plugin. It streams telemetry and sends commands to the spacecraft over Telemachus's `/datalink` WebSocket. It's styled after an Apollo-era Mission Control console: CRT phosphor screens, seven-segment readouts, caution and warning lamps, and guarded switches.
 
+
+## Screenshots
+<img width="1920" height="1080" alt="image" src="https://github.com/user-attachments/assets/9658a936-09f0-49a1-a5e4-7c73264e552d" />
+<img width="1920" height="1080" alt="image" src="https://github.com/user-attachments/assets/c99e2d3e-6987-45e4-9178-ca4862419127" />
+<img width="1920" height="1080" alt="image" src="https://github.com/user-attachments/assets/5ca0508b-e28b-4278-8014-d8a56137b561" />
+<img width="1920" height="1080" alt="image" src="https://github.com/user-attachments/assets/7b53f0cc-b020-48e2-a1d4-37988506f46a" />
+<img width="1920" height="1080" alt="image" src="https://github.com/user-attachments/assets/9641d34c-9450-48ed-b831-931f423115e5" />
+<img width="1920" height="1080" alt="image" src="https://github.com/user-attachments/assets/4786f1c0-f339-4e25-92a8-79443c3c22f5" />
+<img width="1920" height="1080" alt="image" src="https://github.com/user-attachments/assets/58887779-a14d-40f8-88dc-cd2cdce8cace" />
+<img width="1920" height="1080" alt="image" src="https://github.com/user-attachments/assets/b908cacb-742e-4a47-b89f-cb9ff41e368a" />
+
+
+
+
+
 ## Quick start
 
 ```bash
