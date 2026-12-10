@@ -27,7 +27,7 @@ Other scripts:
 | FLIGHT | Overview | Altitude, velocity, Ap/Pe, strip charts, caution and warning panel, camera feed, STAGE and ABORT |
 | CAPCOM | Command | SAS, RCS, gear, brakes, lights, AG1–10, uplink/downlink log, raw command line, critical commands (quicksave/quickload/revert) |
 | BOOSTER | Propulsion | Throttle lever, ΔV and per-stage table, mass, consumables gauges |
-| GUIDO | Guidance | KSP-style navball, SAS mode rotary switch, MechJeb SmartASS, keyboard/fly-by-wire manual control |
+| GUIDO | Guidance | KSP-style navball with prograde/normal/radial markers, SAS mode rotary switch, MechJeb SmartASS, keyboard/fly-by-wire manual control |
 | FIDO | Flight dynamics | Orbital elements, orbit plot, target, maneuver node uplink and delete |
 | EECOM | Environment | Pressures, temperatures, thermal margins, EC, crew |
 | RETRO | Time and landing | MET/UT clocks, time-warp rotary switch, pause, impact prediction |
@@ -54,6 +54,17 @@ Keyboard shortcuts:
   Inputs go out as `v.setPitchYawRollXYZ` about 10 times a second. Fly-by-wire (`v.setFbW`) engages only while a key or GUIDO slider is active, then hands control back to the pilot in KSP. Rotation eases in like KSP's key input; translation is on/off per axis (Telemachus applies only the sign) and needs RCS on. Keys are ignored while you type in a field or hold Ctrl/Alt; the keyboard safes itself if the uplink drops.
 
 `#/kit` opens a living style sheet of every console part.
+
+## Navball
+
+GUIDO's attitude indicator works like KSP's navball: a gimbal ball that turns in heading, pitch and roll, with the fixed yellow vessel chevron, a heading readout and a speed readout.
+
+![Navball with prograde, normal and radial markers](docs/navball-markers.png)
+
+- **Markers:** prograde / retrograde (yellow-green), normal / anti-normal (magenta) and radial out / in (cyan), worked out from Telemachus's orbit vectors `o.pos` and `o.vel`. Normal and radial come from the orbit, as in KSP.
+- **Speed mode:** **AUTO** uses surface mode on the ground and low in the atmosphere (below half the atmosphere height) and orbit mode above, like KSP. **SURFACE** / **ORBIT** force one. In surface mode prograde follows velocity relative to the ground (the body's rotation is removed using its sidereal period from `src/api/bodies.ts`).
+- **Roll convention:** Telemachus's `n.roll` is Unity's `eulerAngles.z`, positive = left wing down. A VAB rocket on the pad reports about -90°, so the ball shows east on the right, as KSP does.
+- **Control gauges:** while keyboard control is armed, the pointers around the ball show the pitch / yaw / roll being sent.
 
 ## Customizing the layout
 

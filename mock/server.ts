@@ -59,7 +59,9 @@ const s = {
   nodes: [] as { UT: number; dv: [number, number, number] }[],
   heading: 90,
   pitch: 90,
-  roll: 0,
+  // A VAB rocket on KSP's pad sits rolled so its "top" faces south (Telemachus reports roll -90)
+  roll: 90,
+  manual: false,
   ec: 150,
   launched: false,
   partTemp: 290,
@@ -125,12 +127,12 @@ function step(dt: number) {
   const autoPitch = alt < 1000 ? 90 : Math.max(0, 90 - ((alt - 1000) / 44000) * 90);
   if (s.sasMode === "Prograde" && s.sas) s.pitch = flightPathAngle();
   else if (s.fbw) s.pitch = Math.max(-90, Math.min(90, s.pitch + s.att[0] * 20 * dt));
-  else if (s.launched) s.pitch = autoPitch;
-  // fly-by-wire: pitch/yaw/roll rates up to 20/20/30 deg/s; without input the mock's "SAS" levels the wings
+  else if (s.launched && !s.manual) s.pitch = autoPitch; // the mock's autopilot stops once you fly by wire
+  // fly-by-wire: pitch/yaw/roll rates up to 20/20/30 deg/s
   if (s.fbw) {
     s.heading = (s.heading + s.att[1] * 20 * dt + 360) % 360;
     s.roll = ((s.roll + s.att[2] * 30 * dt + 540) % 360) - 180;
-  } else s.roll += -s.roll * 0.5 * dt;
+  }
 
   let ax = 0, ay = 0;
   let burning = 0;
@@ -284,7 +286,12 @@ function read(key: string, args: string[]): unknown {
     case "o.maneuverNodes": return s.nodes.map((n) => ({ UT: n.UT, deltaV: n.dv, PeA: o.PeA + n.dv[2] * 2000, ApA: o.ApA + n.dv[2] * 2000, inclination: 0, eccentricity: o.ecc, referenceBody: "Kerbin" }));
     case "n.heading": return s.heading;
     case "n.pitch": return s.pitch;
-    case "n.roll": return s.roll;
+    // Telemachus reports roll as Unity eulerAngles.z: positive = left wing down. The mock keeps right-positive.
+    case "n.roll": return -s.roll;
+    // KSP orbit ("zup") frame, z = spin axis. The mock flies in the equatorial plane; swapping its 2D axes makes
+    // an eastward trajectory have cross(pos, vel).z > 0, as KSP's prograde orbits do.
+    case "o.pos": return [s.y, s.x, 0];
+    case "o.vel": return [s.vy, s.vx, 0];
     case "dv.ready": return true;
     case "dv.stageCount": return s.stage + 1;
     case "dv.stages": return Array.from({ length: s.stage + 1 }, (_, i) => dvStage(i)).reverse();
@@ -350,7 +357,7 @@ function act(key: string, args: string[]): unknown {
     case "t.quickSave": return false;
     case "t.quickLoad": case "t.revertToLaunch": case "t.revertToEditor": reset(); return false;
     case "m.toggleMapView": return false;
-    case "v.setFbW": s.fbw = Number(args[0]) === 1; return 0;
+    case "v.setFbW": s.fbw = Number(args[0]) === 1; if (s.fbw) s.manual = true; return 0;
     case "v.setAttitude": s.att = args.map(Number); return 0;
     case "v.setPitchYawRollXYZ": {
       const v = args.map(Number);
@@ -374,7 +381,7 @@ function act(key: string, args: string[]): unknown {
 }
 
 function reset() {
-  Object.assign(s, { x: 0, y: R + 75, vx: 174.9, vy: 0, throttle: 0, stages: stagesInit(), stage: 3, launched: false, nodes: [], abort: false, pitch: 90, roll: 0, warpIndex: 0, partTemp: 290 });
+  Object.assign(s, { x: 0, y: R + 75, vx: 174.9, vy: 0, throttle: 0, stages: stagesInit(), stage: 3, launched: false, nodes: [], abort: false, pitch: 90, roll: 90, heading: 90, fbw: false, manual: false, att: [0, 0, 0], warpIndex: 0, partTemp: 290 });
 }
 
 function parse(api: string): [string, string[]] {
