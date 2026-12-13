@@ -52,6 +52,8 @@ function simCraft(sim: SimAccess): MockCraft {
     bind(k, () => !!s[sk], (v: boolean) => (s[sk] = v));
   }
   bind("sasMode", () => SAS_TO_KRPC[s.sasMode] ?? "stabilityAssist", (v: string) => (s.sasMode = SAS_FROM_KRPC[v] ?? "StabilityAssist"));
+  control.wheelThrottle = 0;
+  control.wheelSteering = 0;
   const groups = Array.from({ length: 10 }, () => false);
   bind("actionGroups", () => groups, () => {});
 
@@ -123,7 +125,7 @@ class SimpleCraft implements MockCraft {
   body = "Kerbin";
   physicsRange = 0;
   control: ControlData = {
-    throttle: 0, pitch: 0, yaw: 0, roll: 0, right: 0, up: 0, forward: 0,
+    throttle: 0, wheelThrottle: 0, wheelSteering: 0, pitch: 0, yaw: 0, roll: 0, right: 0, up: 0, forward: 0,
     sas: false, rcs: false, gear: true, brakes: false, lights: false, abort: false, precisionMode: false,
     sasMode: "stabilityAssist", actionGroups: Array.from({ length: 10 }, () => false),
   };
@@ -220,14 +222,149 @@ class SimpleCraft implements MockCraft {
   comms() { return { canCommunicate: true, signalStrength: this.kind === "pad" ? 1 : 0.8, signalDelay: 0 }; }
 }
 
-export function createMockWorld(sim: SimAccess): MockWorld & { tick(dt: number): void } {
+
+/**
+ * A rover on the grass near the pad, driven by KSP's wheel inputs (wheelThrottle +1 forward, wheelSteering +1
+ * left) like a car. Rolling hills give it pitch and roll to show on the attitude indicator. Pitch/yaw/roll
+ * input only twitches it, as reaction wheels would.
+ */
+export class RoverCraft implements MockCraft {
+  type = "rover";
+  body = "Kerbin";
+  physicsRange = 0;
+  control: ControlData = {
+    throttle: 0, wheelThrottle: 0, wheelSteering: 0, pitch: 0, yaw: 0, roll: 0, right: 0, up: 0, forward: 0,
+    sas: false, rcs: false, gear: true, brakes: true, lights: false, abort: false, precisionMode: false,
+    sasMode: "stabilityAssist", actionGroups: Array.from({ length: 10 }, () => false),
+  };
+  /** Metres east and north of the launch pad. */
+  east = -180;
+  north = 60;
+  heading = 90;
+  /** Signed: + forward. */
+  speed = 0;
+  ec = 600;
+  odometer = 0;
+  private vSpeed = 0;
+  private lastAlt = 0;
+
+  constructor(
+    readonly name: string,
+    private readonly packed: () => boolean,
+    /** Seconds the pad has been turning with Kerbin (0 until the rocket launches, as in the Telemachus mock). */
+    private readonly padTime: () => number,
+  ) {
+    this.lastAlt = this.alt();
+  }
+
+  /** Rolling hills: terrain height (m above the pad) at a point. */
+  static terrain(e: number, n: number) {
+    return 6 * Math.sin(e / 70) + 4 * Math.cos(n / 55) + 1.5 * Math.sin((e + n) / 23);
+  }
+  private alt() {
+    return 70 + RoverCraft.terrain(this.east, this.north);
+  }
+  /** Ground slope along and across the heading (degrees): nose up positive, right side down positive. */
+  private slopes() {
+    const h = this.heading * RAD;
+    const f = [Math.sin(h), Math.cos(h)]; // east, north
+    const r = [Math.cos(h), -Math.sin(h)];
+    const d = 1;
+    const at = (de: number, dn: number) => RoverCraft.terrain(this.east + de, this.north + dn);
+    const along = (at(f[0] * d, f[1] * d) - at(-f[0] * d, -f[1] * d)) / (2 * d);
+    const across = (at(r[0] * d, r[1] * d) - at(-r[0] * d, -r[1] * d)) / (2 * d);
+    return { pitch: (Math.atan(along) * 180) / Math.PI, rightUp: (Math.atan(across) * 180) / Math.PI };
+  }
+
+  step(dt: number) {
+    if (this.packed() || dt <= 0) return;
+    const c = this.control;
+    const powered = this.ec > 0;
+    // Motor: up to 2.5 m/s² at full throttle, top speed ~14 m/s; rolling and air drag; brakes 6 m/s².
+    let a = powered ? c.wheelThrottle * 2.5 : 0;
+    a -= this.speed * 0.04 + Math.sign(this.speed) * 0.15;
+    a -= 9.81 * Math.sin(this.slopes().pitch * RAD) * 0.6; // hills
+    if (c.brakes) a -= Math.sign(this.speed) * 6;
+    const before = this.speed;
+    this.speed += a * dt;
+    if ((c.brakes || c.wheelThrottle === 0) && Math.sign(this.speed) !== Math.sign(before) && before !== 0) this.speed = 0;
+    if (Math.abs(this.speed) < 0.05 && (c.brakes || c.wheelThrottle === 0)) this.speed = 0;
+    this.speed = Math.max(-5, Math.min(14, this.speed));
+    // Steering: wheels turn the rover in proportion to speed (+1 = left = heading decreases).
+    const yawRate = -c.wheelSteering * 28 * Math.min(1, Math.abs(this.speed) / 4) * Math.sign(this.speed) / (1 + Math.abs(this.speed) * 0.05);
+    // Reaction wheels only nudge it in place.
+    this.heading = (this.heading + (yawRate + c.yaw * 4) * dt + 360) % 360;
+    const h = this.heading * RAD;
+    this.east += Math.sin(h) * this.speed * dt;
+    this.north += Math.cos(h) * this.speed * dt;
+    this.odometer += Math.abs(this.speed * dt);
+    const alt = this.alt();
+    this.vSpeed = (alt - this.lastAlt) / dt;
+    this.lastAlt = alt;
+    this.ec = Math.max(0, this.ec - (0.08 + Math.abs(c.wheelThrottle) * 1.2 + (c.lights ? 0.2 : 0)) * dt);
+    if (Math.abs(this.speed) > 0.5 && Math.abs(c.wheelThrottle) > 0.05 && Math.random() < dt * 0.2) {
+      console.log(`  ▲ kRPC ${this.name}: ${this.speed.toFixed(1)} m/s hdg ${this.heading.toFixed(0)}°`);
+    }
+  }
+
+  situation() {
+    return "landed";
+  }
+  flight(): FlightData {
+    const sl = this.slopes();
+    return {
+      meanAltitude: this.alt(), surfaceAltitude: 0.6, latitude: -0.0972 + (this.north / R) * (180 / Math.PI),
+      longitude: -74.5577 + (this.east / R) * (180 / Math.PI), speed: Math.abs(this.speed), verticalSpeed: this.vSpeed,
+      gForce: 1, mach: Math.abs(this.speed) / 340, dynamicPressure: 0.5 * 1.2 * this.speed ** 2,
+      staticPressure: 101325, atmosphereDensity: 1.2, staticAirTemperature: 290, totalAirTemperature: 290,
+      equivalentAirSpeed: Math.abs(this.speed), heading: this.heading, pitch: sl.pitch,
+      roll: -sl.rightUp, // kRPC roll: + = bank right (right side down)
+    };
+  }
+  orbit(): OrbitData {
+    return { speed: 175, apoapsisAltitude: this.alt(), periapsisAltitude: -R + 1, timeToApoapsis: 0, timeToPeriapsis: 0, inclination: 0, eccentricity: 1, semiMajorAxis: R / 2, period: 0, argumentOfPeriapsis: 0, longitudeOfAscendingNode: 0, trueAnomaly: Math.PI };
+  }
+  /** KSP's zup frame, like the other mock craft: equatorial, east = + angle, north = +z. */
+  zup(): { position: Vec3; velocity: Vec3 } {
+    const r = R + this.alt();
+    const th = this.east / R + ((2 * Math.PI) / SIDEREAL) * this.padTime();
+    return { position: [r * Math.cos(th), r * Math.sin(th), this.north], velocity: [0, 0, 0] };
+  }
+  stateVectors() {
+    const z = this.zup();
+    const k = (a: Vec3): Vec3 => [a[0], a[2], a[1]];
+    return { position: k(z.position), velocity: k(z.velocity) };
+  }
+  activateNextStage() {}
+  currentStage() { return 0; }
+  mass() { return 3200; }
+  met() { return 0; }
+  crewCount() { return 1; }
+  crewCapacity() { return 2; }
+  biome() { return "Grasslands"; }
+  deltaV() { return 0; }
+  vacuumDeltaV() { return 0; }
+  burnTime() { return 0; }
+  resources(): Record<string, [number, number]> {
+    return { ElectricCharge: [this.ec, 600] };
+  }
+  comms() { return { canCommunicate: true, signalStrength: 1, signalDelay: 0 }; }
+}
+
+export type MockWorldX = MockWorld & {
+  tick(dt: number): void;
+  /** Craft position in KSP's zup frame (body centre origin), as packed() and the JRTI mock use it. */
+  zupOf(i: number): Vec3;
+};
+
+export function createMockWorld(sim: SimAccess): MockWorldX {
   const s = sim.state;
   const sim0 = simCraft(sim);
   // In the zup frame craft 0 starts at angle 0 (the Telemachus mock's o.pos = [y, x, 0] = [R, 0, 0]) and the
   // ground turns counter-clockwise with Kerbin.
   const startUT = Number(s.ut) || 0;
   const orbitRate = Math.sqrt(MU / (R + 100000) ** 3);
-  const world: MockWorld & { tick(dt: number): void } = {
+  const world: MockWorldX = {
     crafts: [],
     active: 0,
     ut: () => Number(s.ut),
@@ -235,21 +372,21 @@ export function createMockWorld(sim: SimAccess): MockWorld & { tick(dt: number):
     set paused(v: boolean) { s.paused = v; },
     get warpIndex() { return Number(s.warpIndex) || 0; },
     set warpIndex(v: number) { s.warpIndex = v; },
+    zupOf: (j) => {
+      const c = world.crafts[j];
+      if (c instanceof SimpleCraft || c instanceof RoverCraft) return c.zup().position;
+      return [s.y, s.x, 0];
+    },
     packed: (i) => {
       if (i === world.active) return false;
-      const pos = (j: number): Vec3 => {
-        const c = world.crafts[j];
-        if (c instanceof SimpleCraft) return c.zup().position;
-        return [s.y, s.x, 0];
-      };
-      const a = pos(i), b = pos(world.active);
+      const a = world.zupOf(i), b = world.zupOf(world.active);
       const d = Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
       const c = world.crafts[i];
       const range = c.physicsRange || (c.situation() === "orbiting" ? 350 : 2250);
       return d > range;
     },
     tick(dt) {
-      for (const c of world.crafts) if (c instanceof SimpleCraft) c.step(dt);
+      for (const c of world.crafts) if (c instanceof SimpleCraft || c instanceof RoverCraft) c.step(dt);
     },
   };
   // Second rocket: on a pad about 300 m east of craft 0's, turning with Kerbin.
@@ -257,6 +394,8 @@ export function createMockWorld(sim: SimAccess): MockWorld & { tick(dt: number):
   pad2.padTime = () => (s.launched ? Number(s.ut) - Number(s.launchUT) : 0);
   // Relay satellite: 100 km circular orbit, starting a little ahead of the launch site.
   const relay = new SimpleCraft("Relay Sat 1", "orbit", () => Number(s.ut), 0.02 - orbitRate * startUT, () => world.packed(2));
-  world.crafts.push(sim0, pad2, relay);
+  // Rover on the grass 190 m west of the pad.
+  const rover = new RoverCraft("Rover R-1", () => world.packed(3), () => (s.launched ? Number(s.ut) - Number(s.launchUT) : 0));
+  world.crafts.push(sim0, pad2, relay, rover);
   return world;
 }

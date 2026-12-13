@@ -87,6 +87,19 @@ GUIDO's attitude indicator works like KSP's navball: a gimbal ball that turns in
 - **Roll convention:** Telemachus's `n.roll` is Unity's `eulerAngles.z`, positive = left wing down. A VAB rocket on the pad reports about -90°, so the ball shows east on the right, as KSP does.
 - **Control gauges:** while keyboard control is armed, the pointers around the ball show the pitch / yaw / roll being sent.
 
+## Driving rovers (ROVER station)
+
+KSP drives wheels with their **own** inputs, wheel throttle and wheel steering, not pitch and yaw. Telemachus's fly-by-wire only sets pitch/yaw/roll and RCS translation, so with it a rover only spins in place on its reaction wheels and never drives. The ROVER station sends real wheel inputs through **kRPC** (enable it in LINK). Mission Control's own keys for this are `v.setWheelThrottle[t]`, `v.setWheelSteer[s]`, `v.setWheelThrottleSteer[t,s]`, `v.wheelThrottle` and `v.wheelSteer`.
+
+- **ARM DRIVE KEYS** switches the keyboard to drive mode: **W/S** forward/back, **A/D** steer, **B** hold brakes, **C** cruise at the current speed, **Caps Lock** gentle (half throttle and steering), **Esc** safes. In drive mode no pitch or yaw is sent, so the reaction wheels don't fight the wheels. Arming on GUIDO switches back to flight keys.
+- W/S release a set parking brake; S and B cancel cruise; the cruise set speed can be nudged with − / +.
+- **Motor limit** scales the throttle (remembered per browser). The on-screen pedal and wheel spring back to centre.
+- **Attitude indicator**: an artificial horizon (not a navball) showing slope (pitch) and tilt (roll), amber from 20° tilt / 20° slope and red from 35° / 30°, plus a heading tape.
+- **Drive camera**: its own camera choice, independent of the other stations (pick a hull cam facing forward). Cameras show KSP's active craft.
+- **Track**: a north-up breadcrumb trail with a scale bar, and a trip meter; both reset with RESET.
+- Turn **SAS off** to steer (it holds heading against the wheels; the SAS lamp blinks while you steer with it on).
+- Pitch and roll are the **control part's**: right-click a part that faces forward and choose **Control From Here** (or build the rover in the SPH) so level ground reads 0°/0°.
+
 ## Customizing the layout
 
 Click **LAYOUT** in the top bar to edit the open station. Out of the box every station looks as shipped; your changes are saved in this browser (`localStorage`, key `mc.layout.v1`).
@@ -181,7 +194,7 @@ Routing rules: kRPC answers every key and command it maps, for the followed craf
 
 To emulate signal states, type `0`–`5` and Enter in its terminal, or call `GET /mock/paused/<code>`.
 
-It also runs a **mock kRPC server** on `ws://localhost:50001` (`mock/krpc.ts`, protobuf over WebSockets, protocol 2), sharing the same simulation. It has three craft: the simulated rocket (active), a second rocket **Kerbal X-2** on a pad 300 m away, and **Relay Sat 1** in a 100 km orbit (on rails unless you raise its physics range or make it active). Open two browser windows, enable kRPC in each, and follow a different craft in each. `src/links/krpc/krpc.integration.test.ts` runs the real kRPC client against it.
+It also runs a **mock kRPC server** on `ws://localhost:50001` (`mock/krpc.ts`, protobuf over WebSockets, protocol 2), sharing the same simulation. It has four craft: the simulated rocket (active), a second rocket **Kerbal X-2** on a pad 300 m away, **Relay Sat 1** in a 100 km orbit (on rails unless you raise its physics range or make it active), and **Rover R-1**, a drivable rover on rolling hills 190 m from the pad. Open two browser windows, enable kRPC in each, and follow a different craft in each. `src/links/krpc/krpc.integration.test.ts` runs the real kRPC client against it.
 
 ## Layout
 
@@ -189,7 +202,8 @@ It also runs a **mock kRPC server** on `ws://localhost:50001` (`mock/krpc.ts`, p
 src/api/        protocol types, key catalog, WebSocket client (TelemachusClient), cameras
 src/links/      link interfaces, LinkRouter + routing policy, hub (composition root), Telemachus adapter
 src/links/krpc/ kRPC session, connection, craft tracker, telemetry/command registries and maps, KrpcLink
-src/state/      zustand store, useTelemetry hooks, command log, ring buffers for charts, layout + camera stores
+src/state/      zustand store, useTelemetry hooks, command log, ring buffers for charts, layout + camera stores,
+                keyboard control schemes (manual.ts flight, drive.ts rover, controlScheme.ts picks one)
 src/ui/         theme.css, panel, seven-segment, lamps, guarded switch, rotary, throttle, charts, navball (canvas gimbal ball), orbit plot,
                 camera monitor, StationGrid (layout editing), data panels + field editor
 src/consoles/   the eight MCC stations

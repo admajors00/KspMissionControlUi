@@ -16,6 +16,9 @@ import { RetroConsole } from "./consoles/Retro";
 import { Kit } from "./Kit";
 import { setEditing, useLayout } from "./state/layout";
 import { setArmed, useKeyboardFlightControl, useManual } from "./state/manual";
+import { useControlScheme } from "./state/controlScheme";
+import { useDrive, useKeyboardDriveControl, useTripOdometer } from "./state/drive";
+import { RoverConsole } from "./consoles/Rover";
 import { CraftPicker } from "./ui/craftPicker";
 import { DEFAULT_KRPC, hostOf } from "./links/hub";
 
@@ -28,6 +31,7 @@ const STATIONS = [
   { id: "eecom", name: "EECOM", sub: "ENVIRONMENT", C: EecomConsole },
   { id: "retro", name: "RETRO", sub: "TIME / LANDING", C: RetroConsole },
   { id: "inco", name: "INCO", sub: "COMMS / API", C: IncoConsole },
+  { id: "rover", name: "ROVER", sub: "SURFACE DRIVE", C: RoverConsole },
 ] as const;
 
 function useHash(): [string, (h: string) => void] {
@@ -52,6 +56,8 @@ export function App() {
   }, []);
   useEffect(() => localStorage.setItem("mc.crt", crt ? "1" : "0"), [crt]);
   useKeyboardFlightControl();
+  useKeyboardDriveControl();
+  useTripOdometer();
 
   const active = STATIONS.find((s) => s.id === station);
   return (
@@ -154,6 +160,13 @@ function StatusBar() {
   const armed = useManual((s) => s.armed);
   const held = useManual((s) => s.held);
   const engaged = useManual((s) => s.engaged);
+  const scheme = useControlScheme((s) => s.scheme);
+  const driveHeld = useDrive((s) => s.held);
+  const cruise = useDrive((s) => s.cruise);
+  const keysText =
+    scheme === "drive"
+      ? `KEYS ARMED · DRIVE${cruise.on ? ` · CRUISE ${cruise.target.toFixed(0)}` : ""}${driveHeld.length ? " · " + driveHeld.join(" ").toUpperCase() : ""} · ESC SAFES`
+      : `KEYS ARMED${engaged ? " · FBW" : ""}${held.length ? " · " + held.join(" ").toUpperCase() : ""} · ESC SAFES`;
   return (
     <footer className="statusbar">
       <span>
@@ -163,7 +176,7 @@ function StatusBar() {
         {last ? `${last.dir === "up" ? "▲" : "◆"} ${last.text} ${last.status ? last.status.toUpperCase() : ""} ${last.detail ?? ""}` : "STANDING BY"}
       </span>
       <span className={armed ? "keys-armed" : ""}>
-        {armed ? `KEYS ARMED${engaged ? " · FBW" : ""}${held.length ? " · " + held.join(" ").toUpperCase() : ""} · ESC SAFES` : "ALT+1..8 STATIONS"}
+        {armed ? keysText : `ALT+1..${STATIONS.length} STATIONS`}
       </span>
     </footer>
   );
@@ -172,7 +185,7 @@ function StatusBar() {
 function HotKeys({ onStation }: { onStation: (i: number) => void }) {
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
-      if (e.altKey && /^[1-8]$/.test(e.key)) {
+      if (e.altKey && /^[1-9]$/.test(e.key)) {
         e.preventDefault();
         onStation(Number(e.key) - 1);
       }

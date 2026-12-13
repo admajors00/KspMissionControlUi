@@ -29,7 +29,7 @@ export interface OrbitData {
   longitudeOfAscendingNode: number; trueAnomaly: number;
 }
 export interface ControlData {
-  throttle: number; pitch: number; yaw: number; roll: number; right: number; up: number; forward: number;
+  throttle: number; wheelThrottle: number; wheelSteering: number; pitch: number; yaw: number; roll: number; right: number; up: number; forward: number;
   sas: boolean; rcs: boolean; gear: boolean; brakes: boolean; lights: boolean; abort: boolean; precisionMode: boolean;
   /** kRPC SASMode name, e.g. "stabilityAssist". */
   sasMode: string;
@@ -245,7 +245,7 @@ function procedures(world: MockWorld, objects: Objects): Proc[] {
       (craftOf(self, "Control").c.control as unknown as Record<string, unknown>)[key] = v;
     });
   };
-  for (const [n, k] of [["Throttle", "throttle"], ["Pitch", "pitch"], ["Yaw", "yaw"], ["Roll", "roll"], ["Right", "right"], ["Up", "up"], ["Forward", "forward"]] as const) ctl(n, k, t.float);
+  for (const [n, k] of [["Throttle", "throttle"], ["WheelThrottle", "wheelThrottle"], ["WheelSteering", "wheelSteering"], ["Pitch", "pitch"], ["Yaw", "yaw"], ["Roll", "roll"], ["Right", "right"], ["Up", "up"], ["Forward", "forward"]] as const) ctl(n, k, t.float);
   for (const [n, k] of [["SAS", "sas"], ["RCS", "rcs"], ["Gear", "gear"], ["Brakes", "brakes"], ["Lights", "lights"], ["Abort", "abort"], ["PrecisionMode", "precisionMode"]] as const) ctl(n, k, t.bool);
   ctl("SASMode", "sasMode", t.en("SASMode"));
   prop("Control", "CurrentStage", t.sint32, (c) => c.currentStage());
@@ -399,7 +399,7 @@ export function startKrpcMock(world: MockWorld, port = 50001): WebSocketServer {
     ws.on("close", () => {
       clearInterval(timer);
       // kRPC zeroes a client's control inputs when it disconnects
-      for (const c of world.crafts) Object.assign(c.control, { pitch: 0, yaw: 0, roll: 0, right: 0, up: 0, forward: 0 });
+      for (const c of world.crafts) Object.assign(c.control, { pitch: 0, yaw: 0, roll: 0, right: 0, up: 0, forward: 0, wheelThrottle: 0, wheelSteering: 0 });
     });
   });
   return wss;

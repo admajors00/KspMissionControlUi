@@ -137,6 +137,12 @@ export function defaultCommands(): CommandRegistry {
         return 0;
       },
     })
+    .register(CMD.setWheelThrottle, { scope: "craft", run: async (a, c) => (await c.control.setWheelThrottle(clamp(num(a[0]))), 0) })
+    .register(CMD.setWheelSteer, { scope: "craft", run: async (a, c) => (await c.control.setWheelSteering(clamp(num(a[0]))), 0) })
+    .register(CMD.setWheel, {
+      scope: "craft",
+      run: async (a, c) => (await Promise.all([c.control.setWheelThrottle(clamp(num(a[0]))), c.control.setWheelSteering(clamp(num(a[1])))]), 0),
+    })
     .register(CMD.setTranslation, { scope: "craft", run: async (a, c) => (await setTranslation(c, num(a[0]), num(a[1]), num(a[2])), 0) })
     .register(CMD.setPYRXYZ, {
       scope: "craft",
