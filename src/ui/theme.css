@@ -543,3 +543,10 @@ button { font: inherit; color: inherit; }
 .track-scale { stroke: #7cff9b; stroke-width: 2; }
 .track-text { fill: #7cff9b; font: 10px "Share Tech Mono", monospace; }
 
+/* ---------- JRTI streams ---------- */
+.camera.wide { aspect-ratio: 16 / 9; }
+.camera img.hq { object-fit: contain; filter: none; }
+.cam-btn.src.hq b { color: var(--green, #7cff9b); }
+.cam-zoom { display: inline-flex; align-items: center; gap: 4px; }
+.cam-zoom-val { font-family: var(--mono); font-size: 11px; color: #7cff9b; min-width: 62px; text-align: center; }
+.cam-zoom-val.warn { color: var(--amber, #ffb000); }
