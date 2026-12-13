@@ -159,6 +159,8 @@ export function defaultTelemetry(): TelemetryRegistry {
     .register(K.abortValue, craft((c) => c.control.getAbort()))
     .register(K.precisionValue, craft((c) => c.control.getPrecisionMode(), undefined, true))
     .register(K.throttle, craft((c) => c.control.getThrottle()))
+    .register(K.wheelThrottle, craft((c) => c.control.getWheelThrottle()))
+    .register(K.wheelSteer, craft((c) => c.control.getWheelSteering()))
     .register(K.sasMode, craft((c) => c.control.getSASMode(), (v) => SAS_FROM_KRPC[enumName(v) ?? ""] ?? enumName(v)));
   for (let n = 0; n <= 9; n++) r.register(`v.ag${n}Value`, craft((c) => c.control.getActionGroup(n)));
 

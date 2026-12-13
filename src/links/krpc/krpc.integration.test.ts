@@ -35,7 +35,7 @@ beforeAll(async () => {
   link = new KrpcLink({ open: () => openKrpcSession({ address: "localhost", port: PORT, clientName: "test" }), selection: { load: () => null, save: () => {} } });
   link.onValues((v) => Object.assign(values, v));
   link.connect();
-  link.subscribe(["v.name", "n.pitch", "n.heading", "v.situationString", "f.sasMode", "v.altitude", "t.universalTime"]);
+  link.subscribe(["v.name", "n.pitch", "n.heading", "v.situationString", "f.sasMode", "v.altitude", "t.universalTime", "v.surfaceSpeed", "v.wheelThrottle"]);
   await until(() => link.getState() === "open");
 });
 afterAll(() => {
@@ -59,7 +59,7 @@ describe("kRPC integration", () => {
 
   it("lists the flyable craft, active first", async () => {
     const list = await link.listCraft();
-    expect(list.map((c) => c.name)).toEqual(["Ground Test Vehicle", "Kerbal X-2", "Relay Sat 1"]);
+    expect(list.map((c) => c.name)).toEqual(["Ground Test Vehicle", "Kerbal X-2", "Relay Sat 1", "Rover R-1"]);
     expect(list[0].isActive).toBe(true);
     expect(list[2].packed).toBe(true); // in orbit, far beyond physics range
   });
@@ -76,9 +76,28 @@ describe("kRPC integration", () => {
     await until(() => values["f.sasMode"] === "Prograde");
   });
 
+  it("drives a rover like a car with wheel throttle and steering", async () => {
+    const rover = (await link.listCraft()).find((c) => c.name === "Rover R-1")!;
+    link.select(rover.id);
+    await until(() => values["v.name"] === "Rover R-1");
+    expect(values["v.situationString"]).toBe("Landed");
+    expect((await link.run("f.brake[False]")).error).toBeUndefined();
+    expect((await link.run("v.setWheelThrottleSteer[1,0]")).error).toBeUndefined();
+    await until(() => (values["v.surfaceSpeed"] as number) > 2);
+    expect(values["v.wheelThrottle"]).toBe(1);
+    const hdg = values["n.heading"] as number;
+    await link.run("v.setWheelSteer[1]"); // +1 = left: heading decreases
+    await until(() => ((values["n.heading"] as number) - hdg + 540) % 360 - 180 < -5);
+    await link.run("v.setWheelThrottleSteer[0,0]");
+    await link.run("f.brake[True]");
+    await until(() => (values["v.surfaceSpeed"] as number) < 0.1, 5000);
+  });
+
   it("refuses staging a non-active craft, then allows it once made active", async () => {
-    expect((await link.run("f.stage")).error).toMatch(/ACTIVE/);
     const x2 = (await link.listCraft()).find((c) => c.name === "Kerbal X-2")!;
+    link.select(x2.id);
+    await until(() => values["v.name"] === "Kerbal X-2");
+    expect((await link.run("f.stage")).error).toMatch(/ACTIVE/);
     await link.makeActive(x2.id);
     await until(() => link.followsActive());
     expect((await link.run("f.stage")).error).toBeUndefined();

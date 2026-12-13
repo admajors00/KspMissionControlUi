@@ -599,7 +599,7 @@ wss.on("connection", (ws, req) => {
 // ---------- kRPC (protobuf over WebSockets) on port 50001, sharing this simulation ----------
 const KRPC_PORT = Number(process.env.KRPC_PORT ?? 50001);
 const krpcWorld = createMockWorld({ read: (k, a = []) => read(k, a), act: (k, a = []) => act(k, a), state: s as Record<string, any> }); // eslint-disable-line @typescript-eslint/no-explicit-any
-startKrpcMock(krpcWorld, KRPC_PORT).on("listening", () => console.log(`KRPC MOCK ▸ ws://localhost:${KRPC_PORT}  (3 craft: Ground Test Vehicle, Kerbal X-2, Relay Sat 1)`));
+startKrpcMock(krpcWorld, KRPC_PORT).on("listening", () => console.log(`KRPC MOCK ▸ ws://localhost:${KRPC_PORT}  (4 craft: Ground Test Vehicle, Kerbal X-2, Relay Sat 1, Rover R-1)`));
 
 server.listen(PORT, () => {
   console.log(`TELEMACHUS MOCK ▸ ws://localhost:${PORT}/datalink`);

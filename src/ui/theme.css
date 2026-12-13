@@ -496,3 +496,50 @@ button { font: inherit; color: inherit; }
   .crt-overlay::after, .lamp.on.blink, .master-alarm.on, .gs-state.armed, .pb.pending .pip { animation: none; }
   .gs-cover, .gs-toggle, .rotary-knob { transition: none; }
 }
+
+/* ---------- ROVER: attitude indicator, drive meters, track ---------- */
+.ai { display: block; }
+.ai-bezel { fill: #0b0f0c; stroke: #3a4038; stroke-width: 3; }
+.ai-sky { fill: #2f6f9e; }
+.ai-ground { fill: #6b4a2b; }
+.ai-horizon { stroke: #f4f1e8; stroke-width: 1.6; }
+.ai-ladder { stroke: #f4f1e8; stroke-width: 1; opacity: 0.85; }
+.ai-ladder-text { fill: #f4f1e8; font: 8px "Share Tech Mono", monospace; opacity: 0.85; }
+.ai-arc { fill: none; stroke-width: 4; }
+.ai-arc.caution { stroke: #ffb000; }
+.ai-arc.warning { stroke: #ff3b30; }
+.ai-bank-tick { stroke: #f4f1e8; stroke-width: 1.4; }
+.ai-bank-pointer { fill: #f4f1e8; }
+.ai-vehicle { fill: none; stroke: #ffb000; stroke-width: 2.4; stroke-linecap: round; }
+.ai-vehicle circle { fill: #ffb000; stroke: none; }
+.ai-tape { fill: #0b0f0c; stroke: #3a4038; }
+.ai-tape-tick { stroke: #7cff9b; stroke-width: 1; }
+.ai-tape-text { fill: #7cff9b; font: 9px "Share Tech Mono", monospace; }
+.ai-tape-text.cardinal { fill: #ffb000; font-weight: bold; }
+.ai-tape-pointer { fill: #ffb000; }
+.ai-caution .ai-bezel { stroke: #ffb000; }
+.ai-warning .ai-bezel { stroke: #ff3b30; animation: ai-blink 0.6s steps(2) infinite; }
+.ai-nodata .ai-sky, .ai-nodata .ai-ground { fill: #1a1d1a; }
+.ai-flag { fill: #ff3b30; font: bold 16px "Share Tech Mono", monospace; }
+@keyframes ai-blink { 50% { stroke: #5a1510; } }
+
+.drive { display: flex; flex-direction: column; gap: 10px; }
+.drive-notice { font-size: 12px; line-height: 1.4; }
+.drive-meter { margin-bottom: 8px; font: 11px "Share Tech Mono", monospace; color: var(--dim, #8a9a8a); }
+.drive-meter-head { display: flex; justify-content: space-between; }
+.drive-meter-head b { color: #7cff9b; }
+.drive-meter-track { position: relative; height: 12px; background: #0b0f0c; border: 1px solid #3a4038; margin: 3px 0; }
+.drive-meter-bar { position: absolute; top: 1px; bottom: 1px; background: #ffb000; }
+.drive-meter-zero { position: absolute; left: 50%; top: -2px; bottom: -2px; width: 1px; background: #8a9a8a; }
+.drive-meter-actual { position: absolute; top: -3px; bottom: -3px; width: 2px; margin-left: -1px; background: #7cff9b; }
+.drive-meter-ends { display: flex; justify-content: space-between; font-size: 9px; }
+.drive-settings > .panel-body { min-width: 0; }
+
+.track { display: block; background: #0b0f0c; border: 1px solid #3a4038; max-height: 320px; }
+.track-grid { stroke: #1f2a20; stroke-width: 1; }
+.track-path { fill: none; stroke: #ffb000; stroke-width: 1.8; stroke-linejoin: round; }
+.track-start { fill: none; stroke: #7cff9b; stroke-width: 1.5; }
+.track-craft { fill: #7cff9b; }
+.track-scale { stroke: #7cff9b; stroke-width: 2; }
+.track-text { fill: #7cff9b; font: 10px "Share Tech Mono", monospace; }
+
