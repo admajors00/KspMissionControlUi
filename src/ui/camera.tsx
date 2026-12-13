@@ -33,6 +33,8 @@ export function CameraFeed(props: { id?: string; defaultCamera?: string }) {
   const link = useMC((s) => s.link);
   const http = endpoints(hostPort).http;
   const { cameras, fromServer, custom } = useCameraList();
+  // Telemachus captures cameras on the active craft only; say so when this browser follows another craft.
+  const remote = useMC((s) => s.krpcLink === "open" && !s.craft.followsActive);
   const [prefs, setPrefs] = useState<CamPrefs>(() => loadPrefs(id, props.defaultCamera ?? DEFAULT_CAMERA));
   const { sel, fps } = prefs;
   useEffect(() => {
@@ -145,6 +147,7 @@ export function CameraFeed(props: { id?: string; defaultCamera?: string }) {
             <path d="M6 14 V6 H14 M86 6 H94 V14 M94 86 V94 H86 M14 94 H6 V86" vectorEffect="non-scaling-stroke" />
           </g>
         </svg>
+        {remote && <div className="cam-remote">CAMERAS SHOW KSP'S ACTIVE CRAFT</div>}
         <div className="cam-osd" aria-live="polite">
           {idx >= 0 ? `CAM ${idx + 1}/${names.length} · ` : ""}
           {sel.toUpperCase()} · {showFrame ? `LIVE ${fps} FPS` : status === "acquiring" ? "ACQ" : "LOS"}
