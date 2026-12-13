@@ -127,21 +127,73 @@ In `GameData/Telemachus/Plugins/PluginData/Telemachus/config.xml`:
 - Open TCP port `8085` in the firewall.
 - (Optional) Set `ALLOWED_ORIGINS` to this app's origin, e.g. `http://192.168.1.20:5173`. That lets the camera *list* load cross-origin. It's only needed when you serve `dist/` from something other than `npm run dev` / `npm run preview`, which relay the list for you.
 
+## Flying several craft at once (kRPC)
+
+Telemachus only sees KSP's **active** craft. With the [kRPC](https://krpc.github.io/krpc/) mod (0.8.0 or later, KSP 1.12) installed as well, each browser can follow **its own craft**: one person flies the active rocket, a friend on another computer flies a satellite or a second rocket, at the same time.
+
+**Set up**
+
+1. Install kRPC into `GameData`. In KSP, open the kRPC window (toolbar button), **Edit** the server, and set **Protocol** to **WebSockets** (port `50001`). Start the server. Tick **Auto-start server** if you want it every session.
+2. KSP settings → General → turn on **Simulate In Background** (otherwise craft other than the active one stop responding to input).
+3. In Mission Control, open **LINK**, tick **ENABLE KRPC**, and connect. The kRPC host defaults to the Telemachus host. A green **KRPC** lamp shows it's up.
+4. Click the craft name in the top bar to open **CRAFT SELECTION**:
+   - **FOLLOW** a craft: this browser's telemetry, commands and keyboard control go to that craft. The top bar shows **REMOTE** when it isn't KSP's active craft. The choice is remembered per browser.
+   - **FOLLOW KSP'S ACTIVE CRAFT** (the default) behaves exactly as before.
+   - **MAKE ACTIVE** switches KSP's focus (camera, staging) to a craft.
+   - **PHYSICS** raises how far from the active craft a craft stays fully simulated. KSP puts craft **on rails** past 350 m in orbit (about 2.25 km landed or flying). A craft on rails ignores input and the top bar shows **ON RAILS**.
+
+**For a friend on another computer:** in the kRPC server settings set **Address** to **Any**, open TCP port `50001` (and `8085` for Telemachus) in the firewall, and add their page's origin (e.g. `http://192.168.1.30:5173`) to the server's **Allowed origins**. Consider turning off **Auto-accept new clients** so KSP asks before a new connection is allowed.
+
+**What still needs the active craft** (KSP or kRPC limits, not this app): staging, maneuver nodes, precision mode and trims are refused for other craft with "MAKE IT ACTIVE FIRST". Cameras always show the active craft (the monitor says so). Time warp and pause are shared by everyone. Data fields that kRPC can't provide go blank for a remote craft instead of showing the active craft's numbers.
+
+Worth checking in game after an update: kRPC's roll sign (converted so the navball matches Telemachus) and the frame of `o.pos`/`o.vel`.
+
+## Architecture
+
+The app is split along the SOLID principles, so a new data source or a new mapping is an addition, not an edit:
+
+```
+UI (consoles, panels, navball, craft picker)
+   │  only knows TelemetrySource + CommandSink  (src/links/types.ts)
+   ▼
+state/store.ts ── getClient() ──▶ LinkRouter            (src/links/LinkRouter.ts)
+                                     │ policy: routing.ts (pure functions, unit-tested)
+                       ┌─────────────┴─────────────┐
+                 TelemachusLink                 KrpcLink (facade)
+            (wraps TelemachusClient)   ├ KrpcConnection   session lifecycle + backoff
+                                       ├ CraftTracker     craft list, selection, active craft
+                                       ├ KrpcTelemetry    keys → kRPC streams (TelemetryRegistry)
+                                       └ KrpcCommands     commands → kRPC calls (CommandRegistry)
+hub.ts — composition root: builds the links and wires them together
+```
+
+- **Single responsibility:** each class above does one job: connecting, tracking craft, streaming, commanding, routing.
+- **Open/closed:** Telemachus keys map to kRPC in `telemetryMap.ts` and `commandMap.ts` registries. Supporting another key is one `register(...)` line; no class changes.
+- **Liskov:** `LinkRouter`, `TelemachusLink` and `KrpcLink` are all `TelemetrySource`/`CommandSink`. Consoles can't tell which one they talk to.
+- **Interface segregation:** small interfaces (`TelemetrySource`, `CommandSink`, `LinkStatus`, `CraftDirectory`); the craft picker only gets a `CraftDirectory`.
+- **Dependency inversion:** high-level code depends on those interfaces. `KrpcLink` takes its session opener and selection store as parameters, so tests drive it with the mock server or fakes.
+
+Routing rules: kRPC answers every key and command it maps, for the followed craft. Telemachus answers the rest, but only while this browser follows the active craft, because it can't see any other. Game-wide keys (`t.*`, `a.*`, `b.*`, `m.*`) always go to Telemachus.
+
 ## Mock server
 
 `mock/server.ts` speaks the same protocol: `+`, `-`, `rate` and `run`, plus `unknown` for unrecognized keys. It flies a three-stage 2D ascent around Kerbin. It also serves three SVG "cameras" (`TelemachusFlightCamera` and two Hullcam-style `RPMCamera-ExtCam1`/`RPMCamera-ExtCam2`) for testing the switcher, and a mock `a.api` list.
 
 To emulate signal states, type `0`–`5` and Enter in its terminal, or call `GET /mock/paused/<code>`.
 
+It also runs a **mock kRPC server** on `ws://localhost:50001` (`mock/krpc.ts`, protobuf over WebSockets, protocol 2), sharing the same simulation. It has three craft: the simulated rocket (active), a second rocket **Kerbal X-2** on a pad 300 m away, and **Relay Sat 1** in a 100 km orbit (on rails unless you raise its physics range or make it active). Open two browser windows, enable kRPC in each, and follow a different craft in each. `src/links/krpc/krpc.integration.test.ts` runs the real kRPC client against it.
+
 ## Layout
 
 ```
 src/api/        protocol types, key catalog, WebSocket client (TelemachusClient), cameras
+src/links/      link interfaces, LinkRouter + routing policy, hub (composition root), Telemachus adapter
+src/links/krpc/ kRPC session, connection, craft tracker, telemetry/command registries and maps, KrpcLink
 src/state/      zustand store, useTelemetry hooks, command log, ring buffers for charts, layout + camera stores
 src/ui/         theme.css, panel, seven-segment, lamps, guarded switch, rotary, throttle, charts, navball (canvas gimbal ball), orbit plot,
                 camera monitor, StationGrid (layout editing), data panels + field editor
 src/consoles/   the eight MCC stations
-mock/           Node mock of the Telemachus datalink
+mock/           Node mock of the Telemachus datalink, plus a mock kRPC server (krpc.ts, krpcWorld.ts)
 ```
 
 Fonts: DSEG7/DSEG14 (SIL OFL), VT323, Share Tech Mono and Stardos Stencil (all via npm, all self-hosted in the build).

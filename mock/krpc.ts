@@ -1,0 +1,406 @@
+/**
+ * Mock kRPC server: "Protobuf over WebSockets", protocol version 2, as kRPC 0.8 serves it on port 50001.
+ *
+ * It describes only the procedures Mission Control uses (the client builds its classes from the server's
+ * definitions, so that's all it needs) and serves them from MockCraft objects, so the real @krpc-org/krpc
+ * client can be tested end to end without KSP.
+ */
+import { create, fromBinary, toBinary } from "@bufbuild/protobuf";
+import { BinaryReader, BinaryWriter } from "@bufbuild/protobuf/wire";
+import { WebSocketServer, type WebSocket } from "ws";
+
+// The client's generated schema (not exported by the package's entry point, so import the file directly).
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const pb: any = await import(new URL("../node_modules/@krpc-org/krpc/src/schema/krpc_pb.js", import.meta.url).href);
+const { MessageSchema, ServicesSchema, TupleSchema, ListSchema, ProcedureCallSchema, Type_TypeCode: TC } = pb;
+
+// ---------- the craft model the mock serves ----------
+
+export type Vec3 = [number, number, number];
+
+export interface FlightData {
+  meanAltitude: number; surfaceAltitude: number; latitude: number; longitude: number; speed: number; verticalSpeed: number;
+  gForce: number; mach: number; dynamicPressure: number; staticPressure: number; atmosphereDensity: number;
+  staticAirTemperature: number; totalAirTemperature: number; equivalentAirSpeed: number; heading: number; pitch: number; roll: number;
+}
+export interface OrbitData {
+  speed: number; apoapsisAltitude: number; periapsisAltitude: number; timeToApoapsis: number; timeToPeriapsis: number;
+  inclination: number; eccentricity: number; semiMajorAxis: number; period: number; argumentOfPeriapsis: number;
+  longitudeOfAscendingNode: number; trueAnomaly: number;
+}
+export interface ControlData {
+  throttle: number; pitch: number; yaw: number; roll: number; right: number; up: number; forward: number;
+  sas: boolean; rcs: boolean; gear: boolean; brakes: boolean; lights: boolean; abort: boolean; precisionMode: boolean;
+  /** kRPC SASMode name, e.g. "stabilityAssist". */
+  sasMode: string;
+  actionGroups: boolean[];
+}
+
+/** Units and conventions as kRPC reports them: SI units, radians for orbit angles, roll positive = bank right. */
+export interface MockCraft {
+  name: string;
+  /** kRPC VesselType name. */
+  type: string;
+  body: string;
+  situation(): string;
+  /** "surface" = the craft's surface frame; "body" = the body's rotating frame (surface velocity). */
+  flight(frame: "surface" | "body"): FlightData;
+  orbit(): OrbitData;
+  /** Position and velocity in the body's non-rotating frame (left-handed, y along the spin axis). */
+  stateVectors(): { position: Vec3; velocity: Vec3 };
+  control: ControlData;
+  activateNextStage(): void;
+  currentStage(): number;
+  mass(): number; met(): number; crewCount(): number; crewCapacity(): number; biome(): string;
+  deltaV(): number; vacuumDeltaV(): number; burnTime(): number;
+  resources(): Record<string, [number, number]>;
+  comms(): { canCommunicate: boolean; signalStrength: number; signalDelay: number };
+  physicsRange: number;
+}
+
+export interface MockWorld {
+  crafts: MockCraft[];
+  active: number;
+  ut(): number;
+  paused: boolean;
+  warpIndex: number;
+  /** Craft is beyond its physics range from the active craft: on rails. */
+  packed(i: number): boolean;
+}
+
+// ---------- type descriptors ----------
+
+type T = { code: number; service?: string; name?: string; types?: T[] };
+const t = {
+  double: { code: TC.DOUBLE }, float: { code: TC.FLOAT }, sint32: { code: TC.SINT32 }, uint32: { code: TC.UINT32 },
+  uint64: { code: TC.UINT64 }, bool: { code: TC.BOOL }, string: { code: TC.STRING },
+  cls: (name: string, service = "SpaceCenter"): T => ({ code: TC.CLASS, service, name }),
+  en: (name: string): T => ({ code: TC.ENUMERATION, service: "SpaceCenter", name }),
+  tuple3: { code: TC.TUPLE, types: [{ code: TC.DOUBLE }, { code: TC.DOUBLE }, { code: TC.DOUBLE }] } as T,
+  list: (x: T): T => ({ code: TC.LIST, types: [x] }),
+};
+
+const ENUMS: Record<string, string[]> = {
+  VesselSituation: ["preLaunch", "orbiting", "subOrbital", "escaping", "flying", "landed", "splashed", "docked"],
+  VesselType: ["base", "debris", "lander", "plane", "probe", "relay", "rover", "ship", "station", "spaceObject", "unknown", "eva", "flag", "deployedScienceController", "deployedSciencePart", "droppedPart", "deployedGroundPart"],
+  SASMode: ["stabilityAssist", "maneuver", "prograde", "retrograde", "normal", "antiNormal", "radial", "antiRadial", "target", "antiTarget"],
+  ControlState: ["full", "partial", "none"],
+};
+const pascal = (camel: string) => camel.replace(/^./, (c) => c.toUpperCase());
+
+// ---------- encoding ----------
+
+function encode(type: T, v: unknown): Uint8Array {
+  const w = new BinaryWriter();
+  switch (type.code) {
+    case TC.DOUBLE: return w.double(Number(v)).finish();
+    case TC.FLOAT: return w.float(Number(v)).finish();
+    case TC.SINT32: return w.sint32(Number(v)).finish();
+    case TC.UINT32: return w.uint32(Number(v)).finish();
+    case TC.UINT64: return w.uint64(BigInt(v as number | bigint)).finish();
+    case TC.BOOL: return w.bool(!!v).finish();
+    case TC.STRING: return w.string(String(v)).finish();
+    case TC.CLASS: return w.uint64(v === null ? 0n : (v as bigint)).finish();
+    case TC.ENUMERATION: return w.sint32(ENUMS[type.name!].indexOf(String(v))).finish();
+    case TC.TUPLE: return toBinary(TupleSchema, create(TupleSchema, { items: (v as unknown[]).map((x, i) => encode(type.types![i], x)) }));
+    case TC.LIST: return toBinary(ListSchema, create(ListSchema, { items: (v as unknown[]).map((x) => encode(type.types![0], x)) }));
+    default: throw new Error(`mock: can't encode type ${type.code}`);
+  }
+}
+
+function decode(type: T, b: Uint8Array): unknown {
+  const r = new BinaryReader(b);
+  switch (type.code) {
+    case TC.DOUBLE: return r.double();
+    case TC.FLOAT: return r.float();
+    case TC.SINT32: return r.sint32();
+    case TC.UINT32: return r.uint32();
+    case TC.UINT64: case TC.CLASS: return BigInt(r.uint64());
+    case TC.BOOL: return r.bool();
+    case TC.STRING: return r.string();
+    case TC.ENUMERATION: return ENUMS[type.name!][r.sint32()];
+    default: throw new Error(`mock: can't decode type ${type.code}`);
+  }
+}
+
+// ---------- remote objects ----------
+
+type Obj = { cls: string; craft?: number; frame?: string; body?: string };
+
+class Objects {
+  private byId = new Map<bigint, Obj>();
+  private byKey = new Map<string, bigint>();
+  private next = 1n;
+  id(o: Obj): bigint {
+    const key = `${o.cls}|${o.craft ?? ""}|${o.frame ?? ""}|${o.body ?? ""}`;
+    let id = this.byKey.get(key);
+    if (id === undefined) {
+      id = this.next++;
+      this.byKey.set(key, id);
+      this.byId.set(id, o);
+    }
+    return id;
+  }
+  get(id: bigint, cls: string): Obj {
+    const o = this.byId.get(id);
+    if (!o || o.cls !== cls) throw new Error(`No ${cls} with id ${id}`);
+    return o;
+  }
+}
+
+// ---------- procedures ----------
+
+interface Proc {
+  service: string;
+  name: string;
+  params: T[];
+  ret?: T;
+  run(args: unknown[]): unknown;
+}
+
+function procedures(world: MockWorld, objects: Objects): Proc[] {
+  const P: Proc[] = [];
+  const sc = (name: string, params: T[], ret: T | undefined, run: Proc["run"]) => P.push({ service: "SpaceCenter", name, params, ret, run });
+  const craftOf = (id: unknown, cls = "Vessel") => {
+    const o = objects.get(id as bigint, cls);
+    return { o, c: world.crafts[o.craft!], i: o.craft! };
+  };
+  const vesselId = (i: number) => objects.id({ cls: "Vessel", craft: i });
+  const prop = (cls: string, name: string, ret: T, get: (c: MockCraft, o: Obj, i: number) => unknown) =>
+    sc(`${cls}_get_${name}`, [t.cls(cls)], ret, ([self]) => {
+      const { c, o, i } = craftOf(self, cls);
+      return get(c, o, i);
+    });
+
+  // KRPC service
+  P.push({ service: "KRPC", name: "get_Paused", params: [], ret: t.bool, run: () => world.paused });
+  P.push({ service: "KRPC", name: "set_Paused", params: [t.bool], run: ([v]) => void (world.paused = v as boolean) });
+
+  // SpaceCenter
+  sc("get_UT", [], t.double, () => world.ut());
+  sc("get_WarpRate", [], t.float, () => [1, 5, 10, 50, 100, 1000, 10000, 100000][world.warpIndex]);
+  sc("get_RailsWarpFactor", [], t.sint32, () => world.warpIndex);
+  sc("set_RailsWarpFactor", [t.sint32], undefined, ([v]) => void (world.warpIndex = Math.max(0, Math.min(7, v as number))));
+  sc("get_ActiveVessel", [], t.cls("Vessel"), () => vesselId(world.active));
+  sc("set_ActiveVessel", [t.cls("Vessel")], undefined, ([v]) => void (world.active = craftOf(v).i));
+  sc("get_Vessels", [], t.list(t.cls("Vessel")), () => world.crafts.map((_, i) => vesselId(i)));
+  sc("Quicksave", [], undefined, () => {});
+  sc("Quickload", [], undefined, () => {});
+
+  // Vessel
+  prop("Vessel", "Name", t.string, (c) => c.name);
+  prop("Vessel", "Type", t.en("VesselType"), (c) => c.type);
+  prop("Vessel", "Situation", t.en("VesselSituation"), (c) => c.situation());
+  prop("Vessel", "Loaded", t.bool, () => true);
+  prop("Vessel", "Packed", t.bool, (_c, _o, i) => world.packed(i));
+  prop("Vessel", "PhysicsRange", t.float, (c, _o, i) => (i === world.active ? 2500 : c.physicsRange || 350));
+  sc("Vessel_set_PhysicsRange", [t.cls("Vessel"), t.float], undefined, ([self, v]) => void (craftOf(self).c.physicsRange = v as number));
+  for (const [name, cls] of [["Orbit", "Orbit"], ["Control", "Control"], ["Resources", "Resources"], ["Comms", "Comms"]] as const) {
+    prop("Vessel", name, t.cls(cls), (_c, _o, i) => objects.id({ cls, craft: i }));
+  }
+  prop("Vessel", "SurfaceReferenceFrame", t.cls("ReferenceFrame"), (_c, _o, i) => objects.id({ cls: "ReferenceFrame", craft: i, frame: "surface" }));
+  prop("Vessel", "Mass", t.float, (c) => c.mass());
+  prop("Vessel", "MET", t.double, (c) => c.met());
+  prop("Vessel", "CrewCount", t.sint32, (c) => c.crewCount());
+  prop("Vessel", "CrewCapacity", t.sint32, (c) => c.crewCapacity());
+  prop("Vessel", "Biome", t.string, (c) => c.biome());
+  prop("Vessel", "DeltaVReady", t.bool, () => true);
+  prop("Vessel", "DeltaV", t.float, (c) => c.deltaV());
+  prop("Vessel", "VacuumDeltaV", t.float, (c) => c.vacuumDeltaV());
+  prop("Vessel", "BurnTime", t.float, (c) => c.burnTime());
+  sc("Vessel_Flight", [t.cls("Vessel"), t.cls("ReferenceFrame")], t.cls("Flight"), ([self, frame]) => {
+    const { i } = craftOf(self);
+    const f = objects.get(frame as bigint, "ReferenceFrame");
+    return objects.id({ cls: "Flight", craft: i, frame: f.frame === "bodyRotating" ? "body" : "surface" });
+  });
+  const vec = (which: "position" | "velocity") =>
+    sc(`Vessel_${pascal(which)}`, [t.cls("Vessel"), t.cls("ReferenceFrame")], t.tuple3, ([self]) => craftOf(self).c.stateVectors()[which]);
+  vec("position");
+  vec("velocity");
+
+  // Orbit and body
+  prop("Orbit", "Body", t.cls("CelestialBody"), (c) => objects.id({ cls: "CelestialBody", body: c.body }));
+  for (const k of ["speed", "apoapsisAltitude", "periapsisAltitude", "timeToApoapsis", "timeToPeriapsis", "inclination", "eccentricity", "semiMajorAxis", "period", "argumentOfPeriapsis", "longitudeOfAscendingNode", "trueAnomaly"] as const) {
+    prop("Orbit", pascal(k), t.double, (c) => c.orbit()[k]);
+  }
+  sc("CelestialBody_get_Name", [t.cls("CelestialBody")], t.string, ([self]) => objects.get(self as bigint, "CelestialBody").body);
+  for (const [name, frame] of [["ReferenceFrame", "bodyRotating"], ["NonRotatingReferenceFrame", "bodyNonRotating"]] as const) {
+    sc(`CelestialBody_get_${name}`, [t.cls("CelestialBody")], t.cls("ReferenceFrame"), ([self]) =>
+      objects.id({ cls: "ReferenceFrame", body: objects.get(self as bigint, "CelestialBody").body, frame }),
+    );
+  }
+
+  // Flight
+  const flightKeys = ["meanAltitude", "surfaceAltitude", "latitude", "longitude", "speed", "verticalSpeed", "gForce", "mach", "dynamicPressure", "staticPressure", "atmosphereDensity", "staticAirTemperature", "totalAirTemperature", "equivalentAirSpeed", "heading", "pitch", "roll"] as const;
+  for (const k of flightKeys) {
+    const name = k === "gForce" ? "GForce" : pascal(k);
+    const isDouble = ["meanAltitude", "surfaceAltitude", "latitude", "longitude", "speed", "verticalSpeed"].includes(k);
+    prop("Flight", name, isDouble ? t.double : t.float, (c, o) => c.flight(o.frame as "surface" | "body")[k]);
+  }
+
+  // Control
+  const ctl = (name: string, key: keyof ControlData, type: T) => {
+    prop("Control", name, type, (c) => c.control[key]);
+    sc(`Control_set_${name}`, [t.cls("Control"), type], undefined, ([self, v]) => {
+      (craftOf(self, "Control").c.control as unknown as Record<string, unknown>)[key] = v;
+    });
+  };
+  for (const [n, k] of [["Throttle", "throttle"], ["Pitch", "pitch"], ["Yaw", "yaw"], ["Roll", "roll"], ["Right", "right"], ["Up", "up"], ["Forward", "forward"]] as const) ctl(n, k, t.float);
+  for (const [n, k] of [["SAS", "sas"], ["RCS", "rcs"], ["Gear", "gear"], ["Brakes", "brakes"], ["Lights", "lights"], ["Abort", "abort"], ["PrecisionMode", "precisionMode"]] as const) ctl(n, k, t.bool);
+  ctl("SASMode", "sasMode", t.en("SASMode"));
+  prop("Control", "CurrentStage", t.sint32, (c) => c.currentStage());
+  prop("Control", "State", t.en("ControlState"), () => "full");
+  sc("Control_ActivateNextStage", [t.cls("Control")], t.list(t.cls("Vessel")), ([self]) => {
+    const { c, i } = craftOf(self, "Control");
+    if (i !== world.active) throw new Error("Not the active vessel");
+    c.activateNextStage();
+    return [];
+  });
+  sc("Control_GetActionGroup", [t.cls("Control"), t.uint32], t.bool, ([self, g]) => craftOf(self, "Control").c.control.actionGroups[g as number]);
+  sc("Control_SetActionGroup", [t.cls("Control"), t.uint32, t.bool], undefined, ([self, g, v]) => void (craftOf(self, "Control").c.control.actionGroups[g as number] = v as boolean));
+  sc("Control_ToggleActionGroup", [t.cls("Control"), t.uint32], undefined, ([self, g]) => {
+    const ag = craftOf(self, "Control").c.control.actionGroups;
+    ag[g as number] = !ag[g as number];
+  });
+
+  // Resources and comms
+  prop("Resources", "Names", t.list(t.string), (c) => Object.keys(c.resources()));
+  sc("Resources_Amount", [t.cls("Resources"), t.string], t.float, ([self, n]) => craftOf(self, "Resources").c.resources()[n as string]?.[0] ?? 0);
+  sc("Resources_Max", [t.cls("Resources"), t.string], t.float, ([self, n]) => craftOf(self, "Resources").c.resources()[n as string]?.[1] ?? 0);
+  prop("Comms", "CanCommunicate", t.bool, (c) => c.comms().canCommunicate);
+  prop("Comms", "SignalStrength", t.double, (c) => c.comms().signalStrength);
+  prop("Comms", "SignalDelay", t.double, (c) => c.comms().signalDelay);
+  return P;
+}
+
+function serviceDefinitions(procs: Proc[]) {
+  const classes = ["Vessel", "Control", "Orbit", "CelestialBody", "Resources", "Comms", "Flight", "ReferenceFrame"];
+  type TypeMsg = { code: number; service: string; name: string; types: TypeMsg[] };
+  const toType = (x: T): TypeMsg => ({ code: x.code, service: x.service ?? "", name: x.name ?? "", types: (x.types ?? []).map(toType) });
+  const defs = (service: string) =>
+    procs
+      .filter((p) => p.service === service)
+      .map((p) => ({
+        name: p.name,
+        parameters: p.params.map((x, i) => ({ name: i === 0 && /^[A-Z]\w*_/.test(p.name) ? "this" : `arg${i}`, type: toType(x) })),
+        returnType: p.ret ? toType(p.ret) : undefined,
+      }));
+  const krpcStatic = [
+    { name: "GetServices", parameters: [], returnType: { code: TC.SERVICES } },
+    { name: "AddStream", parameters: [{ name: "call", type: { code: TC.PROCEDURE_CALL } }, { name: "start", type: { code: TC.BOOL }, hasDefaultValue: true, defaultValue: encode(t.bool, true) }], returnType: { code: TC.STREAM } },
+    { name: "RemoveStream", parameters: [{ name: "id", type: { code: TC.UINT64 } }] },
+    { name: "SetStreamRate", parameters: [{ name: "id", type: { code: TC.UINT64 } }, { name: "rate", type: { code: TC.FLOAT } }] },
+  ];
+  return create(ServicesSchema, {
+    services: [
+      { name: "KRPC", procedures: [...krpcStatic, ...defs("KRPC")] },
+      {
+        name: "SpaceCenter",
+        procedures: defs("SpaceCenter"),
+        classes: classes.map((name) => ({ name })),
+        enumerations: Object.entries(ENUMS).map(([name, values]) => ({ name, values: values.map((v, i) => ({ name: pascal(v), value: i })) })),
+      },
+    ],
+  });
+}
+
+// ---------- server ----------
+
+interface StreamState {
+  id: bigint;
+  call: { service: string; procedure: string; arguments: { position: number; value: Uint8Array }[] };
+  rate: number;
+  lastSent: number;
+  last?: Uint8Array;
+}
+
+export function startKrpcMock(world: MockWorld, port = 50001): WebSocketServer {
+  const objects = new Objects();
+  const procs = procedures(world, objects);
+  const byName = new Map(procs.map((p) => [`${p.service}.${p.name}`, p]));
+  const services = toBinary(ServicesSchema, serviceDefinitions(procs));
+  let nextStream = 1n;
+
+  const wss = new WebSocketServer({ port });
+  wss.on("connection", (ws: WebSocket) => {
+    const streams = new Map<bigint, StreamState>();
+    let handshaken = false;
+    const send = (content: unknown) => ws.send(toBinary(MessageSchema, create(MessageSchema, { content })));
+
+    const call = (c: StreamState["call"]): { value?: Uint8Array; isNull?: boolean; error?: { service: string; description: string } } => {
+      const p = byName.get(`${c.service}.${c.procedure}`);
+      if (!p) return { error: { service: c.service, description: `Procedure not found: ${c.service}.${c.procedure}` } };
+      try {
+        const args = p.params.map((type, i) => {
+          const a = c.arguments.find((x) => x.position === i);
+          return a ? decode(type, a.value) : undefined;
+        });
+        const v = p.run(args);
+        if (!p.ret) return { value: new Uint8Array() };
+        if (v === null && p.ret.code === TC.CLASS) return { value: encode(p.ret, null), isNull: true };
+        return { value: encode(p.ret, v) };
+      } catch (e) {
+        return { error: { service: c.service, description: (e as Error).message } };
+      }
+    };
+
+    ws.on("message", (data: Buffer) => {
+      const msg = fromBinary(MessageSchema, new Uint8Array(data)) as any; // eslint-disable-line @typescript-eslint/no-explicit-any
+      const content = msg.content;
+      if (content.case === "connectionRequest") {
+        handshaken = true;
+        console.log(`  ◆ kRPC client connected: "${content.value.clientName}"`);
+        send({ case: "connectionResponse", value: { status: 0, protocolVersion: 2, clientIdentifier: new Uint8Array(16) } });
+        return;
+      }
+      if (!handshaken || content.case !== "request") return;
+      const req = content.value;
+      const results = req.calls.map((c: StreamState["call"]) => {
+        if (c.service === "KRPC") {
+          if (c.procedure === "GetServices") return { value: services };
+          if (c.procedure === "AddStream") {
+            const inner = fromBinary(ProcedureCallSchema, c.arguments[0].value) as any; // eslint-disable-line @typescript-eslint/no-explicit-any
+            const id = nextStream++;
+            const st: StreamState = { id, call: inner, rate: 0, lastSent: 0 };
+            streams.set(id, st);
+            setTimeout(() => pushStreams([st], true), 0); // first value right after the response
+            return { value: encode(t.uint64, id) };
+          }
+          if (c.procedure === "RemoveStream") {
+            streams.delete(decode(t.uint64, c.arguments[0].value) as bigint);
+            return { value: new Uint8Array() };
+          }
+          if (c.procedure === "SetStreamRate") {
+            const st = streams.get(decode(t.uint64, c.arguments[0].value) as bigint);
+            if (st) st.rate = decode(t.float, c.arguments[1].value) as number;
+            return { value: new Uint8Array() };
+          }
+        }
+        return call(c);
+      });
+      send({ case: "response", value: { id: req.id, results } });
+    });
+
+    const pushStreams = (list: StreamState[], force = false) => {
+      if (ws.readyState !== ws.OPEN) return;
+      const now = Date.now();
+      const out = [];
+      for (const st of list) {
+        if (!force && st.rate > 0 && now - st.lastSent < 1000 / st.rate) continue;
+        const r = call(st.call);
+        if (!force && r.value && st.last && Buffer.compare(Buffer.from(r.value), Buffer.from(st.last)) === 0) continue;
+        st.lastSent = now;
+        st.last = r.value;
+        out.push({ id: st.id, result: r });
+      }
+      if (out.length) send({ case: "streamUpdate", value: { results: out } });
+    };
+    const timer = setInterval(() => pushStreams([...streams.values()]), 100);
+    ws.on("close", () => {
+      clearInterval(timer);
+      // kRPC zeroes a client's control inputs when it disconnects
+      for (const c of world.crafts) Object.assign(c.control, { pitch: 0, yaw: 0, roll: 0, right: 0, up: 0, forward: 0 });
+    });
+  });
+  return wss;
+}

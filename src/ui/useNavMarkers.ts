@@ -54,7 +54,7 @@ export function useNavMarkers(): {
   const sit = typeof situation === "string" ? situation.toUpperCase() : "";
   const a = asNumber(alt);
   const lowInAtmo = info?.atmo !== undefined && a !== undefined && a < info.atmo / 2;
-  const auto: "SRF" | "ORB" = /PRELAUNCH|LANDED|SPLASHED/.test(sit) || (/FLYING/.test(sit) && lowInAtmo) ? "SRF" : "ORB";
+  const auto: "SRF" | "ORB" = /PRE-?LAUNCH|LANDED|SPLASHED/.test(sit) || (/FLYING/.test(sit) && lowInAtmo) ? "SRF" : "ORB";
   const eff = mode === "AUTO" ? auto : mode;
 
   const p = vec(pos), v = vec(vel);
