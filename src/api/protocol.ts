@@ -30,6 +30,8 @@ export enum Signal {
   Deactivated = 3,
   NoAntenna = 4,
   NotInFlight = 5,
+  /** kRPC only: the selected craft is beyond physics range, so it ignores control input. */
+  OnRails = 6,
 }
 
 export const SIGNAL_TEXT: Record<number, string> = {
@@ -39,6 +41,7 @@ export const SIGNAL_TEXT: Record<number, string> = {
   3: "ANTENNA OFF",
   4: "NO ANTENNA",
   5: "NOT IN FLIGHT",
+  6: "ON RAILS",
 };
 
 /** Normalize a value from a push: "NaN"/"Infinity" strings become numbers, bare "nan" becomes NaN. */

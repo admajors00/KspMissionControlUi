@@ -1,11 +1,43 @@
 import { useEffect } from "react";
 import { create } from "zustand";
-import { CameraInfo, DEFAULT_CAMERA, listCameras, mergeCameras, snapshotUrl } from "../api/cameras";
 import { endpoints } from "../api/TelemachusClient";
+import { JrtiCameraSource } from "../cameras/jrtiSource";
+import { TelemachusCameraSource } from "../cameras/telemachusSource";
+import type { CameraSource, CameraSourceId, FeedCamera } from "../cameras/types";
 import { useMC } from "./store";
 
 const LS_CUSTOM = "mc.cameras.custom";
-const POLL_MS = 10000;
+const LS_JRTI = "mc.jrti";
+const POLL_MS = 5000;
+
+// ---------- JRTI settings (LINK dialog) ----------
+
+export interface JrtiSettings {
+  enabled: boolean;
+  /** Blank = the Telemachus host. */
+  host: string;
+  port: number;
+}
+export const DEFAULT_JRTI: JrtiSettings = { enabled: false, host: "", port: 8080 };
+
+function loadJrti(): JrtiSettings {
+  try {
+    const v = JSON.parse(localStorage.getItem(LS_JRTI) ?? "null");
+    if (v && typeof v === "object")
+      return { enabled: !!v.enabled, host: typeof v.host === "string" ? v.host : "", port: Number(v.port) > 0 ? Number(v.port) : 8080 };
+  } catch {
+    /* ignore */
+  }
+  return { ...DEFAULT_JRTI };
+}
+
+/** host:port for JRTI, defaulting the host to the one Telemachus is on. */
+export function jrtiHostPort(s: JrtiSettings, telemachusHostPort: string): string {
+  const host = s.host.trim() || telemachusHostPort.replace(/:\d+$/, "") || "localhost";
+  return `${host}:${s.port}`;
+}
+
+// ---------- store ----------
 
 function loadCustom(): string[] {
   try {
@@ -16,29 +48,60 @@ function loadCustom(): string[] {
   }
 }
 
+interface SourceStatus {
+  cameras: FeedCamera[];
+  ok: boolean;
+  error?: string;
+}
+
 interface CamState {
-  server: CameraInfo[];
-  /** Whether the last list came from Telemachus (false = CORS-blocked or unreachable, fallback shown). */
-  fromServer: boolean;
+  jrti: JrtiSettings;
+  bySource: Partial<Record<CameraSourceId, SourceStatus>>;
+  /** Telemachus camera names added by hand (hull cams its list couldn't report). */
   custom: string[];
   lastFetch: number;
 }
 
+const hasStorage = typeof localStorage !== "undefined";
 export const useCameraStore = create<CamState>(() => ({
-  server: [],
-  fromServer: false,
-  custom: typeof localStorage !== "undefined" ? loadCustom() : [],
+  jrti: hasStorage ? loadJrti() : { ...DEFAULT_JRTI },
+  bySource: {},
+  custom: hasStorage ? loadCustom() : [],
   lastFetch: 0,
 }));
 
+export function setJrtiSettings(s: JrtiSettings) {
+  useCameraStore.setState({ jrti: s, bySource: { ...useCameraStore.getState().bySource, jrti: undefined } });
+  try {
+    localStorage.setItem(LS_JRTI, JSON.stringify(s));
+  } catch {
+    /* storage unavailable */
+  }
+  void refreshCameras();
+}
+
+/** The enabled sources (composition: the monitors never construct sources themselves). */
+export function cameraSources(): CameraSource[] {
+  const hostPort = useMC.getState().hostPort;
+  const { jrti } = useCameraStore.getState();
+  const out: CameraSource[] = [];
+  if (jrti.enabled) out.push(new JrtiCameraSource({ hostPort: jrtiHostPort(jrti, hostPort) }));
+  out.push(new TelemachusCameraSource(endpoints(hostPort).http));
+  return out;
+}
+
 let inflight: Promise<void> | null = null;
 
-/** Re-read `/telemachus/cameras`. Shared by every camera panel; concurrent calls collapse into one fetch. */
+/** Re-read every source's camera list. Shared by every camera panel; concurrent calls collapse into one. */
 export function refreshCameras(): Promise<void> {
   if (inflight) return inflight;
-  const http = endpoints(useMC.getState().hostPort).http;
-  inflight = listCameras(http)
-    .then((r) => useCameraStore.setState({ server: r.cameras, fromServer: r.fromServer, lastFetch: Date.now() }))
+  const sources = cameraSources();
+  inflight = Promise.all(sources.map(async (s) => [s.id, await s.list()] as const))
+    .then((results) => {
+      const bySource: CamState["bySource"] = {};
+      for (const [id, r] of results) bySource[id] = r;
+      useCameraStore.setState({ bySource, lastFetch: Date.now() });
+    })
     .finally(() => {
       inflight = null;
     });
@@ -65,21 +128,42 @@ export function removeCustomCamera(name: string) {
   saveCustom(useCameraStore.getState().custom.filter((c) => c !== name));
 }
 
+/**
+ * One list for the switcher: JRTI streams first (when enabled), then Telemachus's cameras (or its stock flight
+ * camera when the list can't be read), then names added by hand. Pure, for tests.
+ */
+export function mergeFeeds(bySource: CamState["bySource"], custom: string[], tm: TelemachusCameraSource): FeedCamera[] {
+  const out: FeedCamera[] = [...(bySource.jrti?.cameras ?? [])];
+  const tmList = bySource.telemachus?.cameras ?? [];
+  out.push(...(tmList.length ? tmList : [tm.fallback()]));
+  for (const name of custom) if (!out.some((c) => c.key === `telemachus:${name}`)) out.push(tm.camera(name, "manual", true));
+  return out;
+}
+
 let watchers = 0;
 let pollTimer: ReturnType<typeof setInterval> | null = null;
 
+export interface CameraListView {
+  cameras: FeedCamera[];
+  /** Per source: did it answer, and why not. */
+  status: CamState["bySource"];
+  jrti: JrtiSettings;
+  custom: string[];
+}
+
 /**
- * Camera list for the switcher: Telemachus's list (polled while any camera panel is open, so hull cams that
- * come online appear) plus names the operator added by hand.
+ * Camera list for the monitors, polled while any monitor is on screen (so new hull cams appear): JRTI and
+ * Telemachus cameras plus names the operator added by hand.
  */
-export function useCameraList(): { cameras: CameraInfo[]; fromServer: boolean; custom: string[] } {
+export function useCameraList(): CameraListView {
   const link = useMC((s) => s.link);
   const hostPort = useMC((s) => s.hostPort);
-  const server = useCameraStore((s) => s.server);
-  const fromServer = useCameraStore((s) => s.fromServer);
+  const bySource = useCameraStore((s) => s.bySource);
   const custom = useCameraStore((s) => s.custom);
+  const jrti = useCameraStore((s) => s.jrti);
+  const live = link === "open" || jrti.enabled;
   useEffect(() => {
-    if (link !== "open") return;
+    if (!live) return;
     watchers++;
     void refreshCameras();
     if (!pollTimer) pollTimer = setInterval(() => void refreshCameras(), POLL_MS);
@@ -90,8 +174,7 @@ export function useCameraList(): { cameras: CameraInfo[]; fromServer: boolean; c
         pollTimer = null;
       }
     };
-  }, [link, hostPort]);
-  const http = endpoints(hostPort).http;
-  const base = server.length ? server : [{ name: DEFAULT_CAMERA, type: "FlightCamera", url: snapshotUrl(http, DEFAULT_CAMERA) }];
-  return { cameras: mergeCameras(base, custom, http), fromServer, custom };
+  }, [live, hostPort, jrti.enabled, jrti.host, jrti.port]);
+  const tm = new TelemachusCameraSource(endpoints(hostPort).http);
+  return { cameras: mergeFeeds(bySource, custom, tm), status: bySource, jrti, custom };
 }
