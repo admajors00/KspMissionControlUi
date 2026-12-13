@@ -21,6 +21,7 @@ import { useDrive, useKeyboardDriveControl, useTripOdometer } from "./state/driv
 import { RoverConsole } from "./consoles/Rover";
 import { CraftPicker } from "./ui/craftPicker";
 import { DEFAULT_KRPC, hostOf } from "./links/hub";
+import { DEFAULT_JRTI, setJrtiSettings, useCameraStore } from "./state/cameras";
 
 const STATIONS = [
   { id: "flight", name: "FLIGHT", sub: "OVERVIEW", C: FlightConsole },
@@ -205,6 +206,10 @@ function ConnectDialog({ onClose }: { onClose: () => void }) {
   const [kOn, setKOn] = useState(saved.enabled);
   const [kAddr, setKAddr] = useState(saved.address);
   const [kPort, setKPort] = useState(String(saved.port));
+  const jrti = useCameraStore((s) => s.jrti);
+  const [jOn, setJOn] = useState(jrti.enabled);
+  const [jHost, setJHost] = useState(jrti.host);
+  const [jPort, setJPort] = useState(String(jrti.port));
   return (
     <div className="modal-scrim" role="dialog" aria-modal="true" aria-label="Ground station link" onKeyDown={(e) => e.key === "Escape" && onClose()}>
       <div className="modal">
@@ -214,6 +219,7 @@ function ConnectDialog({ onClose }: { onClose: () => void }) {
             onSubmit={(e) => {
               e.preventDefault();
               connect(hp, { enabled: kOn, address: kAddr.trim(), port: Number(kPort) || DEFAULT_KRPC.port });
+              setJrtiSettings({ enabled: jOn, host: jHost.trim(), port: Number(jPort) || DEFAULT_JRTI.port });
               onClose();
             }}
           >
@@ -247,6 +253,28 @@ function ConnectDialog({ onClose }: { onClose: () => void }) {
                   PROVIDES CAMERAS AND THE VALUES KRPC DOESN'T.
                 </p>
                 {saved.enabled && krpcLink !== "open" && krpcError && <div className="screen amber">KRPC: {krpcError.toUpperCase()}</div>}
+              </>
+            )}
+            <label className="field check-row">
+              <input type="checkbox" checked={jOn} onChange={(e) => setJOn(e.target.checked)} />
+              JRTI — LIVE HULLCAM VIDEO (JUST READ THE INSTRUCTIONS MOD)
+            </label>
+            {jOn && (
+              <>
+                <div className="row">
+                  <label className="field" style={{ flex: 3 }}>
+                    JRTI HOST
+                    <input value={jHost} onChange={(e) => setJHost(e.target.value)} placeholder={`${hostOf(hp)} (same as Telemachus)`} />
+                  </label>
+                  <label className="field" style={{ flex: 1 }}>
+                    PORT
+                    <input value={jPort} inputMode="numeric" onChange={(e) => setJPort(e.target.value.replace(/\D/g, ""))} placeholder="8080" />
+                  </label>
+                </div>
+                <p className="dim" style={{ margin: 0, fontSize: 12, lineHeight: 1.4 }}>
+                  STREAMS HULLCAM VDS CAMERAS ON EVERY LOADED CRAFT AS LIVE VIDEO (DEFAULT 1280×720, UP TO 30 FPS — SET IN JRTI'S SETTINGS, CTRL+ALT+F8).
+                  TURN ON "AUTO-STREAM NEW CAMERAS" THERE, OR OPEN CAMERAS WITH CTRL+ALT+F7. CAMERA MONITORS LIST JRTI FEEDS FIRST.
+                </p>
               </>
             )}
             <div className="row">
