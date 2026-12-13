@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { create } from "zustand";
 import { CMD } from "../api/keys";
 import { action } from "../api/protocol";
+import { isScheme, useControlScheme } from "./controlScheme";
 import { addLog, getClient, send, useMC, useSignal } from "./store";
 
 /**
@@ -73,7 +74,15 @@ export function setArmed(armed: boolean) {
   const s = useManual.getState();
   if (s.armed === armed) return;
   useManual.setState({ armed, held: [], sliders: { ...ZERO } });
-  addLog("sys", armed ? "KEYBOARD FLIGHT CONTROL ARMED — WASD QE / IJKL HN" : "KEYBOARD FLIGHT CONTROL SAFED");
+  const drive = useControlScheme.getState().scheme === "drive";
+  addLog(
+    "sys",
+    armed
+      ? drive
+        ? "KEYBOARD DRIVE CONTROL ARMED — W/S THROTTLE · A/D STEER · B BRAKE · C CRUISE"
+        : "KEYBOARD FLIGHT CONTROL ARMED — WASD QE / IJKL HN"
+      : "KEYBOARD CONTROL SAFED",
+  );
   if (!armed) void release();
 }
 
@@ -122,6 +131,11 @@ async function release() {
 async function tick() {
   const s = useManual.getState();
   if (!s.armed) return;
+  if (!isScheme("flight")) {
+    // The keyboard is driving (state/drive.ts): stay out of the way, and hand attitude back to KSP.
+    if (s.engaged || !isZero(s.output)) await release();
+    return;
+  }
   const keys = keyTargets(s.held, s.fine);
   const target = { ...keys };
   for (const a of Object.keys(target) as (keyof Axes)[]) target[a] = Math.max(-1, Math.min(1, keys[a] + s.sliders[a]));
@@ -169,6 +183,7 @@ export function useKeyboardFlightControl() {
         setArmed(false);
         return;
       }
+      if (!isScheme("flight")) return;
       const k = e.key.toLowerCase();
       if (!KEYMAP[k]) return;
       e.preventDefault();

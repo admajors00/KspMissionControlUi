@@ -16,6 +16,12 @@ import { RetroConsole } from "./consoles/Retro";
 import { Kit } from "./Kit";
 import { setEditing, useLayout } from "./state/layout";
 import { setArmed, useKeyboardFlightControl, useManual } from "./state/manual";
+import { useControlScheme } from "./state/controlScheme";
+import { useDrive, useKeyboardDriveControl, useTripOdometer } from "./state/drive";
+import { RoverConsole } from "./consoles/Rover";
+import { CraftPicker } from "./ui/craftPicker";
+import { DEFAULT_KRPC, hostOf } from "./links/hub";
+import { DEFAULT_JRTI, setJrtiSettings, useCameraStore } from "./state/cameras";
 
 const STATIONS = [
   { id: "flight", name: "FLIGHT", sub: "OVERVIEW", C: FlightConsole },
@@ -26,6 +32,7 @@ const STATIONS = [
   { id: "eecom", name: "EECOM", sub: "ENVIRONMENT", C: EecomConsole },
   { id: "retro", name: "RETRO", sub: "TIME / LANDING", C: RetroConsole },
   { id: "inco", name: "INCO", sub: "COMMS / API", C: IncoConsole },
+  { id: "rover", name: "ROVER", sub: "SURFACE DRIVE", C: RoverConsole },
 ] as const;
 
 function useHash(): [string, (h: string) => void] {
@@ -43,17 +50,20 @@ export function App() {
   const [station, setStation] = useHash();
   const [crt, setCrt] = useState(() => localStorage.getItem("mc.crt") !== "0");
   const [showConn, setShowConn] = useState(false);
+  const [showCraft, setShowCraft] = useState(false);
   useEffect(() => {
     connect();
     return () => disconnect();
   }, []);
   useEffect(() => localStorage.setItem("mc.crt", crt ? "1" : "0"), [crt]);
   useKeyboardFlightControl();
+  useKeyboardDriveControl();
+  useTripOdometer();
 
   const active = STATIONS.find((s) => s.id === station);
   return (
     <div className="shell">
-      <TopBar onConn={() => setShowConn(true)} crt={crt} setCrt={setCrt} />
+      <TopBar onConn={() => setShowConn(true)} onCraft={() => (useMC.getState().krpc.enabled ? setShowCraft(true) : setShowConn(true))} crt={crt} setCrt={setCrt} />
       <nav className="tabs" role="tablist" aria-label="Stations">
         {STATIONS.map((s, i) => (
           <button key={s.id} role="tab" className="tab" aria-selected={s.id === station} onClick={() => setStation(s.id)} title={`Alt+${i + 1}`}>
@@ -68,17 +78,21 @@ export function App() {
       <StatusBar />
       <HotKeys onStation={(i) => STATIONS[i] && setStation(STATIONS[i].id)} />
       {showConn && <ConnectDialog onClose={() => setShowConn(false)} />}
+      {showCraft && <CraftPicker onClose={() => setShowCraft(false)} />}
       <CRTOverlay enabled={crt} />
     </div>
   );
 }
 
-function TopBar(props: { onConn: () => void; crt: boolean; setCrt: (b: boolean) => void }) {
+function TopBar(props: { onConn: () => void; onCraft: () => void; crt: boolean; setCrt: (b: boolean) => void }) {
   const [met, ut, name, body, sit] = useTelemetry([K.missionTime, K.ut, K.name, K.body, K.situation]);
   const link = useMC((s) => s.link);
   const { code, canCommand } = useSignal();
   const editing = useLayout((s) => s.editing);
   const keysArmed = useManual((s) => s.armed);
+  const krpcOn = useMC((s) => s.krpc.enabled);
+  const krpcLink = useMC((s) => s.krpcLink);
+  const craft = useMC((s) => s.craft);
   return (
     <header className="topbar">
       <div className="brand">
@@ -97,17 +111,31 @@ function TopBar(props: { onConn: () => void; crt: boolean; setCrt: (b: boolean) 
       <div className="top-clocks">
         <SevenSeg label="MET" value={fmtMET(asNumber(met))} tone="green" />
         <SevenSeg label="UT" value={fmtUT(asNumber(ut)).replace(/[YD]/g, "")} size="small" />
-        <div className="screen" style={{ fontSize: 17, padding: "4px 10px", minWidth: 220 }}>
-          <div>{typeof name === "string" ? name.toUpperCase() : "NO VESSEL"}</div>
+        <button
+          className="screen craft-box"
+          style={{ fontSize: 17, padding: "4px 10px", minWidth: 220 }}
+          onClick={props.onCraft}
+          title={krpcOn ? "Choose which craft this browser follows" : "Turn on kRPC in the LINK dialog to follow other craft"}
+        >
+          <div>
+            {craft.lost ? `${(craft.selectionName ?? "CRAFT").toUpperCase()} — LOST` : typeof name === "string" ? name.toUpperCase() : "NO VESSEL"}
+            {krpcOn && !craft.lost && <span className={`badge ${craft.followsActive ? "green" : "amber"}`}>{craft.followsActive ? "ACTIVE" : "REMOTE"}</span>}
+          </div>
           <div className="dim">
             {typeof body === "string" ? body.toUpperCase() : "----"} · {typeof sit === "string" ? sit.toUpperCase() : "----"}
+            {krpcOn && " · ▾ CRAFT"}
           </div>
-        </div>
+        </button>
       </div>
       <div className="top-right">
         <div style={{ width: 92 }}>
-          <Lamp label={link === "open" ? (code === 0 ? "AOS" : SIGNAL_TEXT[code] ?? "SIG") : "LOS"} on color={link === "open" ? (code === 0 ? "green" : "amber") : "red"} blink={link !== "open"} />
+          <Lamp label={link === "open" || krpcLink === "open" ? (code === 0 ? "AOS" : SIGNAL_TEXT[code] ?? "SIG") : "LOS"} on color={link === "open" || krpcLink === "open" ? (code === 0 ? "green" : "amber") : "red"} blink={link !== "open" && krpcLink !== "open"} title={`Telemachus link ${link}`} />
         </div>
+        {krpcOn && (
+          <div style={{ width: 76 }}>
+            <Lamp label="KRPC" on color={krpcLink === "open" ? "green" : krpcLink === "connecting" || krpcLink === "reconnecting" ? "amber" : "red"} blink={krpcLink !== "open"} title={`kRPC link ${krpcLink}`} />
+          </div>
+        )}
         <PushButton
           label="KEYS"
           lit={keysArmed}
@@ -133,6 +161,13 @@ function StatusBar() {
   const armed = useManual((s) => s.armed);
   const held = useManual((s) => s.held);
   const engaged = useManual((s) => s.engaged);
+  const scheme = useControlScheme((s) => s.scheme);
+  const driveHeld = useDrive((s) => s.held);
+  const cruise = useDrive((s) => s.cruise);
+  const keysText =
+    scheme === "drive"
+      ? `KEYS ARMED · DRIVE${cruise.on ? ` · CRUISE ${cruise.target.toFixed(0)}` : ""}${driveHeld.length ? " · " + driveHeld.join(" ").toUpperCase() : ""} · ESC SAFES`
+      : `KEYS ARMED${engaged ? " · FBW" : ""}${held.length ? " · " + held.join(" ").toUpperCase() : ""} · ESC SAFES`;
   return (
     <footer className="statusbar">
       <span>
@@ -142,7 +177,7 @@ function StatusBar() {
         {last ? `${last.dir === "up" ? "▲" : "◆"} ${last.text} ${last.status ? last.status.toUpperCase() : ""} ${last.detail ?? ""}` : "STANDING BY"}
       </span>
       <span className={armed ? "keys-armed" : ""}>
-        {armed ? `KEYS ARMED${engaged ? " · FBW" : ""}${held.length ? " · " + held.join(" ").toUpperCase() : ""} · ESC SAFES` : "ALT+1..8 STATIONS"}
+        {armed ? keysText : `ALT+1..${STATIONS.length} STATIONS`}
       </span>
     </footer>
   );
@@ -151,7 +186,7 @@ function StatusBar() {
 function HotKeys({ onStation }: { onStation: (i: number) => void }) {
   useEffect(() => {
     const on = (e: KeyboardEvent) => {
-      if (e.altKey && /^[1-8]$/.test(e.key)) {
+      if (e.altKey && /^[1-9]$/.test(e.key)) {
         e.preventDefault();
         onStation(Number(e.key) - 1);
       }
@@ -164,7 +199,17 @@ function HotKeys({ onStation }: { onStation: (i: number) => void }) {
 
 function ConnectDialog({ onClose }: { onClose: () => void }) {
   const hostPort = useMC((s) => s.hostPort);
+  const saved = useMC((s) => s.krpc);
+  const krpcLink = useMC((s) => s.krpcLink);
+  const krpcError = useMC((s) => s.krpcError);
   const [hp, setHp] = useState(hostPort);
+  const [kOn, setKOn] = useState(saved.enabled);
+  const [kAddr, setKAddr] = useState(saved.address);
+  const [kPort, setKPort] = useState(String(saved.port));
+  const jrti = useCameraStore((s) => s.jrti);
+  const [jOn, setJOn] = useState(jrti.enabled);
+  const [jHost, setJHost] = useState(jrti.host);
+  const [jPort, setJPort] = useState(String(jrti.port));
   return (
     <div className="modal-scrim" role="dialog" aria-modal="true" aria-label="Ground station link" onKeyDown={(e) => e.key === "Escape" && onClose()}>
       <div className="modal">
@@ -173,18 +218,65 @@ function ConnectDialog({ onClose }: { onClose: () => void }) {
             className="panel-body"
             onSubmit={(e) => {
               e.preventDefault();
-              connect(hp);
+              connect(hp, { enabled: kOn, address: kAddr.trim(), port: Number(kPort) || DEFAULT_KRPC.port });
+              setJrtiSettings({ enabled: jOn, host: jHost.trim(), port: Number(jPort) || DEFAULT_JRTI.port });
               onClose();
             }}
           >
             <label className="field">
-              KSP HOST : PORT
+              TELEMACHUS — KSP HOST : PORT
               <input autoFocus value={hp} onChange={(e) => setHp(e.target.value)} placeholder="localhost:8085" />
             </label>
             <p className="dim" style={{ margin: 0, fontSize: 12, lineHeight: 1.4 }}>
               CONNECTS TO ws://HOST:PORT/datalink. FOR A REMOTE PC, SET IPADDRESS IN TELEMACHUS config.xml (DEFAULT 0.0.0.0) AND OPEN PORT 8085.
               A VESSEL MUST CARRY A TELEMACHUS ANTENNA THAT IS POWERED AND ACTIVE.
             </p>
+            <label className="field check-row">
+              <input type="checkbox" checked={kOn} onChange={(e) => setKOn(e.target.checked)} />
+              KRPC — SEE AND FLY ANY CRAFT IN PHYSICS RANGE
+            </label>
+            {kOn && (
+              <>
+                <div className="row">
+                  <label className="field" style={{ flex: 3 }}>
+                    KRPC HOST
+                    <input value={kAddr} onChange={(e) => setKAddr(e.target.value)} placeholder={`${hostOf(hp)} (same as Telemachus)`} />
+                  </label>
+                  <label className="field" style={{ flex: 1 }}>
+                    WEBSOCKETS PORT
+                    <input value={kPort} inputMode="numeric" onChange={(e) => setKPort(e.target.value.replace(/\D/g, ""))} placeholder="50001" />
+                  </label>
+                </div>
+                <p className="dim" style={{ margin: 0, fontSize: 12, lineHeight: 1.4 }}>
+                  NEEDS KRPC 0.8+ WITH ITS "PROTOBUF OVER WEBSOCKETS" SERVER RUNNING (PORT 50001 BY DEFAULT). FROM ANOTHER PC: SET THE SERVER'S ADDRESS TO
+                  "ANY" AND ADD THIS PAGE'S ORIGIN ({typeof location !== "undefined" ? location.origin.toUpperCase() : ""}) TO ITS ORIGINS. TELEMACHUS STILL
+                  PROVIDES CAMERAS AND THE VALUES KRPC DOESN'T.
+                </p>
+                {saved.enabled && krpcLink !== "open" && krpcError && <div className="screen amber">KRPC: {krpcError.toUpperCase()}</div>}
+              </>
+            )}
+            <label className="field check-row">
+              <input type="checkbox" checked={jOn} onChange={(e) => setJOn(e.target.checked)} />
+              JRTI — LIVE HULLCAM VIDEO (JUST READ THE INSTRUCTIONS MOD)
+            </label>
+            {jOn && (
+              <>
+                <div className="row">
+                  <label className="field" style={{ flex: 3 }}>
+                    JRTI HOST
+                    <input value={jHost} onChange={(e) => setJHost(e.target.value)} placeholder={`${hostOf(hp)} (same as Telemachus)`} />
+                  </label>
+                  <label className="field" style={{ flex: 1 }}>
+                    PORT
+                    <input value={jPort} inputMode="numeric" onChange={(e) => setJPort(e.target.value.replace(/\D/g, ""))} placeholder="8080" />
+                  </label>
+                </div>
+                <p className="dim" style={{ margin: 0, fontSize: 12, lineHeight: 1.4 }}>
+                  STREAMS HULLCAM VDS CAMERAS ON EVERY LOADED CRAFT AS LIVE VIDEO (DEFAULT 1280×720, UP TO 30 FPS — SET IN JRTI'S SETTINGS, CTRL+ALT+F8).
+                  TURN ON "AUTO-STREAM NEW CAMERAS" THERE, OR OPEN CAMERAS WITH CTRL+ALT+F7. CAMERA MONITORS LIST JRTI FEEDS FIRST.
+                </p>
+              </>
+            )}
             <div className="row">
               <PushButton label="CANCEL" onPress={onClose} />
               <button className="pb amber-face" type="submit">

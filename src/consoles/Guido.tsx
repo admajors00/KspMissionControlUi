@@ -2,6 +2,7 @@ import { CMD, K, MECHJEB, SAS_MODES, SAS_SHORT } from "../api/keys";
 import { action, asBool, asNumber } from "../api/protocol";
 import { send, useSignal, useTelemetry } from "../state/store";
 import { Axes, setArmed, setSlider, useManual } from "../state/manual";
+import { setControlScheme, useControlScheme } from "../state/controlScheme";
 import { useNavMarkers } from "../ui/useNavMarkers";
 import { Lamp, Panel, PushButton, Rotary, SevenSeg } from "../ui/components";
 import { Navball } from "../ui/instruments";
@@ -89,7 +90,9 @@ const KEY_ROWS: [string, string][][] = [
 
 /** Keyboard / mouse manual control through Telemachus fly-by-wire (see state/manual.ts). */
 function ManualControl({ enabled }: { enabled: boolean }) {
-  const armed = useManual((s) => s.armed);
+  const keysArmed = useManual((s) => s.armed);
+  const scheme = useControlScheme((s) => s.scheme);
+  const armed = keysArmed && scheme === "flight";
   const engaged = useManual((s) => s.engaged);
   const held = useManual((s) => s.held);
   const fine = useManual((s) => s.fine);
@@ -122,7 +125,11 @@ function ManualControl({ enabled }: { enabled: boolean }) {
           tone="red"
           face={armed ? "red" : undefined}
           disabled={!enabled}
-          onPress={() => setArmed(!armed)}
+          onPress={() => {
+            if (armed) return setArmed(false);
+            setControlScheme("flight");
+            setArmed(true);
+          }}
           title="Esc also safes the keyboard"
         />
         <div className="annunciators" style={{ gridTemplateColumns: "1fr 1fr" }}>

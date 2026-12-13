@@ -48,6 +48,9 @@ export const K = {
 
   // flight
   throttle: "f.throttle",
+  /** Rover wheel inputs as applied (kRPC only). */
+  wheelThrottle: "v.wheelThrottle",
+  wheelSteer: "v.wheelSteer",
   sasMode: "f.sasMode",
 
   // orbit
@@ -144,6 +147,15 @@ export const CMD = {
   /** pitch, yaw, roll (-1..1) and X, Y, Z translation (sign only) in one fly-by-wire update. */
   setPYRXYZ: "v.setPitchYawRollXYZ",
   setTranslation: "v.setTranslation",
+  /**
+   * Rover wheels: throttle (+1 forward, -1 back) and steering (+1 left, -1 right), as KSP's wheelThrottle and
+   * wheelSteer. Telemachus's fly-by-wire can't set these (it only sets pitch/yaw/roll/XYZ), so these are
+   * Mission Control's own keys, answered by kRPC.
+   */
+  setWheelThrottle: "v.setWheelThrottle",
+  setWheelSteer: "v.setWheelSteer",
+  /** Both in one update: [throttle, steer]. */
+  setWheel: "v.setWheelThrottleSteer",
   addNode: "o.addManeuverNode",
   removeNode: "o.removeManeuverNode",
   clearTarget: "tar.clearTarget",
