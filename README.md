@@ -44,11 +44,17 @@ Other scripts:
 | FIDO | Flight dynamics | Orbital elements, orbit plot, target, maneuver node uplink and delete |
 | EECOM | Environment | Pressures, temperatures, thermal margins, EC, crew |
 | RETRO | Time and landing | MET/UT clocks, time-warp rotary switch, pause, impact prediction |
-| INCO | Comms and API | Link state, downlink rate, CommNet, `a.mods`, live `a.api` catalog with a click-to-watch list |
+| INCO | Comms and API | Link state, downlink rate, CommNet, `a.mods`, live `a.api` catalog with a click-to-watch list, comms switchboard |
+| ROVER | Surface drive | Wheel throttle/steering through kRPC, car-style attitude indicator, drive camera, cruise control, track |
+| SURGEON | Life support | Kerbalism supplies and wastes with time remaining, life-support switchboard |
+| MISSION | Control room | Crew roster, Go/No-Go polls, flight rules, anomaly reports, mission clock, mission log and debrief |
+| SIMSUP | Faults (hidden) | Only on the SIMSUP console: arms failures, watches the team's response, publishes the debrief |
+
+EECOM, BOOSTER and INCO also have **switchboards** (see Mission operations below).
 
 Keyboard shortcuts:
 
-- `Alt+1…8` switches stations.
+- `Alt+1…9` switches stations.
 - With a camera monitor focused: `←`/`→` cycle sources, `1`–`9` pick one.
 - With the throttle lever focused: `↑`/`↓` (hold Shift for fine steps), `Z` for full, `X` for cut.
 - **Keyboard flight control** (arm with **KEYS** in the top bar or in GUIDO; works on every station). Keys match KSP's defaults:
@@ -113,16 +119,109 @@ KSP drives wheels with their **own** inputs, wheel throttle and wheel steering, 
 - Turn **SAS off** to steer (it holds heading against the wheels; the SAS lamp blinks while you steer with it on).
 - Pitch and roll are the **control part's**: right-click a part that faces forward and choose **Control From Here** (or build the rover in the SPH) so level ground reads 0°/0°.
 
+## Mission operations (roles, polls, failures)
+
+For a mission flown by a team, each person at their own browser on their own console. Everything here needs kRPC (LINK → ENABLE KRPC) and the dev or preview server (`npm run dev` / `npm run preview`), which hosts the shared **ops hub** on `/__ops`. The packaged, Telemachus-served build runs without it, solo.
+
+**Join.** Click **JOIN MISSION** in the top bar and pick a name and a console. Roles decide who works each switchboard (EECOM power, BOOSTER propellant, INCO comms, EECOM/SURGEON life support) and who answers polls. With nobody on a console, anyone may work its board. With nobody on FLIGHT, anyone may lead. These are the default roles: names and permissions are editable from the game PC (see *Roles and permissions* under [Customizing the layout](#customizing-the-layout)). A role without the COMMAND permission (OBSERVER, SIMSUP) can't send commands to the craft.
+
+**MISSION station.** Shows:
+- the crew roster and mission clock (FLIGHT starts it);
+- the **Go/No-Go** board: FLIGHT calls a poll, every console answers GO / NO-GO / STANDBY, and a banner nags the consoles that haven't;
+- **flight rules**, written by FLIGHT;
+- **anomaly reports**;
+- the shared **mission log**, which exports to CSV.
+
+**Switchboards** (EECOM, BOOSTER, INCO, SURGEON) list the followed craft's parts with the switches KSP really has:
+- **flow on/off** (isolates a bank or tank);
+- **crossfeed** and **transfers** between parts;
+- solar panels, fuel cells, reaction wheels, lights, radiators, engines (on/off, gimbal lock, thrust limit), antennas and Kerbalism processes.
+
+Each board also shows craft totals and their **rate** (units/s over the last 12 s, isolated parts included). These are tools, not repair buttons: faults are diagnosed and worked around. On **HARD** difficulty, part levels are hidden and only craft totals show, so a fault must be found by isolation tests.
+
+**SIMSUP** (the hidden simulation supervisor) arms failures on any craft:
+- **When:** now, at a mission time (the craft's MET), at a random time in a window, or on an event (reaching orbit, the first burn after orbit, altitude above/below, entering an SOI, landing).
+- **Which:** a chosen scenario and part, or "random" (a scenario and part that fit the craft).
+
+The team never sees a fault. They see symptoms, report them, and act. SimSup sees each fault's timeline: started, first report, first action, isolated, cleared. **PUBLISH DEBRIEF** reveals it to everyone in the mission log. The **brownout cascade** option shuts a craft's reaction wheels down below 10 % charge, until it's back over 25 %.
+
+| Scenario | What happens | Needs |
+|---|---|---|
+| Battery short | The bank bleeds charge while it's on the bus; isolating it stops the bleed (isolated 30 s = fixed) | An FTE-1 drain valve on the bank that can drain ElectricCharge |
+| Dead battery bank | The bank's flow is cut and stays cut | — |
+| Solar panel jammed | A deployable panel retracts and stays retracted | A deployable panel |
+| Fuel cell failure | A resource converter stops and won't restart | A fuel cell / converter |
+| Propellant leak | A tank drains overboard until it's empty; save what you can by transferring it out | An FTE-1 drain valve on the tank |
+| Engine gimbal stuck | The gimbal locks | A gimballed engine |
+| Engine failure | The engine shuts down and won't relight | An engine |
+| Reaction wheel failure | The wheel stops and won't restart | A reaction wheel |
+| Antenna failure | A deployable antenna retracts and won't extend | A deployable antenna |
+| Radiator jammed | A deployable radiator retracts | A deployable radiator |
+| Life-support process failure | A Kerbalism process (scrubber, recycler) stops and won't restart | Kerbalism |
+
+"Broken part" faults are held: the engine re-applies them every second, so switching the part back doesn't work until SimSup clears the fault ("repaired"). Each scenario is one small object in `server/fault/scenarios/`; adding one is one more `register(...)` line in `server/fault/registry.ts`.
+
+**Setting up a craft for faults (in the VAB/SPH):**
+- **Tag** batteries, tanks and other parts (right-click → name tag) so everyone can call them by name: `battery-A`, `tank-3`, `dish`. Name tags come from the **KSPCommunityPartModules** or **kOS** mod (either one, from CKAN). Without them everything still works: identical parts are numbered instead (`Z-200 Battery Bank #1`, `#2`, in the craft's part order).
+- To make a bank or tank able to **short or leak**, fit it with an **FTE-1 Drain Valve**. The valve drains the part it's attached to; the fault engine opens and closes it. KSP decides which resources a valve can drain; if it can't drain ElectricCharge, SimSup won't offer a short on that bank.
+
+**Starting the fault engine.** On the SIMSUP console, enter the kRPC address as the **dev server** sees it (`localhost` when KSP runs on the same PC) and press CONNECT. It opens its own kRPC connection ("Mission Control Fault Engine"), so leave kRPC's auto-accept on or accept it in KSP.
+
+**Kerbalism.** SURGEON (and the life switchboard) read Kerbalism's resources: Food, Water, Oxygen, CO₂, Nitrogen and wastes. They show how long each lasts at the current rate, and the process switches (Kerbalism `ProcessController` modules). Radiation and stress live inside Kerbalism and aren't available through kRPC.
+
+**Not yet checked in KSP** (built and tested against the mock; check them in a real flight):
+- whether the FTE-1 drain valve can drain ElectricCharge;
+- the field names Kerbalism's process controller uses (`running`, `title`);
+- the crossfeed toggle's button names ("Enable/Disable Crossfeed");
+- kRPC's resource transfers between specific parts.
+
+## Playing with people on other networks
+
+The page opens straight connections from each browser to the game PC: the app on **5173**, Telemachus on **8085**, kRPC WebSockets on **50001** and JRTI video on **8080**. None of them has a login, so don't open these ports to the whole internet. Use **[Tailscale](https://tailscale.com)** (free) instead: a private network between invited computers, so all four ports work as if everyone were on your LAN.
+
+1. Install Tailscale on the game PC and sign in. To bring in friends, either have them join your tailnet or use **Share** on the game PC in the Tailscale admin console; they accept with their own Tailscale account and see only that PC. Each friend installs Tailscale too.
+2. Note the game PC's Tailscale IP (`100.x.y.z`, in the Tailscale menu).
+3. **kRPC** (in KSP, kRPC window → WebSockets Server, stop it first, or in `GameData/kRPC/PluginData/settings.cfg` while KSP is closed): set the address to `0.0.0.0` (or the Tailscale IP), and the allowed origins to `localhost,http://100.x.y.z:5173`. kRPC refuses host names other than localhost or the machine's name, so friends use the IP, not the `*.ts.net` name.
+4. **Telemachus** already listens on every address (`IPADDRESS` `-1` in its `config.xml`). JRTI serves other devices as it is.
+5. On the game PC run `npm run dev` (it listens on every network interface). If Windows Firewall asks, allow Node.js and KSP on private networks, or add inbound rules for TCP 5173, 8085, 8080 and 50001.
+6. Friends open **`http://100.x.y.z:5173`**. With nothing saved, the app points Telemachus, kRPC and the cameras at the PC that served the page. A browser that used the app before keeps its saved address: change it under **LINK**.
+
+The SimSup fault engine runs inside the dev server on the game PC, so its CONNECT address stays `localhost`.
+
 ## Customizing the layout
 
-Click **LAYOUT** in the top bar to edit the open station. Out of the box every station looks as shipped; your changes are saved in this browser (`localStorage`, key `mc.layout.v1`).
+Click **LAYOUT** in the top bar. Every tab, panel and role can be changed; nothing is fixed in code any more.
 
-- **Move** a panel by dragging its nameplate onto another panel, or with ◀ ▶.
-- **Resize** with − / + (width in grid columns, 3–12).
-- **Hide** with ✕. Hidden panels are listed in the edit bar; click one to bring it back. ✕ deletes panels you added.
-- **Edit fields** with ✎ on data panels (FLIGHT summary and trajectory, EECOM atmosphere, RETRO landing prediction, and any panel you add). In the editor you can reorder fields, change labels, formats, units and alarm limits, switch a field between big readout, readout, list row, strip chart and bar gauge, and add any Telemachus key. The key picker lists the curated keys plus the live `a.api` catalog when linked. **RESET TO DEFAULT** restores the shipped fields.
-- **Add panels**: **+ DATA PANEL**, **+ STRIP CHART** or **+ CAMERA** (a second monitor can watch a different camera).
-- **RESET STATION** restores one station; **EXPORT / IMPORT** copies the whole layout as JSON (back it up, move it to another PC, or reset everything).
+**Tabs.** **+ TAB** (end of the tab bar) adds one. Drag tabs to reorder them. **✎** (or a double-click) opens a tab's settings: name, subtitle, which roles see it (SIMSUP is visible only to SIMSUP by default), duplicate, delete.
+
+**Panels.** **+ PANEL** opens the palette of every panel, by category. That includes the navball, map (orbit plot), keyboard flying, maneuver planner, switchboards, rover drive and mission ops panels, which can now go on any tab. Click a panel to add it, or drag it onto the console. On each panel:
+- drag the nameplate to move it: onto another panel (it lands on the side you're over), into a group, or onto a **tab** to send it there. Hold Ctrl to copy instead of move.
+- drag the **right edge** for width (1–12 columns) and the **bottom edge** for height. Double-click the bottom edge to go back to automatic height.
+- **⚙** opens its settings: title, size, hazard stripe, and what's inside (data fields, switchboard kind, switches, note text). **⧉** duplicates it. **⇄** moves or copies it to another tab, or to a new one. **✕** deletes it.
+
+**Spacers and groups.** **+ SPACER** adds an empty, resizable block, which is invisible when you're not editing. **+ GROUP** adds a framed container with its own 12-column grid. Click panels to select them (Shift-click for more) and **GROUP SELECTED** wraps them. A group moves, copies (⧉, ⇄, Ctrl-drag) and deletes with everything in it. **UNGROUP** dissolves it.
+
+**Command switches.** Add a **COMMAND SWITCHES** panel and press ⚙. Each switch is a toggle (lit when on), a push button or a guarded switch, and each one can be connected to either:
+- **a game command**: SAS, RCS, gear, brakes, lights, action groups 1–10, stage, abort, throttle, SAS modes, warp, pause, quicksave/load, MechJeb, or any Telemachus action key with an optional status-lamp key.
+- **a part's action** through kRPC: a battery or tank's flow, extend/retract a solar panel, antenna or radiator, a light, reaction wheel, engine, gimbal lock, crossfeed, a fuel cell or a Kerbalism process. Parts are found by name tag (or numbered title) on the craft you follow.
+
+Tick roles to limit who may use a switch.
+
+**Undo** with ↶ / Ctrl+Z (redo: Ctrl+Shift+Z). Delete removes the selection.
+
+**Whose layout.** Everyone starts from the project default, `config/default-ui.json`. The first change makes the layout this browser's own (localStorage `mc.ui.v2`), and teammates arrange theirs independently. **USE DEFAULT** goes back to following the default. **RESET TAB** restores one tab from it. **EXPORT / IMPORT** copies, downloads or loads a layout as JSON. **FACTORY LAYOUT** brings back the original twelve stations. A layout saved by the old version is converted automatically.
+
+**The project default.** On the game PC (the machine running `npm run dev`), **SAVE AS DEFAULT** writes your current layout to `config/default-ui.json`. Every browser that hasn't made its own layout picks it up on its next load, and `npm run package` builds it in. Commit the file to keep it. `npx tsx scripts/make-default-config.ts` resets it to the factory layout. Other computers can't save it: the dev server checks that the request comes from the game PC itself.
+
+**Roles and permissions.** **ROLES & PERMISSIONS** (in the edit bar) lists every role with its name, description and permissions:
+- **COMMAND**: send commands (buttons, switches, throttle, keyboard)
+- **LEAD**: polls, flight rules, mission start
+- **VOTE**: Go/No-Go polls
+- **SIMSUP**: the fault engine
+- **HIDDEN**: left off the roster
+- **BOARDS**: which switchboards the role works
+
+You can rename roles, add them or delete them (members on a deleted role become OBSERVER). Only a browser on the game PC can change roles; everyone else sees them read-only. Changes apply to everyone at once and are saved in `config/default-ui.json`.
 
 ## How it talks to Telemachus
 
@@ -216,6 +315,16 @@ hub.ts — composition root: builds the links and wires them together
 - **Interface segregation:** small interfaces (`TelemetrySource`, `CommandSink`, `LinkStatus`, `CraftDirectory`); the craft picker only gets a `CraftDirectory`.
 - **Dependency inversion:** high-level code depends on those interfaces. `KrpcLink` takes its session opener and selection store as parameters, so tests drive it with the mock server or fakes.
 
+Mission operations add a server side, in the same style:
+
+```
+browser: switchboards ── PartsDirectory (src/parts/types.ts) ── KrpcPartsReader (src/parts/krpcParts.ts)
+         MISSION / SIMSUP / poll banner ── state/ops.ts ──WebSocket /__ops──┐
+dev server: OpsHub (server/ops/hub.ts) ── Mission (pure state: roster, polls, rules, log)
+            └ FaultEngine (server/fault/engine.ts) ── Scenario registry (one file per system)
+                  └ GameActions port ── KrpcGame (own kRPC session, reuses KrpcPartsReader) | fakes in tests
+```
+
 Routing rules: kRPC answers every key and command it maps, for the followed craft. Telemachus answers the rest, but only while this browser follows the active craft, because it can't see any other. Game-wide keys (`t.*`, `a.*`, `b.*`, `m.*`) always go to Telemachus.
 
 ## Mock server
@@ -224,7 +333,7 @@ Routing rules: kRPC answers every key and command it maps, for the followed craf
 
 To emulate signal states, type `0`–`5` and Enter in its terminal, or call `GET /mock/paused/<code>`.
 
-It also runs a **mock kRPC server** on `ws://localhost:50001` (`mock/krpc.ts`, protobuf over WebSockets, protocol 2), sharing the same simulation. It has four craft: the simulated rocket (active), a second rocket **Kerbal X-2** on a pad 300 m away, **Relay Sat 1** in a 100 km orbit (on rails unless you raise its physics range or make it active), and **Rover R-1**, a drivable rover on rolling hills 190 m from the pad. Open two browser windows, enable kRPC in each, and follow a different craft in each. `src/links/krpc/krpc.integration.test.ts` runs the real kRPC client against it.
+It also runs a **mock kRPC server** on `ws://localhost:50001` (`mock/krpc.ts`, protobuf over WebSockets, protocol 2), sharing the same simulation. Craft 1–3 have **parts** (batteries, tanks, panels, wheels, antennas, drain valves, a fuel cell, a crewed cabin with a Kerbalism-style scrubber) with a simple power and resource simulation (`mock/parts.ts`), so switchboards and faults can be tried without KSP. It has four craft: the simulated rocket (active), a second rocket **Kerbal X-2** on a pad 300 m away, **Relay Sat 1** in a 100 km orbit (on rails unless you raise its physics range or make it active), and **Rover R-1**, a drivable rover on rolling hills 190 m from the pad. Open two browser windows, enable kRPC in each, and follow a different craft in each. `src/links/krpc/krpc.integration.test.ts` runs the real kRPC client against it.
 
 A **mock JRTI** runs on `http://localhost:8080` (`mock/jrti.ts`). It has two cameras, the rover's NavCam and a pad camera looking east. Each renders a live view from its craft's real position and attitude, with the other craft drawn at their true bearings. Enable it with LINK → JRTI.
 
@@ -234,12 +343,20 @@ A **mock JRTI** runs on `http://localhost:8080` (`mock/jrti.ts`). It has two cam
 src/api/        protocol types, key catalog, WebSocket client (TelemachusClient), cameras
 src/links/      link interfaces, LinkRouter + routing policy, hub (composition root), Telemachus adapter
 src/cameras/    camera sources: CameraSource interface, Telemachus snapshots, JRTI MJPEG streams
+src/parts/      parts model and commands (PartsDirectory), kRPC parts reader — shared with the server
+src/ops/        mission ops protocol and the role table (roles.ts): polls, events, faults, messages (shared with the server)
+src/config/     layout model (tabs, panels, spacers, groups: pure edits, unit tested), factory layout, v1 migration
+src/panels/     panel registry (every panel type that can go on a tab), command switches, notes
+config/         default-ui.json: the project default layout and roles (written by SAVE AS DEFAULT and role edits)
+server/ops/     ops hub (WebSocket /__ops in the dev server) and pure mission state
+server/config/  reading/writing config/default-ui.json, game-PC detection
+server/fault/   fault engine, scenario registry and scenarios, kRPC GameActions adapter
 src/links/krpc/ kRPC session, connection, craft tracker, telemetry/command registries and maps, KrpcLink
-src/state/      zustand store, useTelemetry hooks, command log, ring buffers for charts, layout + camera stores,
+src/state/      zustand store, useTelemetry hooks, command log, ring buffers for charts, layout (ui.ts) + camera stores,
                 keyboard control schemes (manual.ts flight, drive.ts rover, controlScheme.ts picks one)
 src/ui/         theme.css, panel, seven-segment, lamps, guarded switch, rotary, throttle, charts, navball (canvas gimbal ball), orbit plot,
-                camera monitor, StationGrid (layout editing), data panels + field editor
-src/consoles/   the eight MCC stations
+                camera monitor, layout grid (grid.tsx) and editor (editor.tsx), data panels + field editor
+src/consoles/   the panels of the original stations (each panel a small component the registry uses)
 mock/           Node mock of the Telemachus datalink, plus mock kRPC (krpc.ts, krpcWorld.ts) and JRTI (jrti.ts) servers
 ```
 

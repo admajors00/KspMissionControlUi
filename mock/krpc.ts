@@ -8,6 +8,7 @@
 import { create, fromBinary, toBinary } from "@bufbuild/protobuf";
 import { BinaryReader, BinaryWriter } from "@bufbuild/protobuf/wire";
 import { WebSocketServer, type WebSocket } from "ws";
+import type { MockPart, MockPartsSim } from "./parts";
 
 // The client's generated schema (not exported by the package's entry point, so import the file directly).
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -56,6 +57,10 @@ export interface MockCraft {
   resources(): Record<string, [number, number]>;
   comms(): { canCommunicate: boolean; signalStrength: number; signalDelay: number };
   physicsRange: number;
+  /** Current thrust, N (0 when the craft has no thrust model). */
+  thrust?(): number;
+  /** The craft's parts, when it has a parts model (switchboards and faults work on these). */
+  partsSim?: MockPartsSim;
 }
 
 export interface MockWorld {
@@ -70,11 +75,13 @@ export interface MockWorld {
 
 // ---------- type descriptors ----------
 
-type T = { code: number; service?: string; name?: string; types?: T[] };
+type T = { code: number; service?: string; name?: string; types?: T[]; nullable?: boolean };
 const t = {
   double: { code: TC.DOUBLE }, float: { code: TC.FLOAT }, sint32: { code: TC.SINT32 }, uint32: { code: TC.UINT32 },
   uint64: { code: TC.UINT64 }, bool: { code: TC.BOOL }, string: { code: TC.STRING },
   cls: (name: string, service = "SpaceCenter"): T => ({ code: TC.CLASS, service, name }),
+  /** A class reference that may be null (kRPC marks these nullable: a part's parent, an absent module). */
+  ncls: (name: string): T => ({ code: TC.CLASS, service: "SpaceCenter", name, nullable: true }),
   en: (name: string): T => ({ code: TC.ENUMERATION, service: "SpaceCenter", name }),
   tuple3: { code: TC.TUPLE, types: [{ code: TC.DOUBLE }, { code: TC.DOUBLE }, { code: TC.DOUBLE }] } as T,
   list: (x: T): T => ({ code: TC.LIST, types: [x] }),
@@ -125,14 +132,14 @@ function decode(type: T, b: Uint8Array): unknown {
 
 // ---------- remote objects ----------
 
-type Obj = { cls: string; craft?: number; frame?: string; body?: string };
+type Obj = { cls: string; craft?: number; frame?: string; body?: string; part?: number; sub?: number; name?: string };
 
 class Objects {
   private byId = new Map<bigint, Obj>();
   private byKey = new Map<string, bigint>();
   private next = 1n;
   id(o: Obj): bigint {
-    const key = `${o.cls}|${o.craft ?? ""}|${o.frame ?? ""}|${o.body ?? ""}`;
+    const key = `${o.cls}|${o.craft ?? ""}|${o.frame ?? ""}|${o.body ?? ""}|${o.part ?? ""}|${o.sub ?? ""}|${o.name ?? ""}`;
     let id = this.byKey.get(key);
     if (id === undefined) {
       id = this.next++;
@@ -201,6 +208,7 @@ function procedures(world: MockWorld, objects: Objects): Proc[] {
   prop("Vessel", "SurfaceReferenceFrame", t.cls("ReferenceFrame"), (_c, _o, i) => objects.id({ cls: "ReferenceFrame", craft: i, frame: "surface" }));
   prop("Vessel", "Mass", t.float, (c) => c.mass());
   prop("Vessel", "MET", t.double, (c) => c.met());
+  prop("Vessel", "Thrust", t.float, (c) => c.thrust?.() ?? 0);
   prop("Vessel", "CrewCount", t.sint32, (c) => c.crewCount());
   prop("Vessel", "CrewCapacity", t.sint32, (c) => c.crewCapacity());
   prop("Vessel", "Biome", t.string, (c) => c.biome());
@@ -270,19 +278,200 @@ function procedures(world: MockWorld, objects: Objects): Proc[] {
   prop("Comms", "CanCommunicate", t.bool, (c) => c.comms().canCommunicate);
   prop("Comms", "SignalStrength", t.double, (c) => c.comms().signalStrength);
   prop("Comms", "SignalDelay", t.double, (c) => c.comms().signalDelay);
+  // ---------- parts (switchboards, fault engine) ----------
+  const simOf = (c: MockCraft): MockPartsSim => {
+    if (!c.partsSim) throw new Error(`${c.name} has no parts model in the mock`);
+    return c.partsSim;
+  };
+  const partOf = (id: unknown, cls: string) => {
+    const o = objects.get(id as bigint, cls);
+    const c = world.crafts[o.craft!];
+    const sim = simOf(c);
+    return { o, c, sim, p: sim.parts[o.part!], i: o.part! };
+  };
+  const partId = (craft: number, part: number) => objects.id({ cls: "Part", craft, part });
+  const sub = (cls: string, kind: keyof MockPart) => (craft: number, part: number, p: MockPart) => (p[kind] ? objects.id({ cls, craft, part }) : null);
+  sc("Vessel_get_Parts", [t.cls("Vessel")], t.cls("Parts"), ([self]) => objects.id({ cls: "Parts", craft: craftOf(self).i }));
+  sc("Parts_get_All", [t.cls("Parts")], t.list(t.cls("Part")), ([self]) => {
+    const { c, i } = craftOf(self, "Parts");
+    return (c.partsSim?.parts ?? []).map((_, j) => partId(i, j));
+  });
+  sc("Parts_WithTag", [t.cls("Parts"), t.string], t.list(t.cls("Part")), ([self, tag]) => {
+    const { c, i } = craftOf(self, "Parts");
+    return (c.partsSim?.parts ?? []).flatMap((p, j) => (p.tag === tag ? [partId(i, j)] : []));
+  });
+  const partProp = (name: string, ret: T, get: (p: MockPart, craft: number, part: number, sim: MockPartsSim) => unknown) =>
+    sc(`Part_get_${name}`, [t.cls("Part")], ret, ([self]) => {
+      const { p, o, sim } = partOf(self, "Part");
+      return get(p, o.craft!, o.part!, sim);
+    });
+  partProp("Name", t.string, (p) => p.name);
+  partProp("Title", t.string, (p) => p.title);
+  // MOCK_NO_TAGS=1 behaves like an install without KSPCommunityPartModules or kOS.
+  const noTags = () => {
+    if (process.env.MOCK_NO_TAGS) throw new Error("KSPCommunityPartModules or kOS is not available: not installed");
+  };
+  partProp("Tag", t.string, (p) => (noTags(), p.tag));
+  sc("Part_set_Tag", [t.cls("Part"), t.string], undefined, ([self, v]) => (noTags(), void (partOf(self, "Part").p.tag = String(v))));
+  partProp("Parent", t.ncls("Part"), (p, craft) => (p.parent === null ? null : partId(craft, p.parent)));
+  partProp("Crossfeed", t.bool, (p) => p.crossfeed?.enabled ?? true);
+  partProp("Resources", t.cls("Resources"), (_p, craft, part) => objects.id({ cls: "Resources", craft, part }));
+  for (const [kind, cls] of [["wheel", "ReactionWheel"], ["engine", "Engine"], ["solar", "SolarPanel"], ["antenna", "Antenna"], ["radiator", "Radiator"], ["light", "Light"], ["converters", "ResourceConverter"], ["drain", "ResourceDrain"]] as const) {
+    const getter = cls === "ReactionWheel" ? "ReactionWheel" : cls;
+    partProp(getter, t.ncls(cls), (p, craft, part) => sub(cls, kind)(craft, part, p));
+  }
+  // Resources: vessel-level (craft totals, above) or part-level (o.part set) lists of Resource
+  sc("Resources_get_All", [t.cls("Resources")], t.list(t.cls("Resource")), ([self]) => {
+    const o = objects.get(self as bigint, "Resources");
+    const sim = simOf(world.crafts[o.craft!]);
+    const partIdx = o.part === undefined ? sim.parts.map((_, j) => j) : [o.part];
+    return partIdx.flatMap((j) => sim.parts[j].resources.map((_, k) => objects.id({ cls: "Resource", craft: o.craft, part: j, sub: k })));
+  });
+  const resOf = (id: unknown) => {
+    const { o, sim } = partOf(id, "Resource");
+    return sim.parts[o.part!].resources[o.sub!];
+  };
+  sc("Resource_get_Name", [t.cls("Resource")], t.string, ([self]) => resOf(self).name);
+  sc("Resource_get_Amount", [t.cls("Resource")], t.float, ([self]) => resOf(self).amount);
+  sc("Resource_get_Max", [t.cls("Resource")], t.float, ([self]) => resOf(self).max);
+  sc("Resource_get_Enabled", [t.cls("Resource")], t.bool, ([self]) => resOf(self).enabled);
+  sc("Resource_set_Enabled", [t.cls("Resource"), t.bool], undefined, ([self, v]) => void (resOf(self).enabled = v as boolean));
+  // modules with kRPC classes
+  const field = <K extends keyof MockPart>(cls: string, kind: K, name: string, prop: string, type: T, writable = false) => {
+    sc(`${cls}_get_${name}`, [t.cls(cls)], type, ([self]) => (partOf(self, cls).p[kind] as Record<string, unknown>)[prop]);
+    if (writable)
+      sc(`${cls}_set_${name}`, [t.cls(cls), type], undefined, ([self, v]) => {
+        (partOf(self, cls).p[kind] as Record<string, unknown>)[prop] = v;
+        console.log(`  ◆ kRPC ${cls}.${name} = ${v} (${partOf(self, cls).p.tag || partOf(self, cls).p.title})`);
+      });
+  };
+  field("ReactionWheel", "wheel", "Active", "active", t.bool, true);
+  field("ReactionWheel", "wheel", "Broken", "broken", t.bool);
+  field("Engine", "engine", "Active", "active", t.bool, true);
+  field("Engine", "engine", "Gimballed", "gimballed", t.bool);
+  field("Engine", "engine", "GimbalLocked", "gimbalLocked", t.bool, true);
+  field("Engine", "engine", "ThrustLimit", "thrustLimit", t.float, true);
+  field("SolarPanel", "solar", "Deployable", "deployable", t.bool);
+  field("SolarPanel", "solar", "Deployed", "deployed", t.bool, true);
+  field("SolarPanel", "solar", "EnergyFlow", "energyFlow", t.float);
+  field("Antenna", "antenna", "Deployable", "deployable", t.bool);
+  field("Antenna", "antenna", "Deployed", "deployed", t.bool, true);
+  field("Radiator", "radiator", "Deployable", "deployable", t.bool);
+  field("Radiator", "radiator", "Deployed", "deployed", t.bool, true);
+  field("Light", "light", "Active", "active", t.bool, true);
+  const conv = (id: unknown) => partOf(id, "ResourceConverter").p.converters!;
+  sc("ResourceConverter_get_Count", [t.cls("ResourceConverter")], t.sint32, ([self]) => conv(self).length);
+  sc("ResourceConverter_Name", [t.cls("ResourceConverter"), t.sint32], t.string, ([self, i]) => conv(self)[i as number].name);
+  sc("ResourceConverter_Active", [t.cls("ResourceConverter"), t.sint32], t.bool, ([self, i]) => conv(self)[i as number].running);
+  sc("ResourceConverter_Start", [t.cls("ResourceConverter"), t.sint32], undefined, ([self, i]) => void (conv(self)[i as number].running = true));
+  sc("ResourceConverter_Stop", [t.cls("ResourceConverter"), t.sint32], undefined, ([self, i]) => void (conv(self)[i as number].running = false));
+  // drain valve: drains its parent part
+  sc("ResourceDrain_get_AvailableResources", [t.cls("ResourceDrain")], t.list(t.cls("Resource")), ([self]) => {
+    const { p, o, sim } = partOf(self, "ResourceDrain");
+    if (p.parent === null) return [];
+    return sim.parts[p.parent].resources.flatMap((r, k) => (p.drain!.resources.includes(r.name) ? [objects.id({ cls: "Resource", craft: o.craft, part: p.parent!, sub: k })] : []));
+  });
+  sc("ResourceDrain_SetResource", [t.cls("ResourceDrain"), t.cls("Resource"), t.bool], undefined, ([self, r, on]) => {
+    const d = partOf(self, "ResourceDrain").p.drain!;
+    const name = resOf(r).name;
+    d.on = on ? [...new Set([...d.on, name])] : d.on.filter((x) => x !== name);
+  });
+  sc("ResourceDrain_CheckResource", [t.cls("ResourceDrain"), t.cls("Resource")], t.bool, ([self, r]) => partOf(self, "ResourceDrain").p.drain!.on.includes(resOf(r).name));
+  sc("ResourceDrain_Start", [t.cls("ResourceDrain")], undefined, ([self]) => {
+    const { p } = partOf(self, "ResourceDrain");
+    p.drain!.active = true;
+    console.log(`  ◆ kRPC drain valve OPEN: ${p.drain!.on.join("+")} at ${p.drain!.rate}/s`);
+  });
+  sc("ResourceDrain_Stop", [t.cls("ResourceDrain")], undefined, ([self]) => {
+    partOf(self, "ResourceDrain").p.drain!.active = false;
+    console.log("  ◆ kRPC drain valve closed");
+  });
+  sc("ResourceDrain_get_Rate", [t.cls("ResourceDrain")], t.float, ([self]) => partOf(self, "ResourceDrain").p.drain!.rate);
+  sc("ResourceDrain_set_Rate", [t.cls("ResourceDrain"), t.float], undefined, ([self, v]) => void (partOf(self, "ResourceDrain").p.drain!.rate = Math.max(0, v as number)));
+  sc("ResourceDrain_get_MaxRate", [t.cls("ResourceDrain")], t.float, () => 50);
+  sc("ResourceDrain_get_MinRate", [t.cls("ResourceDrain")], t.float, () => 0.1);
+  // transfers
+  const transfers: { craft: number; tr: ReturnType<MockPartsSim["startTransfer"]> }[] = [];
+  sc("ResourceTransfer_static_Start", [t.cls("Part"), t.cls("Part"), t.string, t.float], t.cls("ResourceTransfer"), ([a, b, resName, amount]) => {
+    const A = partOf(a, "Part");
+    const B = partOf(b, "Part");
+    if (A.o.craft !== B.o.craft) throw new Error("Parts are on different vessels");
+    const tr = A.sim.startTransfer(A.i, B.i, String(resName), Number(amount));
+    transfers.push({ craft: A.o.craft!, tr });
+    console.log(`  ◆ kRPC transfer ${Number(amount).toFixed(0)} ${resName}: ${A.p.tag || A.p.title} → ${B.p.tag || B.p.title}`);
+    return objects.id({ cls: "ResourceTransfer", craft: A.o.craft, sub: transfers.length - 1 });
+  });
+  const trOf = (id: unknown) => transfers[objects.get(id as bigint, "ResourceTransfer").sub!].tr;
+  sc("ResourceTransfer_get_Amount", [t.cls("ResourceTransfer")], t.float, ([self]) => trOf(self).moved);
+  sc("ResourceTransfer_get_Complete", [t.cls("ResourceTransfer")], t.bool, ([self]) => trOf(self).done);
+  sc("ResourceTransfer_Cancel", [t.cls("ResourceTransfer")], undefined, ([self]) => void (trOf(self).done = true));
+  sc("ResourceTransfer_Remove", [t.cls("ResourceTransfer")], undefined, () => {});
+  // generic part modules: Kerbalism ProcessController (title + running fields), ModuleToggleCrossfeed (events)
+  type ModuleDesc = { name: string; fields: Record<string, () => unknown>; set?: Record<string, (v: unknown) => void>; events: Record<string, () => void> };
+  const modulesOf = (p: MockPart): ModuleDesc[] => {
+    const out: ModuleDesc[] = [];
+    for (const pr of p.processes ?? [])
+      out.push({ name: "ProcessController", fields: { title: () => pr.name, running: () => pr.running }, set: { running: (v) => (pr.running = !!v) }, events: {} });
+    if (p.crossfeed) {
+      const cf = p.crossfeed;
+      out.push({ name: "ModuleToggleCrossfeed", fields: {}, events: { "Enable Crossfeed": () => (cf.enabled = true), "Disable Crossfeed": () => (cf.enabled = false) } });
+    }
+    return out;
+  };
+  partProp("Modules", t.list(t.cls("Module")), (p, craft, part) => modulesOf(p).map((_, k) => objects.id({ cls: "Module", craft, part, sub: k })));
+  const modOf = (id: unknown, cls = "Module") => {
+    const { p, o } = partOf(id, cls);
+    return { m: modulesOf(p)[o.sub!], o, p };
+  };
+  sc("Module_get_Name", [t.cls("Module")], t.string, ([self]) => modOf(self).m.name);
+  sc("Module_get_FieldList", [t.cls("Module")], t.list(t.cls("PartField")), ([self]) => {
+    const { m, o } = modOf(self);
+    return Object.keys(m.fields).map((name) => objects.id({ cls: "PartField", craft: o.craft, part: o.part, sub: o.sub, name }));
+  });
+  sc("Module_get_EventList", [t.cls("Module")], t.list(t.cls("PartEvent")), ([self]) => {
+    const { m, o } = modOf(self);
+    return Object.keys(m.events).map((name) => objects.id({ cls: "PartEvent", craft: o.craft, part: o.part, sub: o.sub, name }));
+  });
+  const fieldOf = (id: unknown) => {
+    const { m, o } = modOf(id, "PartField");
+    return { m, name: o.name! };
+  };
+  sc("PartField_get_Name", [t.cls("PartField")], t.string, ([self]) => fieldOf(self).name);
+  sc("PartField_get_Value", [t.cls("PartField")], t.string, ([self]) => String(fieldOf(self).m.fields[fieldOf(self).name]()));
+  sc("PartField_get_BoolValue", [t.cls("PartField")], t.bool, ([self]) => !!fieldOf(self).m.fields[fieldOf(self).name]());
+  sc("PartField_set_BoolValue", [t.cls("PartField"), t.bool], undefined, ([self, v]) => {
+    const { m, name } = fieldOf(self);
+    m.set?.[name]?.(v);
+    console.log(`  ◆ kRPC field ${m.name}.${name} = ${v}`);
+  });
+  const eventOf = (id: unknown) => {
+    const { m, o } = modOf(id, "PartEvent");
+    return { m, name: o.name! };
+  };
+  sc("PartEvent_get_GuiName", [t.cls("PartEvent")], t.string, ([self]) => eventOf(self).name);
+  sc("PartEvent_get_Name", [t.cls("PartEvent")], t.string, ([self]) => eventOf(self).name.replace(/\s+/g, ""));
+  sc("PartEvent_Trigger", [t.cls("PartEvent")], undefined, ([self]) => {
+    const { m, name } = eventOf(self);
+    m.events[name]();
+    console.log(`  ◆ kRPC event "${name}"`);
+  });
   return P;
 }
 
 function serviceDefinitions(procs: Proc[]) {
-  const classes = ["Vessel", "Control", "Orbit", "CelestialBody", "Resources", "Comms", "Flight", "ReferenceFrame"];
-  type TypeMsg = { code: number; service: string; name: string; types: TypeMsg[] };
-  const toType = (x: T): TypeMsg => ({ code: x.code, service: x.service ?? "", name: x.name ?? "", types: (x.types ?? []).map(toType) });
+  const classes = [
+    "Vessel", "Control", "Orbit", "CelestialBody", "Resources", "Comms", "Flight", "ReferenceFrame",
+    "Parts", "Part", "Resource", "ReactionWheel", "Engine", "SolarPanel", "Antenna", "Radiator", "Light",
+    "ResourceConverter", "ResourceDrain", "ResourceTransfer", "Module", "PartField", "PartEvent",
+  ];
+  type TypeMsg = { code: number; service: string; name: string; types: TypeMsg[]; nullable: boolean };
+  const toType = (x: T): TypeMsg => ({ code: x.code, service: x.service ?? "", name: x.name ?? "", types: (x.types ?? []).map(toType), nullable: !!x.nullable });
   const defs = (service: string) =>
     procs
       .filter((p) => p.service === service)
       .map((p) => ({
         name: p.name,
-        parameters: p.params.map((x, i) => ({ name: i === 0 && /^[A-Z]\w*_/.test(p.name) ? "this" : `arg${i}`, type: toType(x) })),
+        parameters: p.params.map((x, i) => ({ name: i === 0 && /^[A-Z]\w*_/.test(p.name) && !p.name.includes("_static_") ? "this" : `arg${i}`, type: toType(x) })),
         returnType: p.ret ? toType(p.ret) : undefined,
       }));
   const krpcStatic = [
@@ -337,7 +526,7 @@ export function startKrpcMock(world: MockWorld, port = 50001): WebSocketServer {
         });
         const v = p.run(args);
         if (!p.ret) return { value: new Uint8Array() };
-        if (v === null && p.ret.code === TC.CLASS) return { value: encode(p.ret, null), isNull: true };
+        if (v === null && p.ret.code === TC.CLASS) return p.ret.nullable ? { value: new Uint8Array(), isNull: true } : { value: encode(p.ret, null) };
         return { value: encode(p.ret, v) };
       } catch (e) {
         return { error: { service: c.service, description: (e as Error).message } };

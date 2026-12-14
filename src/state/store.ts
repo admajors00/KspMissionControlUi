@@ -6,6 +6,7 @@ import { type Hub, type KrpcSettings, createHub, loadKrpcSettings, saveKrpcSetti
 import type { CommandSink, CraftDirectory, LinkState, TelemetrySource, TelemetryValues } from "../links/types";
 import { K } from "../api/keys";
 import { Ring, chartClock } from "./ring";
+import { roleMayCommand, useRoleGate } from "./permission";
 
 const LS_HOST = "mc.hostPort";
 const LS_RATE = "mc.rate";
@@ -55,10 +56,23 @@ interface MCState {
  */
 export const servedByTelemachus = typeof location !== "undefined" && location.pathname.startsWith("/telemachus/");
 
+/**
+ * Where Telemachus is when nothing is saved yet. Served by Telemachus (or over https): this page's own host. Opened from
+ * another computer (http://<the game PC>:5173): the game runs on the machine that served this page, so use its address.
+ * Otherwise localhost. kRPC and JRTI default to the same host as Telemachus.
+ */
+function defaultHostPort(): string {
+  if (typeof location === "undefined") return "localhost:8085";
+  if (servedByTelemachus || location.protocol === "https:") return location.host;
+  const h = location.hostname;
+  const local = !h || h === "localhost" || h === "127.0.0.1" || h === "[::1]" || h === "::1";
+  return local ? "localhost:8085" : `${h.includes(":") && !h.startsWith("[") ? `[${h}]` : h}:8085`;
+}
+
 export const useMC = create<MCState>(() => ({
   hostPort:
     (typeof localStorage !== "undefined" && localStorage.getItem(LS_HOST)) ||
-    (typeof location !== "undefined" && (servedByTelemachus || location.protocol === "https:") ? location.host : "localhost:8085"),
+    defaultHostPort(),
   link: "idle",
   krpc: typeof localStorage !== "undefined" ? loadKrpcSettings() : { enabled: false, address: "", port: 50001 },
   krpcLink: "idle",
@@ -211,6 +225,10 @@ function patchLog(id: number, patch: Partial<LogEntry>) {
  */
 export async function send(command: string): Promise<boolean> {
   const id = addLog("up", command, { status: "pending" });
+  if (!roleMayCommand()) {
+    patchLog(id, { status: "nak", detail: `ROLE ${useRoleGate.getState().role ?? ""} MAY NOT COMMAND`.replace("  ", " ") });
+    return false;
+  }
   const router = hub?.router;
   if (!router) {
     patchLog(id, { status: "nak", detail: "NO LINK" });
@@ -256,5 +274,6 @@ export function useSignal(): { code: number; linkOk: boolean; canCommand: boolea
   const raw = useMC((s) => s.values[K.paused]);
   const code = asNumber(raw) ?? 5;
   const linkOk = link === "open" || krpcLink === "open";
-  return { code, linkOk, canCommand: linkOk && code === 0 };
+  const roleOk = useRoleGate((s) => s.command);
+  return { code, linkOk, canCommand: linkOk && code === 0 && roleOk };
 }

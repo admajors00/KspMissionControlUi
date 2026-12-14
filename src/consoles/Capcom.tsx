@@ -1,50 +1,50 @@
 import { useEffect, useRef, useState } from "react";
 import { CMD, DANGEROUS, K } from "../api/keys";
 import { send, useMC, useSignal } from "../state/store";
-import { GuardedSwitch, Panel } from "../ui/components";
+import { GuardedSwitch } from "../ui/components";
 import { fmtMET } from "../ui/format";
-import { ActionGroups, CautionWarning, SystemToggle } from "./common";
-import { StationGrid } from "../ui/layout";
+import { ActionGroups, SystemToggle } from "./common";
 
-export function CapcomConsole() {
+export function VehicleSystemsPanel() {
+  return (
+    <>
+      <div className="btn-grid" style={{ gridTemplateColumns: "repeat(4, 1fr)" }}>
+        <SystemToggle label="SAS" cmd={CMD.sas} stateKey={K.sasValue} />
+        <SystemToggle label="RCS" cmd={CMD.rcs} stateKey={K.rcsValue} />
+        <SystemToggle label="GEAR" cmd={CMD.gear} stateKey={K.gearValue} />
+        <SystemToggle label="BRAKES" cmd={CMD.brake} stateKey={K.brakeValue} tone="amber" />
+        <SystemToggle label="LIGHTS" cmd={CMD.light} stateKey={K.lightValue} tone="amber" />
+        <SystemToggle label="PRECISION" cmd={CMD.precision} stateKey={K.precisionValue} tone="amber" />
+      </div>
+      <h3 className="dim" style={{ margin: "6px 0 0", fontFamily: "var(--stencil)", letterSpacing: 2, color: "var(--plate)" }}>
+        ACTION GROUPS
+      </h3>
+      <ActionGroups />
+    </>
+  );
+}
+
+export function CommandLogPanel() {
   const { canCommand } = useSignal();
   return (
-    <StationGrid station="capcom">
-      <Panel title="VEHICLE SYSTEMS" className="span-5">
-        <div className="btn-grid" style={{ gridTemplateColumns: "repeat(4, 1fr)" }}>
-          <SystemToggle label="SAS" cmd={CMD.sas} stateKey={K.sasValue} />
-          <SystemToggle label="RCS" cmd={CMD.rcs} stateKey={K.rcsValue} />
-          <SystemToggle label="GEAR" cmd={CMD.gear} stateKey={K.gearValue} />
-          <SystemToggle label="BRAKES" cmd={CMD.brake} stateKey={K.brakeValue} tone="amber" />
-          <SystemToggle label="LIGHTS" cmd={CMD.light} stateKey={K.lightValue} tone="amber" />
-          <SystemToggle label="PRECISION" cmd={CMD.precision} stateKey={K.precisionValue} tone="amber" />
-        </div>
-        <h3 className="dim" style={{ margin: "6px 0 0", fontFamily: "var(--stencil)", letterSpacing: 2, color: "var(--plate)" }}>
-          ACTION GROUPS
-        </h3>
-        <ActionGroups />
-      </Panel>
+    <>
+      <CommandLog />
+      <CommandLine enabled={canCommand} />
+    </>
+  );
+}
 
-      <Panel title="CAPCOM — UPLINK / DOWNLINK LOG" className="span-7">
-        <CommandLog />
-        <CommandLine enabled={canCommand} />
-      </Panel>
-
-      <Panel title="CRITICAL COMMANDS" className="span-8" hazard>
-        <div className="row" style={{ justifyContent: "space-around" }}>
-          <GuardedSwitch label="STAGE" onFire={() => send(CMD.stage)} disabled={!canCommand} />
-          <GuardedSwitch label="ABORT" onFire={() => send(CMD.abort)} disabled={!canCommand} armMs={2000} />
-          <GuardedSwitch label="QUICKSAVE" onFire={() => send(CMD.quickSave)} disabled={!canCommand} />
-          <GuardedSwitch label="QUICKLOAD" onFire={() => send(CMD.quickLoad)} disabled={!canCommand} armMs={2000} />
-          <GuardedSwitch label="REVERT LAUNCH" onFire={() => send(CMD.revertToLaunch)} disabled={!canCommand} armMs={2000} />
-          <GuardedSwitch label="REVERT VAB" onFire={() => send(CMD.revertToEditor)} disabled={!canCommand} armMs={2000} />
-        </div>
-      </Panel>
-
-      <Panel title="CAUTION & WARNING" className="span-4" hazard>
-        <CautionWarning />
-      </Panel>
-    </StationGrid>
+export function CriticalCommandsPanel() {
+  const { canCommand } = useSignal();
+  return (
+    <div className="row" style={{ justifyContent: "space-around" }}>
+      <GuardedSwitch label="STAGE" onFire={() => send(CMD.stage)} disabled={!canCommand} />
+      <GuardedSwitch label="ABORT" onFire={() => send(CMD.abort)} disabled={!canCommand} armMs={2000} />
+      <GuardedSwitch label="QUICKSAVE" onFire={() => send(CMD.quickSave)} disabled={!canCommand} />
+      <GuardedSwitch label="QUICKLOAD" onFire={() => send(CMD.quickLoad)} disabled={!canCommand} armMs={2000} />
+      <GuardedSwitch label="REVERT LAUNCH" onFire={() => send(CMD.revertToLaunch)} disabled={!canCommand} armMs={2000} />
+      <GuardedSwitch label="REVERT VAB" onFire={() => send(CMD.revertToEditor)} disabled={!canCommand} armMs={2000} />
+    </div>
   );
 }
 

@@ -5,7 +5,6 @@ import { useReadableKeys } from "../state/catalog";
 import { useTelemetry } from "../state/store";
 import { Gauge, KV, Panel, PushButton, SevenSeg } from "./components";
 import { CURATED_KEYS, FORMATS, VIEWS, fieldKeys, fieldTone, formatField, groupFields, guessFormat, isNumeric, rowText } from "./fields";
-import { useGrid } from "./gridContext";
 import { StripChart } from "./instruments";
 
 // ---------- renderer ----------
@@ -16,8 +15,7 @@ export function DataFields({ fields }: { fields: FieldSpec[] }) {
   const hasChart = fields.some((f) => f.view === "chart");
   const vals = useTelemetry(keys, { chart: hasChart });
   const val = (k: string | undefined): TelemetryValue | undefined => (k ? vals[keys.indexOf(k)] : undefined);
-  const grid = useGrid();
-  if (!fields.length) return <div className="screen dim">NO FIELDS{grid?.editing ? " — PRESS ✎ TO ADD" : ""}</div>;
+  if (!fields.length) return <div className="screen dim">NO FIELDS: IN LAYOUT EDIT, PRESS ⚙ TO ADD SOME</div>;
   return (
     <>
       {groupFields(fields).map((g, gi) => {
@@ -68,29 +66,6 @@ export function DataFields({ fields }: { fields: FieldSpec[] }) {
     </>
   );
 }
-
-/**
- * A built-in console panel made of telemetry fields. It renders its shipped fields until the operator edits
- * it in layout mode; "reset" in the editor brings the shipped fields back.
- */
-export function DataPanel(props: { id: string; span: number; hazard?: boolean } & DataPanelSpec) {
-  const grid = useGrid();
-  const defaults: DataPanelSpec = { title: props.title, fields: props.fields };
-  const spec = grid?.layout.data?.[props.id] ?? defaults;
-  return (
-    <Panel
-      id={props.id}
-      title={spec.title}
-      className={`span-${props.span}`}
-      hazard={props.hazard}
-      onEdit={grid ? () => grid.openEditor({ key: props.id, kind: "builtin", spec, defaults }) : undefined}
-    >
-      <DataFields fields={spec.fields} />
-    </Panel>
-  );
-}
-
-// ---------- editor ----------
 
 export function newField(view: FieldView = "seg"): FieldSpec {
   return { key: "", label: "", view, format: "num1" };

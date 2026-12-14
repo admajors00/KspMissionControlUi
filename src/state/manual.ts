@@ -4,6 +4,7 @@ import { CMD } from "../api/keys";
 import { action } from "../api/protocol";
 import { isScheme, useControlScheme } from "./controlScheme";
 import { addLog, getClient, send, useMC, useSignal } from "./store";
+import { roleMayCommand } from "./permission";
 
 /**
  * Manual flight control from the keyboard (and the GUIDO sliders), sent through Telemachus fly-by-wire.
@@ -72,6 +73,10 @@ export const useManual = create<ManualState>(() => ({
 
 export function setArmed(armed: boolean) {
   const s = useManual.getState();
+  if (armed && !roleMayCommand()) {
+    addLog("sys", "KEYBOARD CONTROL REFUSED: THIS ROLE MAY NOT COMMAND");
+    return;
+  }
   if (s.armed === armed) return;
   useManual.setState({ armed, held: [], sliders: { ...ZERO } });
   const drive = useControlScheme.getState().scheme === "drive";

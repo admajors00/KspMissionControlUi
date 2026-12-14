@@ -1,0 +1,905 @@
+{
+  "version": 2,
+  "tabs": [
+    {
+      "id": "flight",
+      "name": "FLIGHT",
+      "sub": "OVERVIEW",
+      "items": [
+        {
+          "id": "FLIGHT DYNAMICS SUMMARY",
+          "span": 8,
+          "kind": "panel",
+          "type": "data",
+          "title": "FLIGHT DYNAMICS SUMMARY",
+          "config": {
+            "fields": [
+              {
+                "key": "v.altitude",
+                "label": "ALTITUDE ASL",
+                "view": "big",
+                "format": "dist"
+              },
+              {
+                "key": "v.surfaceSpeed",
+                "label": "SURFACE VEL",
+                "view": "big",
+                "format": "num1",
+                "unit": "m/s"
+              },
+              {
+                "key": "v.obtSpeed",
+                "label": "ORBITAL VEL",
+                "view": "big",
+                "format": "num1",
+                "unit": "m/s",
+                "tone": "green"
+              },
+              {
+                "key": "o.ApA",
+                "label": "APOAPSIS",
+                "view": "seg",
+                "format": "dist"
+              },
+              {
+                "key": "o.PeA",
+                "label": "PERIAPSIS",
+                "view": "seg",
+                "format": "dist",
+                "redBelow": 0
+              },
+              {
+                "key": "o.timeToAp",
+                "label": "T-APOAPSIS",
+                "view": "seg",
+                "format": "num0",
+                "unit": "s"
+              },
+              {
+                "key": "v.verticalSpeed",
+                "label": "VERT SPEED",
+                "view": "seg",
+                "format": "num1",
+                "unit": "m/s",
+                "tone": "green",
+                "redBelow": -50
+              },
+              {
+                "key": "v.altitude",
+                "label": "ALT",
+                "view": "chart",
+                "format": "kilo"
+              },
+              {
+                "key": "v.surfaceSpeed",
+                "label": "VEL SRF",
+                "view": "chart",
+                "format": "num0",
+                "color": "#ffb000"
+              }
+            ]
+          }
+        },
+        {
+          "id": "CAUTION & WARNING",
+          "span": 4,
+          "kind": "panel",
+          "type": "caution"
+        },
+        {
+          "id": "TRAJECTORY",
+          "span": 4,
+          "kind": "panel",
+          "type": "data",
+          "title": "TRAJECTORY",
+          "config": {
+            "fields": [
+              {
+                "key": "v.geeForce",
+                "label": "G LOAD",
+                "view": "row",
+                "format": "num2",
+                "unit": "g"
+              },
+              {
+                "key": "v.mach",
+                "label": "MACH",
+                "view": "row",
+                "format": "num2",
+                "unit": ""
+              },
+              {
+                "key": "v.dynamicPressurekPa",
+                "label": "DYN Q",
+                "view": "row",
+                "format": "num2",
+                "unit": "kPa"
+              },
+              {
+                "key": "v.heightFromTerrain",
+                "label": "RADAR ALT",
+                "view": "row",
+                "format": "dist"
+              },
+              {
+                "key": "o.timeToAp",
+                "label": "T-AP",
+                "view": "row",
+                "format": "duration"
+              },
+              {
+                "key": "v.lat",
+                "key2": "v.long",
+                "label": "POSITION",
+                "view": "row",
+                "format": "latlon"
+              },
+              {
+                "key": "v.currentStage",
+                "label": "STAGE",
+                "view": "row",
+                "format": "num0"
+              },
+              {
+                "key": "v.geeForce",
+                "label": "G",
+                "view": "chart",
+                "format": "num1",
+                "color": "#ff6b60",
+                "height": 90
+              }
+            ]
+          }
+        },
+        {
+          "id": "FIDO TV — CAMERA 1",
+          "span": 4,
+          "kind": "panel",
+          "type": "camera",
+          "title": "FIDO TV — CAMERA 1",
+          "config": {
+            "feed": "flight"
+          }
+        },
+        {
+          "id": "BOOSTER — STAGING",
+          "span": 4,
+          "kind": "panel",
+          "type": "stage-abort",
+          "title": "BOOSTER — STAGING"
+        }
+      ]
+    },
+    {
+      "id": "capcom",
+      "name": "CAPCOM",
+      "sub": "COMMAND",
+      "items": [
+        {
+          "id": "VEHICLE SYSTEMS",
+          "span": 5,
+          "kind": "panel",
+          "type": "vehicle-systems"
+        },
+        {
+          "id": "CAPCOM — UPLINK / DOWNLINK LOG",
+          "span": 7,
+          "kind": "panel",
+          "type": "command-log",
+          "title": "CAPCOM — UPLINK / DOWNLINK LOG"
+        },
+        {
+          "id": "CRITICAL COMMANDS",
+          "span": 8,
+          "kind": "panel",
+          "type": "critical-commands"
+        },
+        {
+          "id": "capcom:CAUTION & WARNING",
+          "span": 4,
+          "kind": "panel",
+          "type": "caution"
+        }
+      ]
+    },
+    {
+      "id": "booster",
+      "name": "BOOSTER",
+      "sub": "PROPULSION",
+      "items": [
+        {
+          "id": "THROTTLE",
+          "span": 3,
+          "kind": "panel",
+          "type": "throttle"
+        },
+        {
+          "id": "PROPULSION STATUS",
+          "span": 5,
+          "kind": "panel",
+          "type": "propulsion-status"
+        },
+        {
+          "id": "STAGING",
+          "span": 4,
+          "kind": "panel",
+          "type": "staging"
+        },
+        {
+          "id": "CONSUMABLES",
+          "span": 12,
+          "kind": "panel",
+          "type": "consumables"
+        },
+        {
+          "id": "PROPELLANT SWITCHBOARD",
+          "span": 12,
+          "kind": "panel",
+          "type": "switchboard",
+          "config": {
+            "kind": "propellant"
+          }
+        }
+      ]
+    },
+    {
+      "id": "guido",
+      "name": "GUIDO",
+      "sub": "GUIDANCE",
+      "items": [
+        {
+          "id": "FLIGHT DIRECTOR / ATTITUDE INDICATOR",
+          "span": 5,
+          "kind": "panel",
+          "type": "navball"
+        },
+        {
+          "id": "STABILITY AUGMENTATION",
+          "span": 4,
+          "kind": "panel",
+          "type": "sas"
+        },
+        {
+          "id": "MECHJEB SMART A.S.S.",
+          "span": 3,
+          "kind": "panel",
+          "type": "mechjeb"
+        },
+        {
+          "id": "MANUAL CONTROL — KEYBOARD / FLY-BY-WIRE",
+          "span": 12,
+          "kind": "panel",
+          "type": "manual-control"
+        }
+      ]
+    },
+    {
+      "id": "fido",
+      "name": "FIDO",
+      "sub": "FLT DYNAMICS",
+      "items": [
+        {
+          "id": "ORBITAL ELEMENTS",
+          "span": 4,
+          "kind": "panel",
+          "type": "orbital-elements"
+        },
+        {
+          "id": "GROUND TRACK — ORBIT PLOT",
+          "span": 5,
+          "kind": "panel",
+          "type": "orbit-plot"
+        },
+        {
+          "id": "TARGET",
+          "span": 3,
+          "kind": "panel",
+          "type": "target"
+        },
+        {
+          "id": "MANEUVER PLANNING",
+          "span": 12,
+          "kind": "panel",
+          "type": "maneuver"
+        }
+      ]
+    },
+    {
+      "id": "eecom",
+      "name": "EECOM",
+      "sub": "ENVIRONMENT",
+      "items": [
+        {
+          "id": "ATMOSPHERE",
+          "span": 4,
+          "kind": "panel",
+          "type": "data",
+          "title": "ATMOSPHERE",
+          "config": {
+            "fields": [
+              {
+                "key": "v.staticPressurekPa",
+                "label": "STATIC P",
+                "view": "seg",
+                "format": "num2",
+                "unit": "kPa",
+                "tone": "green"
+              },
+              {
+                "key": "v.dynamicPressurekPa",
+                "label": "DYN Q",
+                "view": "seg",
+                "format": "num2",
+                "unit": "kPa",
+                "redAbove": 40
+              },
+              {
+                "key": "v.atmosphericDensity",
+                "label": "DENSITY",
+                "view": "row",
+                "format": "num4",
+                "unit": "kg/m³"
+              },
+              {
+                "key": "v.atmosphericTemperature",
+                "label": "ATMO TEMP",
+                "view": "row",
+                "format": "num1",
+                "unit": "K"
+              },
+              {
+                "key": "v.externalTemperature",
+                "label": "EXT TEMP",
+                "view": "row",
+                "format": "num1",
+                "unit": "K"
+              },
+              {
+                "key": "v.mach",
+                "label": "MACH",
+                "view": "row",
+                "format": "num2"
+              },
+              {
+                "key": "v.indicatedAirSpeed",
+                "label": "IAS",
+                "view": "row",
+                "format": "num1",
+                "unit": "m/s"
+              },
+              {
+                "key": "v.biome",
+                "label": "BIOME",
+                "view": "row",
+                "format": "text"
+              },
+              {
+                "key": "v.dynamicPressurekPa",
+                "label": "Q kPa",
+                "view": "chart",
+                "format": "num1",
+                "color": "#ffb000",
+                "height": 100
+              }
+            ]
+          }
+        },
+        {
+          "id": "THERMAL",
+          "span": 4,
+          "kind": "panel",
+          "type": "thermal"
+        },
+        {
+          "id": "ELECTRICAL / CREW",
+          "span": 4,
+          "kind": "panel",
+          "type": "electrical-crew"
+        },
+        {
+          "id": "POWER SWITCHBOARD",
+          "span": 12,
+          "kind": "panel",
+          "type": "switchboard",
+          "config": {
+            "kind": "power"
+          }
+        }
+      ]
+    },
+    {
+      "id": "retro",
+      "name": "RETRO",
+      "sub": "TIME / LANDING",
+      "items": [
+        {
+          "id": "MISSION CLOCKS",
+          "span": 4,
+          "kind": "panel",
+          "type": "mission-clocks"
+        },
+        {
+          "id": "TIME WARP CONTROL",
+          "span": 4,
+          "kind": "panel",
+          "type": "time-warp"
+        },
+        {
+          "id": "RETRO — LANDING PREDICTION",
+          "span": 4,
+          "kind": "panel",
+          "type": "data",
+          "title": "RETRO — LANDING PREDICTION",
+          "config": {
+            "fields": [
+              {
+                "key": "land.timeToImpact",
+                "label": "TIME TO IMPACT",
+                "view": "seg",
+                "format": "num1",
+                "unit": "s",
+                "redBelow": 15
+              },
+              {
+                "key": "land.speedAtImpact",
+                "label": "IMPACT SPEED",
+                "view": "seg",
+                "format": "num1",
+                "unit": "m/s"
+              },
+              {
+                "key": "land.suicideBurnCountdown",
+                "label": "SUICIDE BURN IN",
+                "view": "seg",
+                "format": "num1",
+                "unit": "s",
+                "tone": "green",
+                "redBelow": 5,
+                "newRow": true
+              },
+              {
+                "key": "v.situationString",
+                "label": "SITUATION",
+                "view": "row",
+                "format": "text"
+              },
+              {
+                "key": "v.heightFromTerrain",
+                "label": "RADAR ALT",
+                "view": "row",
+                "format": "num0",
+                "unit": "m"
+              },
+              {
+                "key": "v.verticalSpeed",
+                "label": "VERT SPD",
+                "view": "row",
+                "format": "num1",
+                "unit": "m/s"
+              },
+              {
+                "key": "land.predictedLat",
+                "key2": "land.predictedLon",
+                "label": "IMPACT AT",
+                "view": "row",
+                "format": "latlon"
+              },
+              {
+                "key": "land.timeToImpact",
+                "label": "T-IMPACT",
+                "view": "row",
+                "format": "duration"
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "inco",
+      "name": "INCO",
+      "sub": "COMMS / API",
+      "items": [
+        {
+          "id": "DATA LINK",
+          "span": 4,
+          "kind": "panel",
+          "type": "data-link"
+        },
+        {
+          "id": "COMMNET",
+          "span": 4,
+          "kind": "panel",
+          "type": "commnet"
+        },
+        {
+          "id": "INSTALLED MODS (a.mods)",
+          "span": 4,
+          "kind": "panel",
+          "type": "mods"
+        },
+        {
+          "id": "API CATALOG — LIVE PROBE",
+          "span": 12,
+          "kind": "panel",
+          "type": "api-catalog"
+        },
+        {
+          "id": "COMMS SWITCHBOARD",
+          "span": 6,
+          "kind": "panel",
+          "type": "switchboard",
+          "config": {
+            "kind": "comms"
+          }
+        }
+      ]
+    },
+    {
+      "id": "rover",
+      "name": "ROVER",
+      "sub": "SURFACE DRIVE",
+      "items": [
+        {
+          "id": "ATTITUDE — SLOPE / TILT",
+          "span": 4,
+          "kind": "panel",
+          "type": "rover-attitude"
+        },
+        {
+          "id": "DRIVE CAMERA",
+          "span": 5,
+          "kind": "panel",
+          "type": "camera",
+          "title": "DRIVE CAMERA",
+          "config": {
+            "feed": "rover"
+          }
+        },
+        {
+          "id": "SURFACE NAV",
+          "span": 3,
+          "kind": "panel",
+          "type": "data",
+          "title": "SURFACE NAV",
+          "config": {
+            "fields": [
+              {
+                "key": "v.surfaceSpeed",
+                "label": "GROUND SPEED",
+                "view": "big",
+                "format": "num1",
+                "unit": "m/s"
+              },
+              {
+                "key": "v.verticalSpeed",
+                "label": "CLIMB",
+                "view": "row",
+                "format": "num1",
+                "unit": "m/s"
+              },
+              {
+                "key": "v.heightFromTerrain",
+                "label": "RADAR ALT",
+                "view": "row",
+                "format": "dist"
+              },
+              {
+                "key": "v.altitude",
+                "label": "ELEVATION",
+                "view": "row",
+                "format": "dist"
+              },
+              {
+                "key": "v.lat",
+                "key2": "v.long",
+                "label": "POSITION",
+                "view": "row",
+                "format": "latlon"
+              },
+              {
+                "key": "v.biome",
+                "label": "BIOME",
+                "view": "row",
+                "format": "text"
+              },
+              {
+                "key": "v.situationString",
+                "label": "SITUATION",
+                "view": "row",
+                "format": "text"
+              },
+              {
+                "key": "r.resource[ElectricCharge]",
+                "label": "EC",
+                "view": "gauge",
+                "format": "num0",
+                "max": "r.resourceMax[ElectricCharge]"
+              },
+              {
+                "key": "v.surfaceSpeed",
+                "label": "SPEED",
+                "view": "chart",
+                "format": "num1",
+                "color": "#ffb000",
+                "height": 70
+              }
+            ]
+          }
+        },
+        {
+          "id": "DRIVE CONTROL — WHEELS",
+          "span": 8,
+          "kind": "panel",
+          "type": "drive-control"
+        },
+        {
+          "id": "TRACK",
+          "span": 4,
+          "kind": "panel",
+          "type": "track"
+        }
+      ]
+    },
+    {
+      "id": "surgeon",
+      "name": "SURGEON",
+      "sub": "LIFE SUPPORT",
+      "items": [
+        {
+          "id": "LIFE SUPPORT",
+          "span": 12,
+          "kind": "panel",
+          "type": "life-support"
+        },
+        {
+          "id": "LIFE SUPPORT (KERBALISM)",
+          "span": 12,
+          "kind": "panel",
+          "type": "switchboard",
+          "config": {
+            "kind": "life"
+          }
+        }
+      ]
+    },
+    {
+      "id": "mission",
+      "name": "MISSION",
+      "sub": "ROOM / POLLS",
+      "items": [
+        {
+          "id": "FLIGHT CONTROL ROOM",
+          "span": 5,
+          "kind": "panel",
+          "type": "mission-roster"
+        },
+        {
+          "id": "GO / NO-GO",
+          "span": 7,
+          "kind": "panel",
+          "type": "polls"
+        },
+        {
+          "id": "FLIGHT RULES",
+          "span": 5,
+          "kind": "panel",
+          "type": "flight-rules"
+        },
+        {
+          "id": "REPORT AN ANOMALY",
+          "span": 7,
+          "kind": "panel",
+          "type": "report"
+        },
+        {
+          "id": "MISSION LOG",
+          "span": 12,
+          "kind": "panel",
+          "type": "mission-log"
+        }
+      ]
+    },
+    {
+      "id": "simsup",
+      "name": "SIMSUP",
+      "sub": "FAULTS",
+      "roles": [
+        "SIMSUP"
+      ],
+      "items": [
+        {
+          "id": "FAULT ENGINE",
+          "span": 4,
+          "kind": "panel",
+          "type": "simsup-engine"
+        },
+        {
+          "id": "ARM A FAULT",
+          "span": 8,
+          "kind": "panel",
+          "type": "simsup-arm"
+        },
+        {
+          "id": "FAULTS",
+          "span": 12,
+          "kind": "panel",
+          "type": "simsup-faults"
+        },
+        {
+          "id": "FULL LOG (SIMSUP)",
+          "span": 12,
+          "kind": "panel",
+          "type": "simsup-debrief"
+        }
+      ]
+    }
+  ],
+  "roles": [
+    {
+      "id": "FLIGHT",
+      "name": "FLIGHT",
+      "description": "Flight director: runs the mission, calls polls, decides",
+      "perms": {
+        "command": true,
+        "lead": true,
+        "vote": true,
+        "simsup": false,
+        "hidden": false,
+        "boards": []
+      }
+    },
+    {
+      "id": "CAPCOM",
+      "name": "CAPCOM",
+      "description": "The only voice to the pilot",
+      "perms": {
+        "command": true,
+        "lead": false,
+        "vote": true,
+        "simsup": false,
+        "hidden": false,
+        "boards": []
+      }
+    },
+    {
+      "id": "BOOSTER",
+      "name": "BOOSTER",
+      "description": "Staging, throttle, engines and propellant",
+      "perms": {
+        "command": true,
+        "lead": false,
+        "vote": true,
+        "simsup": false,
+        "hidden": false,
+        "boards": [
+          "propellant"
+        ]
+      }
+    },
+    {
+      "id": "GUIDO",
+      "name": "GUIDO",
+      "description": "Attitude, SAS, flying inputs",
+      "perms": {
+        "command": true,
+        "lead": false,
+        "vote": true,
+        "simsup": false,
+        "hidden": false,
+        "boards": []
+      }
+    },
+    {
+      "id": "FIDO",
+      "name": "FIDO",
+      "description": "Trajectory and burn planning",
+      "perms": {
+        "command": true,
+        "lead": false,
+        "vote": true,
+        "simsup": false,
+        "hidden": false,
+        "boards": []
+      }
+    },
+    {
+      "id": "RETRO",
+      "name": "RETRO",
+      "description": "Deorbit, landing site, abort options",
+      "perms": {
+        "command": true,
+        "lead": false,
+        "vote": true,
+        "simsup": false,
+        "hidden": false,
+        "boards": []
+      }
+    },
+    {
+      "id": "EECOM",
+      "name": "EECOM",
+      "description": "Power, thermal and life support",
+      "perms": {
+        "command": true,
+        "lead": false,
+        "vote": true,
+        "simsup": false,
+        "hidden": false,
+        "boards": [
+          "power",
+          "life"
+        ]
+      }
+    },
+    {
+      "id": "INCO",
+      "name": "INCO",
+      "description": "Antennas, signal and data",
+      "perms": {
+        "command": true,
+        "lead": false,
+        "vote": true,
+        "simsup": false,
+        "hidden": false,
+        "boards": [
+          "comms"
+        ]
+      }
+    },
+    {
+      "id": "SURGEON",
+      "name": "SURGEON",
+      "description": "Crew health (Kerbalism)",
+      "perms": {
+        "command": true,
+        "lead": false,
+        "vote": true,
+        "simsup": false,
+        "hidden": false,
+        "boards": [
+          "life"
+        ]
+      }
+    },
+    {
+      "id": "PAYLOAD",
+      "name": "PAYLOAD",
+      "description": "Experiments and payloads",
+      "perms": {
+        "command": true,
+        "lead": false,
+        "vote": true,
+        "simsup": false,
+        "hidden": false,
+        "boards": []
+      }
+    },
+    {
+      "id": "SIMSUP",
+      "name": "SIMSUP",
+      "description": "Simulation supervisor: creates failures (hidden)",
+      "perms": {
+        "command": false,
+        "lead": false,
+        "vote": false,
+        "simsup": true,
+        "hidden": true,
+        "boards": []
+      }
+    },
+    {
+      "id": "OBSERVER",
+      "name": "OBSERVER",
+      "description": "Watching",
+      "perms": {
+        "command": false,
+        "lead": false,
+        "vote": false,
+        "simsup": false,
+        "hidden": false,
+        "boards": []
+      }
+    }
+  ]
+}

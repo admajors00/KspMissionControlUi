@@ -82,9 +82,82 @@ function jrtiRelay(): Plugin {
   };
 }
 
+/**
+ * Mission operations hub (roles, Go/No-Go polls, flight rules, mission log, SimSup's fault engine) on the
+ * dev/preview server's WebSocket path `/__ops`. One hub per server process, shared by every browser.
+ */
+function opsHub(): Plugin {
+  let hub: import("./server/ops/hub").OpsHub | null = null;
+  const start = async (http: import("node:http").Server | null | undefined) => {
+    if (!http) return; // vitest and middleware mode have no http server
+    const { OpsHub } = await import("./server/ops/hub");
+    hub ??= new OpsHub();
+    hub.attach(http);
+    http.on("close", () => {
+      hub?.dispose();
+      hub = null;
+    });
+  };
+  return {
+    name: "mission-ops-hub",
+    configureServer: (server) => void start(server.httpServer as import("node:http").Server | null),
+    configurePreviewServer: (server) => void start(server.httpServer as import("node:http").Server | null),
+  };
+}
+
+/**
+ * The project default layout and roles, config/default-ui.json, served live so a default saved on the game PC
+ * reaches every browser without a rebuild:
+ *   GET /__config/default   the file
+ *   PUT /__config/default   {tabs}: replace the default tabs (game PC only)
+ *   GET /__config/whoami    {local}: is this browser on the game PC?
+ */
+function configFile(): Plugin {
+  const handler = async (req: import("node:http").IncomingMessage, res: import("node:http").ServerResponse, next: () => void) => {
+    const url = (req.url ?? "").split("?")[0];
+    if (!url.startsWith("/__config/")) return next();
+    const { CONFIG_FILE, isLocalAddress, readConfig, writeConfigSections } = await import("./server/config/file");
+    const local = isLocalAddress(req.socket.remoteAddress);
+    const json = (code: number, body: unknown) => {
+      res.statusCode = code;
+      res.setHeader("content-type", "application/json");
+      res.setHeader("cache-control", "no-store");
+      res.end(JSON.stringify(body));
+    };
+    if (url === "/__config/whoami") return json(200, { local });
+    if (url !== "/__config/default") return next();
+    if (req.method === "GET") return json(200, readConfig());
+    if (req.method !== "PUT") return json(405, { error: "GET or PUT" });
+    if (!local) {
+      res.statusCode = 403;
+      return res.end("Only the game PC can change the default layout.");
+    }
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    try {
+      const { sanitizeTabs } = await import("./src/config/model");
+      const tabs = sanitizeTabs(JSON.parse(body).tabs);
+      writeConfigSections({ tabs });
+      json(200, { ok: true, file: CONFIG_FILE, tabs: tabs.length });
+    } catch (e) {
+      res.statusCode = 400;
+      res.end(`Not saved: ${(e as Error).message}`);
+    }
+  };
+  return {
+    name: "mission-control-config",
+    configureServer: (server) => void server.middlewares.use(handler),
+    configurePreviewServer: (server) => void server.middlewares.use(handler),
+  };
+}
+
 export default defineConfig({
   base: "./",
-  plugins: [react(), cameraListRelay(), jrtiRelay()],
-  server: { port: 5173 },
+  plugins: [react(), cameraListRelay(), jrtiRelay(), opsHub(), configFile()],
+  // Listen on every network interface so other computers (LAN, or a Tailscale/VPN address) can open the app.
+  // Vite refuses unknown host names: IP addresses always pass, Tailscale MagicDNS names (*.ts.net) are allowed here.
+  // config/ changes are fetched live (see configFile); watching it would reload every open page on each save.
+  server: { port: 5173, host: true, allowedHosts: [".ts.net"], watch: { ignored: ["**/config/**"] } },
+  preview: { port: 4173, host: true, allowedHosts: [".ts.net"] },
   test: { environment: "node" },
 } as never);

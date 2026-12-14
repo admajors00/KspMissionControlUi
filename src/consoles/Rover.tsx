@@ -1,4 +1,4 @@
-import { CMD, K, resource, resourceMax } from "../api/keys";
+import { CMD, K } from "../api/keys";
 import { asBool, asNumber } from "../api/protocol";
 import { useMC, useSignal, useTelemetry } from "../state/store";
 import { useManual } from "../state/manual";
@@ -15,71 +15,38 @@ import {
 } from "../state/drive";
 import { AttitudeIndicator } from "../ui/attitude";
 import { bankFromTelemachus, tiltLevel } from "../ui/attitudeMath";
-import { CameraFeed } from "../ui/camera";
-import { Lamp, Panel, PushButton, SevenSeg } from "../ui/components";
-import { DataPanel } from "../ui/datapanel";
+import { Lamp, PushButton, SevenSeg } from "../ui/components";
 import { fmtNum } from "../ui/format";
-import { StationGrid } from "../ui/layout";
 import { SystemToggle } from "./common";
 
-/**
- * ROVER — surface drive station. Drives wheeled craft like a car (wheel throttle and steering through kRPC),
- * with a car-style attitude indicator, a drive camera, surface navigation data, a breadcrumb track and cruise
- * control.
- */
-export function RoverConsole() {
+/** Car-style attitude indicator with slope, tilt and heading readouts. */
+export function RoverAttitudePanel() {
   const [pitch, roll, hdg] = useTelemetry([K.pitch, K.roll, K.heading] as const);
   const p = asNumber(pitch);
   const r = asNumber(roll);
   const bank = r !== undefined ? bankFromTelemachus(r) : undefined;
   const level = p !== undefined && bank !== undefined ? tiltLevel(p, bank) : "ok";
+  const tone = level === "warning" ? "red" : level === "caution" ? "amber" : "green";
   return (
-    <StationGrid station="rover">
-      <Panel title="ATTITUDE — SLOPE / TILT" className="span-4">
-        <div style={{ display: "grid", placeItems: "center" }}>
-          <AttitudeIndicator pitch={p} roll={r} heading={asNumber(hdg)} size={270} />
-        </div>
-        <div className="row">
-          <SevenSeg label="SLOPE" value={fmtNum(p, 0)} unit="°" tone={level === "warning" ? "red" : level === "caution" ? "amber" : "green"} />
-          <SevenSeg
-            label="TILT"
-            value={bank === undefined ? "---" : Math.abs(bank).toFixed(0)}
-            unit={bank === undefined || Math.abs(bank) < 0.5 ? "°" : bank > 0 ? "° R" : "° L"}
-            tone={level === "warning" ? "red" : level === "caution" ? "amber" : "green"} />
-          <SevenSeg label="HDG" value={fmtNum(asNumber(hdg), 0)} unit="°" tone="green" />
-        </div>
-      </Panel>
-
-      <Panel title="DRIVE CAMERA" className="span-5">
-        <CameraFeed id="rover" />
-      </Panel>
-
-      <DataPanel
-        id="SURFACE NAV"
-        title="SURFACE NAV"
-        span={3}
-        fields={[
-          { key: K.surfaceSpeed, label: "GROUND SPEED", view: "big", format: "num1", unit: "m/s" },
-          { key: K.verticalSpeed, label: "CLIMB", view: "row", format: "num1", unit: "m/s" },
-          { key: K.radarAlt, label: "RADAR ALT", view: "row", format: "dist" },
-          { key: K.altitude, label: "ELEVATION", view: "row", format: "dist" },
-          { key: K.lat, key2: K.lon, label: "POSITION", view: "row", format: "latlon" },
-          { key: K.biome, label: "BIOME", view: "row", format: "text" },
-          { key: K.situation, label: "SITUATION", view: "row", format: "text" },
-          { key: resource("ElectricCharge"), label: "EC", view: "gauge", format: "num0", max: resourceMax("ElectricCharge") },
-          { key: K.surfaceSpeed, label: "SPEED", view: "chart", format: "num1", color: "#ffb000", height: 70 },
-        ]}
-      />
-
-      <Panel title="DRIVE CONTROL — WHEELS" className="span-8" hazard>
-        <DriveControl />
-      </Panel>
-
-      <Panel title="TRACK" className="span-4">
-        <TrackPlot />
-      </Panel>
-    </StationGrid>
+    <>
+      <div style={{ display: "grid", placeItems: "center" }}>
+        <AttitudeIndicator pitch={p} roll={r} heading={asNumber(hdg)} size={270} />
+      </div>
+      <div className="row">
+        <SevenSeg label="SLOPE" value={fmtNum(p, 0)} unit="°" tone={tone} />
+        <SevenSeg label="TILT" value={bank === undefined ? "---" : Math.abs(bank).toFixed(0)} unit={bank === undefined || Math.abs(bank) < 0.5 ? "°" : bank > 0 ? "° R" : "° L"} tone={tone} />
+        <SevenSeg label="HDG" value={fmtNum(asNumber(hdg), 0)} unit="°" tone="green" />
+      </div>
+    </>
   );
+}
+
+export function DriveControlPanel() {
+  return <DriveControl />;
+}
+
+export function TrackPanel() {
+  return <TrackPlot />;
 }
 
 const KEYS: [string, string][][] = [

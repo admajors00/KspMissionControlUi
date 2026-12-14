@@ -6,6 +6,8 @@ import { type ConnectionOptions, KrpcConnection } from "./KrpcConnection";
 import { KrpcTelemetry } from "./KrpcTelemetry";
 import type { KrpcSession } from "./session";
 import { type TelemetryRegistry, defaultTelemetry } from "./telemetryMap";
+import { KrpcPartsReader } from "../../parts/krpcParts";
+import type { PartsDirectory } from "../../parts/types";
 
 /** What the router needs to know about a link to decide who answers a key or command. */
 export interface LinkCapabilities {
@@ -34,6 +36,7 @@ export class KrpcLink implements GameLink, CraftDirectory, LinkCapabilities {
   private readonly telemetry: KrpcTelemetry;
   private readonly commands: KrpcCommands;
   private lastFollowsActive = false;
+  private partsCache: { session: KrpcSession; vesselId: string; reader: KrpcPartsReader } | null = null;
 
   constructor(opts: KrpcLinkOptions) {
     this.connection = new KrpcConnection(opts.open, opts);
@@ -103,6 +106,18 @@ export class KrpcLink implements GameLink, CraftDirectory, LinkCapabilities {
   }
   isActiveOnlyCommand(command: string): boolean {
     return this.commands.isActiveOnly(command);
+  }
+
+  // ---------- Parts (switchboards) ----------
+  /** The followed craft's parts, or null while kRPC is down or no craft is resolved. */
+  parts(): PartsDirectory | null {
+    const s = this.connection.getSession();
+    const h = this.tracker.getHandles();
+    if (!s || !h) return null;
+    const vesselId = s.idOf(h.vessel);
+    if (this.partsCache?.session !== s || this.partsCache.vesselId !== vesselId)
+      this.partsCache = { session: s, vesselId, reader: new KrpcPartsReader(h.vessel, (o) => s.idOf(o), s.spaceCenter) };
+    return this.partsCache.reader;
   }
 
   // ---------- CraftDirectory ----------

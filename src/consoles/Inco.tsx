@@ -2,9 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { K } from "../api/keys";
 import { SIGNAL_TEXT, TelemetryValue, asNumber } from "../api/protocol";
 import { getClient, setRate, useMC, useSignal, useTelemetry } from "../state/store";
-import { KV, Lamp, Panel, PushButton } from "../ui/components";
+import { KV, Lamp, PushButton } from "../ui/components";
 import { fmtNum } from "../ui/format";
-import { StationGrid } from "../ui/layout";
 
 interface ApiEntry {
   apistring: string;
@@ -15,78 +14,86 @@ interface ApiEntry {
   category?: string;
 }
 
-export function IncoConsole() {
+export function DataLinkPanel() {
   const link = useMC((s) => s.link);
   const rate = useMC((s) => s.rate);
   const hostPort = useMC((s) => s.hostPort);
+  const { code } = useSignal();
+  const [version, phys] = useTelemetry([K.version, K.physicsMode]);
+  return (
+    <>
+      <div className="screen">
+        <KV
+          rows={[
+            ["GROUND STN", hostPort],
+            ["CARRIER", link.toUpperCase()],
+            ["SIGNAL", SIGNAL_TEXT[code] ?? String(code)],
+            ["TELEMACHUS", typeof version === "string" ? version : "----"],
+            ["PHYSICS", typeof phys === "string" ? phys.toUpperCase() : "----"],
+            ["SUBSCRIBED", String(getClient()?.subscribedKeys().length ?? 0), "keys"],
+          ]}
+        />
+      </div>
+      <label className="field">
+        DOWNLINK RATE: {rate} MS ({fmtNum(1000 / rate, 1)} HZ)
+        <input type="range" min={100} max={2000} step={50} value={rate} onChange={(e) => setRate(Number(e.target.value))} />
+      </label>
+    </>
+  );
+}
+
+export function CommNetPanel() {
+  const [cConn, cSig, cCtl, cDelay] = useTelemetry([K.commConnected, K.commSignal, K.commControl, K.commDelay]);
+  return (
+    <>
+      <div className="annunciators">
+        <Lamp label="CONNECTED" on={cConn === true} color="green" />
+        <Lamp label="NO CONTROL" on={cCtl === "None" || cCtl === "none"} color="red" />
+      </div>
+      <div className="screen">
+        <KV
+          rows={[
+            ["SIGNAL STR", fmtNum((asNumber(cSig) ?? NaN) * 100, 0), "%"],
+            ["CONTROL", typeof cCtl === "string" ? cCtl.toUpperCase() : "----"],
+            ["DELAY", fmtNum(asNumber(cDelay), 2), "s"],
+          ]}
+        />
+      </div>
+    </>
+  );
+}
+
+export function ModsPanel() {
   const unknown = useMC((s) => s.unknown);
   const errors = useMC((s) => s.errors);
-  const { code } = useSignal();
-  const [version, mods, phys, cConn, cSig, cCtl, cDelay] = useTelemetry([K.version, K.mods, K.physicsMode, K.commConnected, K.commSignal, K.commControl, K.commDelay]);
+  const [mods] = useTelemetry([K.mods]);
   const modList = mods && typeof mods === "object" && !Array.isArray(mods) ? Object.entries(mods) : [];
   return (
-    <StationGrid station="inco">
-      <Panel title="DATA LINK" className="span-4">
-        <div className="screen">
-          <KV
-            rows={[
-              ["GROUND STN", hostPort],
-              ["CARRIER", link.toUpperCase()],
-              ["SIGNAL", SIGNAL_TEXT[code] ?? String(code)],
-              ["TELEMACHUS", typeof version === "string" ? version : "----"],
-              ["PHYSICS", typeof phys === "string" ? phys.toUpperCase() : "----"],
-              ["SUBSCRIBED", String(getClient()?.subscribedKeys().length ?? 0), "keys"],
-            ]}
-          />
-        </div>
-        <label className="field">
-          DOWNLINK RATE: {rate} MS ({fmtNum(1000 / rate, 1)} HZ)
-          <input type="range" min={100} max={2000} step={50} value={rate} onChange={(e) => setRate(Number(e.target.value))} />
-        </label>
-      </Panel>
-
-      <Panel title="COMMNET" className="span-4">
-        <div className="annunciators">
-          <Lamp label="CONNECTED" on={cConn === true} color="green" />
-          <Lamp label="NO CONTROL" on={cCtl === "None" || cCtl === "none"} color="red" />
-        </div>
-        <div className="screen">
-          <KV
-            rows={[
-              ["SIGNAL STR", fmtNum((asNumber(cSig) ?? NaN) * 100, 0), "%"],
-              ["CONTROL", typeof cCtl === "string" ? cCtl.toUpperCase() : "----"],
-              ["DELAY", fmtNum(asNumber(cDelay), 2), "s"],
-            ]}
-          />
-        </div>
-      </Panel>
-
-      <Panel title="INSTALLED MODS (a.mods)" className="span-4">
-        <div className="annunciators">
-          {modList.length === 0 && <div className="dim">NO DATA</div>}
-          {modList.map(([m, on]) => (
-            <Lamp key={m} label={m.toUpperCase()} on={on === true} color="green" />
+    <>
+      <div className="annunciators">
+        {modList.length === 0 && <div className="dim">NO DATA</div>}
+        {modList.map(([m, on]) => (
+          <Lamp key={m} label={m.toUpperCase()} on={on === true} color="green" />
+        ))}
+      </div>
+      {(unknown.length > 0 || Object.keys(errors).length > 0) && (
+        <div className="screen amber" style={{ fontSize: 15, maxHeight: 120, overflow: "auto" }}>
+          {unknown.map((u) => (
+            <div key={u}>UNKNOWN KEY: {u}</div>
+          ))}
+          {Object.entries(errors).map(([k, e]) => (
+            <div key={k}>
+              ERR {k}: {e.split("\n")[0].slice(0, 120)}
+            </div>
           ))}
         </div>
-        {(unknown.length > 0 || Object.keys(errors).length > 0) && (
-          <div className="screen amber" style={{ fontSize: 15, maxHeight: 120, overflow: "auto" }}>
-            {unknown.map((u) => (
-              <div key={u}>UNKNOWN KEY: {u}</div>
-            ))}
-            {Object.entries(errors).map(([k, e]) => (
-              <div key={k}>
-                ERR {k}: {e.split("\n")[0].slice(0, 120)}
-              </div>
-            ))}
-          </div>
-        )}
-      </Panel>
-
-      <Panel title="API CATALOG — LIVE PROBE" className="span-12">
-        <ApiBrowser />
-      </Panel>
-    </StationGrid>
+      )}
+    </>
   );
+}
+
+export function ApiCatalogPanel() {
+  return <ApiBrowser />;
 }
 
 /** Fetch `a.api` once, list keys, and let the operator watch any read key live. */

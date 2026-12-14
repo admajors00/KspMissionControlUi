@@ -3,71 +3,79 @@ import { BODIES } from "../api/bodies";
 import { CMD, K } from "../api/keys";
 import { TelemetryValue, action, asNumber } from "../api/protocol";
 import { send, useSignal, useTelemetry } from "../state/store";
-import { KV, Panel, PushButton, SevenSeg } from "../ui/components";
+import { KV, PushButton, SevenSeg } from "../ui/components";
 import { OrbitPlot } from "../ui/instruments";
 import { fmtDeg, fmtDist, fmtDuration, fmtNum, fmtUT } from "../ui/format";
-import { StationGrid } from "../ui/layout";
 
-export function FidoConsole() {
-  const v = useTelemetry([K.ApA, K.PeA, K.timeToAp, K.timeToPe, K.inclination, K.eccentricity, K.sma, K.period, K.argPe, K.lan, K.trueAnomaly, K.referenceBody, K.tarName, K.tarDistance, K.tarRelVel]);
+function useOrbit() {
+  const v = useTelemetry([K.ApA, K.PeA, K.timeToAp, K.timeToPe, K.inclination, K.eccentricity, K.sma, K.period, K.argPe, K.lan, K.trueAnomaly, K.referenceBody]);
   const [ap, pe, tAp, tPe, inc, ecc, sma, period, argPe, lan, ta] = v.slice(0, 11).map((x) => asNumber(x));
   const body = typeof v[11] === "string" ? v[11] : undefined;
-  const tarName = typeof v[12] === "string" ? v[12] : undefined;
-  const b = body ? BODIES[body] : undefined;
+  return { ap, pe, tAp, tPe, inc, ecc, sma, period, argPe, lan, ta, body, b: body ? BODIES[body] : undefined };
+}
+
+export function OrbitalElementsPanel() {
+  const { ap, pe, tAp, tPe, inc, ecc, sma, period, argPe, lan, ta, body, b } = useOrbit();
   const [apV, apU] = fmtDist(ap);
   const [peV, peU] = fmtDist(pe);
   return (
-    <StationGrid station="fido">
-      <Panel title="ORBITAL ELEMENTS" className="span-4">
-        <div className="row">
-          <SevenSeg label="APOAPSIS" value={apV} unit={apU} tone="green" />
-          <SevenSeg label="PERIAPSIS" value={peV} unit={peU} tone={pe !== undefined && pe < (b?.atmo ?? 0) ? "red" : "green"} />
-        </div>
-        <div className="screen">
-          <KV
-            rows={[
-              ["REF BODY", body?.toUpperCase() ?? "----"],
-              ["T-AP", fmtDuration(tAp)],
-              ["T-PE", fmtDuration(tPe)],
-              ["INCLINATION", fmtDeg(inc, 3)],
-              ["ECCENTRICITY", fmtNum(ecc, 5)],
-              ["SEMI-MAJOR AX", fmtDist(sma).join(" ")],
-              ["PERIOD", fmtDuration(period)],
-              ["ARG PE", fmtDeg(argPe, 2)],
-              ["LAN", fmtDeg(lan, 2)],
-              ["TRUE ANOM", fmtDeg(ta, 2)],
-            ]}
-          />
-        </div>
-        {pe !== undefined && b?.atmo !== undefined && pe < b.atmo && (
-          <div className="screen amber">⚠ PERIAPSIS BELOW ATMOSPHERE ({fmtDist(b.atmo).join(" ")})</div>
-        )}
-      </Panel>
-
-      <Panel title="GROUND TRACK — ORBIT PLOT" className="span-5">
-        <div className="screen">
-          <OrbitPlot sma={sma} ecc={ecc} argPe={argPe} trueAnomaly={ta} bodyRadius={b?.radius} atmosphere={b?.atmo} bodyName={body} />
-        </div>
-      </Panel>
-
-      <Panel title="TARGET" className="span-3">
-        <div className="screen">
-          <KV
-            rows={[
-              ["TGT", tarName?.toUpperCase() ?? "NONE"],
-              ["RANGE", fmtDist(asNumber(v[13])).join(" ")],
-              ["REL VEL", fmtNum(asNumber(v[14]), 1), "m/s"],
-            ]}
-          />
-        </div>
-        <PushButton label="CLEAR TARGET" onPress={() => send(CMD.clearTarget)} disabled={!useSignal().canCommand || !tarName} />
-      </Panel>
-
-      <Panel title="MANEUVER PLANNING" className="span-12">
-        <ManeuverPlanner />
-      </Panel>
-    </StationGrid>
+    <>
+      <div className="row">
+        <SevenSeg label="APOAPSIS" value={apV} unit={apU} tone="green" />
+        <SevenSeg label="PERIAPSIS" value={peV} unit={peU} tone={pe !== undefined && pe < (b?.atmo ?? 0) ? "red" : "green"} />
+      </div>
+      <div className="screen">
+        <KV
+          rows={[
+            ["REF BODY", body?.toUpperCase() ?? "----"],
+            ["T-AP", fmtDuration(tAp)],
+            ["T-PE", fmtDuration(tPe)],
+            ["INCLINATION", fmtDeg(inc, 3)],
+            ["ECCENTRICITY", fmtNum(ecc, 5)],
+            ["SEMI-MAJOR AX", fmtDist(sma).join(" ")],
+            ["PERIOD", fmtDuration(period)],
+            ["ARG PE", fmtDeg(argPe, 2)],
+            ["LAN", fmtDeg(lan, 2)],
+            ["TRUE ANOM", fmtDeg(ta, 2)],
+          ]}
+        />
+      </div>
+      {pe !== undefined && b?.atmo !== undefined && pe < b.atmo && <div className="screen amber">⚠ PERIAPSIS BELOW ATMOSPHERE ({fmtDist(b.atmo).join(" ")})</div>}
+    </>
   );
+}
+
+export function OrbitPlotPanel() {
+  const { sma, ecc, argPe, ta, body, b } = useOrbit();
+  return (
+    <div className="screen">
+      <OrbitPlot sma={sma} ecc={ecc} argPe={argPe} trueAnomaly={ta} bodyRadius={b?.radius} atmosphere={b?.atmo} bodyName={body} />
+    </div>
+  );
+}
+
+export function TargetPanel() {
+  const { canCommand } = useSignal();
+  const v = useTelemetry([K.tarName, K.tarDistance, K.tarRelVel]);
+  const tarName = typeof v[0] === "string" ? v[0] : undefined;
+  return (
+    <>
+      <div className="screen">
+        <KV
+          rows={[
+            ["TGT", tarName?.toUpperCase() ?? "NONE"],
+            ["RANGE", fmtDist(asNumber(v[1])).join(" ")],
+            ["REL VEL", fmtNum(asNumber(v[2]), 1), "m/s"],
+          ]}
+        />
+      </div>
+      <PushButton label="CLEAR TARGET" onPress={() => send(CMD.clearTarget)} disabled={!canCommand || !tarName} />
+    </>
+  );
+}
+
+export function ManeuverPanel() {
+  return <ManeuverPlanner />;
 }
 
 function ManeuverPlanner() {

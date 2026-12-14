@@ -1,64 +1,68 @@
 import { CMD, K, resource, resourceMax } from "../api/keys";
 import { TelemetryValue, asNumber } from "../api/protocol";
 import { send, useSignal, useTelemetry } from "../state/store";
-import { Gauge, GuardedSwitch, Panel, PushButton, SevenSeg, ThrottleLever } from "../ui/components";
+import { Gauge, GuardedSwitch, PushButton, SevenSeg, ThrottleLever } from "../ui/components";
 import { StripChart } from "../ui/instruments";
 import { fmtClock, fmtDuration, fmtNum } from "../ui/format";
 import { useThrottleUplink } from "./common";
-import { StationGrid } from "../ui/layout";
 
 const RESOURCES = ["LiquidFuel", "Oxidizer", "MonoPropellant", "ElectricCharge", "SolidFuel", "XenonGas", "Ablator"];
 
-export function BoosterConsole() {
+export function ThrottlePanel() {
   const { canCommand } = useSignal();
-  const [thr, mass, stage, dvTotal, dvVac, burn, stageCount, stages] = useTelemetry(
-    [K.throttle, K.mass, K.currentStage, K.dvTotalActual, K.dvTotalVac, K.dvBurnTime, K.dvStageCount, K.dvStages],
-    { chart: true },
-  );
+  const [thr] = useTelemetry([K.throttle]);
   const sendThrottle = useThrottleUplink();
   const throttle = canCommand ? asNumber(thr) : undefined;
-
   return (
-    <StationGrid station="booster">
-      <Panel title="THROTTLE" className="span-3" hazard>
-        <div className="throttle">
-          <ThrottleLever value={throttle} onChange={sendThrottle} disabled={!canCommand} />
-          <div className="panel-body">
-            <PushButton label="FULL" face="amber" onPress={() => send(CMD.throttleFull)} disabled={!canCommand} />
-            <PushButton label="CUT" face="red" onPress={() => send(CMD.throttleZero)} disabled={!canCommand} />
-            <SevenSeg label="CMD" value={fmtNum(throttle !== undefined ? throttle * 100 : undefined, 0)} unit="%" size="small" />
-          </div>
+    <>
+      <div className="throttle">
+        <ThrottleLever value={throttle} onChange={sendThrottle} disabled={!canCommand} />
+        <div className="panel-body">
+          <PushButton label="FULL" face="amber" onPress={() => send(CMD.throttleFull)} disabled={!canCommand} />
+          <PushButton label="CUT" face="red" onPress={() => send(CMD.throttleZero)} disabled={!canCommand} />
+          <SevenSeg label="CMD" value={fmtNum(throttle !== undefined ? throttle * 100 : undefined, 0)} unit="%" size="small" />
         </div>
-        <p className="dim" style={{ margin: 0, fontSize: 11 }}>
-          DRAG LEVER OR FOCUS + ↑/↓ (SHIFT FINE), Z FULL, X CUT
-        </p>
-      </Panel>
-
-      <Panel title="PROPULSION STATUS" className="span-5">
-        <div className="row">
-          <SevenSeg label="ΔV REMAINING" value={fmtNum(asNumber(dvTotal), 0)} unit="m/s" size="big" tone="green" />
-          <SevenSeg label="ΔV VACUUM" value={fmtNum(asNumber(dvVac), 0)} unit="m/s" />
-        </div>
-        <div className="row">
-          <SevenSeg label="MASS" value={fmtNum(asNumber(mass), 2)} unit="t" />
-          <SevenSeg label="STAGE" value={fmtNum(asNumber(stage), 0)} unit={`/${fmtNum(asNumber(stageCount), 0)}`} />
-          <SevenSeg label="BURN TIME" value={fmtClock(asNumber(burn))} unit="m:s" />
-        </div>
-        <StripChart dataKey={K.throttle} label="THROTTLE" color="#ffb000" format={(x) => `${(x * 100).toFixed(0)}%`} height={100} />
-      </Panel>
-
-      <Panel title="STAGING" className="span-4" hazard>
-        <div className="row" style={{ justifyContent: "center" }}>
-          <GuardedSwitch label="STAGE" onFire={() => send(CMD.stage)} disabled={!canCommand} />
-        </div>
-        <StageTable stages={stages} />
-      </Panel>
-
-      <Panel title="CONSUMABLES" className="span-12">
-        <Resources />
-      </Panel>
-    </StationGrid>
+      </div>
+      <p className="dim" style={{ margin: 0, fontSize: 11 }}>
+        DRAG LEVER OR FOCUS + ↑/↓ (SHIFT FINE), Z FULL, X CUT
+      </p>
+    </>
   );
+}
+
+export function PropulsionStatusPanel() {
+  const [mass, stage, dvTotal, dvVac, burn, stageCount] = useTelemetry([K.mass, K.currentStage, K.dvTotalActual, K.dvTotalVac, K.dvBurnTime, K.dvStageCount], { chart: true });
+  return (
+    <>
+      <div className="row">
+        <SevenSeg label="ΔV REMAINING" value={fmtNum(asNumber(dvTotal), 0)} unit="m/s" size="big" tone="green" />
+        <SevenSeg label="ΔV VACUUM" value={fmtNum(asNumber(dvVac), 0)} unit="m/s" />
+      </div>
+      <div className="row">
+        <SevenSeg label="MASS" value={fmtNum(asNumber(mass), 2)} unit="t" />
+        <SevenSeg label="STAGE" value={fmtNum(asNumber(stage), 0)} unit={`/${fmtNum(asNumber(stageCount), 0)}`} />
+        <SevenSeg label="BURN TIME" value={fmtClock(asNumber(burn))} unit="m:s" />
+      </div>
+      <StripChart dataKey={K.throttle} label="THROTTLE" color="#ffb000" format={(x) => `${(x * 100).toFixed(0)}%`} height={100} />
+    </>
+  );
+}
+
+export function StagingPanel() {
+  const { canCommand } = useSignal();
+  const [stages] = useTelemetry([K.dvStages]);
+  return (
+    <>
+      <div className="row" style={{ justifyContent: "center" }}>
+        <GuardedSwitch label="STAGE" onFire={() => send(CMD.stage)} disabled={!canCommand} />
+      </div>
+      <StageTable stages={stages} />
+    </>
+  );
+}
+
+export function ConsumablesPanel() {
+  return <Resources />;
 }
 
 function Resources() {
