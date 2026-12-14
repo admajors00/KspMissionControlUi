@@ -1,4 +1,3 @@
-import { create } from "zustand";
 
 // ---------- model ----------
 
@@ -56,87 +55,7 @@ export interface StationLayout {
 
 export type Layouts = Record<string, StationLayout>;
 
-export const MIN_SPAN = 3;
-export const MAX_SPAN = 12;
 export const CUSTOM_PREFIX = "custom:";
-
-// ---------- pure reducers (unit tested) ----------
-
-/** Visible order: saved order first (only keys still on the page), then any panel the save doesn't know yet. */
-export function effectiveOrder(saved: string[] | undefined, domKeys: string[]): string[] {
-  if (!saved) return [...domKeys];
-  const present = new Set(domKeys);
-  const out = saved.filter((k) => present.has(k));
-  for (const k of domKeys) if (!out.includes(k)) out.push(k);
-  return out;
-}
-
-/** Move `key` onto `target`'s slot (after it when moving forward, before it when moving back). */
-export function movePanel(l: StationLayout, domKeys: string[], key: string, target: string): StationLayout {
-  const order = effectiveOrder(l.order, domKeys);
-  const from = order.indexOf(key);
-  const to = order.indexOf(target);
-  if (from < 0 || to < 0 || from === to) return l;
-  order.splice(from, 1);
-  order.splice(to, 0, key);
-  return { ...l, order };
-}
-
-/** Swap `key` with its visible neighbour (`delta` = -1 left/up, +1 right/down); hidden panels are skipped. */
-export function shiftPanel(l: StationLayout, domKeys: string[], key: string, delta: -1 | 1): StationLayout {
-  const order = effectiveOrder(l.order, domKeys);
-  const hidden = new Set(l.hidden ?? []);
-  const visible = order.filter((k) => !hidden.has(k));
-  const i = visible.indexOf(key);
-  const j = i + delta;
-  if (i < 0 || j < 0 || j >= visible.length) return l;
-  return movePanel(l, domKeys, key, visible[j]);
-}
-
-export function resizePanel(l: StationLayout, key: string, span: number): StationLayout {
-  const s = Math.max(MIN_SPAN, Math.min(MAX_SPAN, Math.round(span)));
-  if (key.startsWith(CUSTOM_PREFIX)) {
-    return { ...l, custom: (l.custom ?? []).map((c) => (CUSTOM_PREFIX + c.id === key ? { ...c, span: s } : c)) };
-  }
-  return { ...l, spans: { ...l.spans, [key]: s } };
-}
-
-export function hidePanel(l: StationLayout, key: string): StationLayout {
-  if (key.startsWith(CUSTOM_PREFIX)) return removeCustom(l, key.slice(CUSTOM_PREFIX.length));
-  const hidden = l.hidden ?? [];
-  return hidden.includes(key) ? l : { ...l, hidden: [...hidden, key] };
-}
-
-export function restorePanel(l: StationLayout, key: string): StationLayout {
-  return { ...l, hidden: (l.hidden ?? []).filter((k) => k !== key) };
-}
-
-export function addCustom(l: StationLayout, p: CustomPanel): StationLayout {
-  const custom = [...(l.custom ?? []), p];
-  // keep a saved order complete so the new panel lands at the end rather than first
-  const order = l.order ? [...l.order, CUSTOM_PREFIX + p.id] : undefined;
-  return { ...l, custom, ...(order ? { order } : {}) };
-}
-
-export function updateCustom(l: StationLayout, id: string, patch: Partial<CustomPanel>): StationLayout {
-  return { ...l, custom: (l.custom ?? []).map((c) => (c.id === id ? { ...c, ...patch, id } : c)) };
-}
-
-export function removeCustom(l: StationLayout, id: string): StationLayout {
-  const key = CUSTOM_PREFIX + id;
-  return {
-    ...l,
-    custom: (l.custom ?? []).filter((c) => c.id !== id),
-    ...(l.order ? { order: l.order.filter((k) => k !== key) } : {}),
-  };
-}
-
-export function setDataOverride(l: StationLayout, key: string, spec: DataPanelSpec | undefined): StationLayout {
-  const data = { ...l.data };
-  if (spec) data[key] = spec;
-  else delete data[key];
-  return { ...l, data };
-}
 
 /** Validate an imported layout, dropping anything malformed. */
 export function sanitizeLayouts(raw: unknown): Layouts {
@@ -157,7 +76,7 @@ export function sanitizeLayouts(raw: unknown): Layouts {
     if (hidden) l.hidden = hidden;
     if (s.spans && typeof s.spans === "object") {
       l.spans = {};
-      for (const [k, n] of Object.entries(s.spans as Record<string, unknown>)) if (typeof n === "number") l.spans[k] = Math.max(MIN_SPAN, Math.min(MAX_SPAN, n));
+      for (const [k, n] of Object.entries(s.spans as Record<string, unknown>)) if (typeof n === "number") l.spans[k] = Math.max(1, Math.min(12, n));
     }
     if (s.data && typeof s.data === "object") {
       l.data = {};
@@ -176,64 +95,15 @@ export function sanitizeLayouts(raw: unknown): Layouts {
   return out;
 }
 
-// ---------- store ----------
+/** localStorage key of the old per-station layout (read once to migrate it to the v2 layout). */
+export const LS_LAYOUT_V1 = "mc.layout.v1";
 
-const LS_LAYOUT = "mc.layout.v1";
-
-function loadLayouts(): Layouts {
+/** The saved v1 layout, if any. */
+export function loadV1Layouts(): Layouts | null {
   try {
-    const raw = localStorage.getItem(LS_LAYOUT);
-    return raw ? sanitizeLayouts(JSON.parse(raw)) : {};
+    const raw = typeof localStorage !== "undefined" ? localStorage.getItem(LS_LAYOUT_V1) : null;
+    return raw ? sanitizeLayouts(JSON.parse(raw)) : null;
   } catch {
-    return {};
+    return null;
   }
-}
-
-interface LayoutState {
-  editing: boolean;
-  stations: Layouts;
-}
-
-export const useLayout = create<LayoutState>(() => ({
-  editing: false,
-  stations: typeof localStorage !== "undefined" ? loadLayouts() : {},
-}));
-
-if (typeof localStorage !== "undefined") {
-  useLayout.subscribe((s, prev) => {
-    if (s.stations === prev.stations) return;
-    try {
-      localStorage.setItem(LS_LAYOUT, JSON.stringify(s.stations));
-    } catch {
-      /* storage unavailable */
-    }
-  });
-}
-
-export function setEditing(editing: boolean) {
-  useLayout.setState({ editing });
-}
-
-export function updateStation(station: string, fn: (l: StationLayout) => StationLayout) {
-  useLayout.setState((s) => ({ stations: { ...s.stations, [station]: fn(s.stations[station] ?? {}) } }));
-}
-
-export function resetStation(station: string) {
-  useLayout.setState((s) => {
-    const stations = { ...s.stations };
-    delete stations[station];
-    return { stations };
-  });
-}
-
-export function resetAllLayouts() {
-  useLayout.setState({ stations: {} });
-}
-
-export function replaceLayouts(stations: Layouts) {
-  useLayout.setState({ stations });
-}
-
-export function newPanelId(): string {
-  return Math.random().toString(36).slice(2, 9);
 }

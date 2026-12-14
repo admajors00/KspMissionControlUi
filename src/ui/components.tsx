@@ -1,102 +1,27 @@
-import { CSSProperties, ReactNode, useEffect, useId, useRef, useState } from "react";
-import { CUSTOM_PREFIX, MAX_SPAN, MIN_SPAN } from "../state/layout";
-import { useGrid } from "./gridContext";
+import { ReactNode, createContext, useContext, useEffect, useId, useRef, useState } from "react";
 
 // ---------- Panel ----------
 
+/**
+ * Set by the layout grid around a panel item: the grid draws the frame, title plate and edit tools itself, so a
+ * Panel inside it renders just its contents.
+ */
+export const ItemChrome = createContext(false);
+
 export function Panel(props: {
   title: string;
-  /** Stable layout key; defaults to the title. */
-  id?: string;
   className?: string;
   hazard?: boolean;
   children: ReactNode;
-  /** Shown as ✎ in layout edit mode (data panels). */
-  onEdit?: () => void;
 }) {
-  const grid = useGrid();
-  const key = props.id ?? props.title;
-  let cls = props.className ?? "";
-  const defaultSpan = Number(/\bspan-(\d+)\b/.exec(cls)?.[1] ?? 12);
-  let span = defaultSpan;
-  let style: CSSProperties | undefined;
-  const [over, setOver] = useState(false);
-  if (grid) {
-    const l = grid.layout;
-    if (l.hidden?.includes(key)) return <section hidden data-panel-key={key} data-panel-title={props.title} />;
-    span = l.spans?.[key] ?? defaultSpan;
-    if (span !== defaultSpan) cls = `${cls.replace(/\bspan-\d+\b/, "")} span-${span}`;
-    if (l.order) {
-      const i = l.order.indexOf(key);
-      style = { order: i < 0 ? 1000 : i };
-    }
-  }
-  const editing = !!grid?.editing;
+  if (useContext(ItemChrome)) return <>{props.children}</>;
   return (
-    <section
-      className={`panel ${props.hazard ? "hazard-edge" : ""} ${cls} ${editing ? "editing" : ""} ${over ? "drop-target" : ""}`}
-      aria-label={props.title}
-      data-panel-key={key}
-      data-panel-title={props.title}
-      style={style}
-      onDragOver={
-        editing
-          ? (e) => {
-              if (!grid!.dragging.current || grid!.dragging.current === key) return;
-              e.preventDefault();
-              e.dataTransfer.dropEffect = "move";
-              setOver(true);
-            }
-          : undefined
-      }
-      onDragLeave={editing ? () => setOver(false) : undefined}
-      onDrop={
-        editing
-          ? (e) => {
-              e.preventDefault();
-              setOver(false);
-              const from = grid!.dragging.current;
-              if (from && from !== key) grid!.move(from, key);
-              grid!.dragging.current = null;
-            }
-          : undefined
-      }
-    >
+    <section className={`panel ${props.hazard ? "hazard-edge" : ""} ${props.className ?? ""}`} aria-label={props.title}>
       <span className="rivet tl" />
       <span className="rivet tr" />
       <span className="rivet bl" />
       <span className="rivet br" />
-      <h2
-        className={`plate ${editing ? "grab" : ""}`}
-        draggable={editing}
-        onDragStart={
-          editing
-            ? (e) => {
-                grid!.dragging.current = key;
-                e.dataTransfer.effectAllowed = "move";
-                e.dataTransfer.setData("text/plain", key);
-              }
-            : undefined
-        }
-        onDragEnd={editing ? () => (grid!.dragging.current = null) : undefined}
-        title={editing ? "Drag onto another panel to move" : undefined}
-      >
-        {editing && <span aria-hidden>⠿ </span>}
-        {props.title}
-      </h2>
-      {editing && (
-        <div className="panel-tools" role="toolbar" aria-label={`${props.title} layout`}>
-          <button onClick={() => grid!.shift(key, -1)} title="Move earlier" aria-label="Move earlier">◀</button>
-          <button onClick={() => grid!.shift(key, 1)} title="Move later" aria-label="Move later">▶</button>
-          <button onClick={() => grid!.resize(key, span - 1)} disabled={span <= MIN_SPAN} title="Narrower" aria-label="Narrower">−</button>
-          <span className="span-readout" title="Width in grid columns (of 12)">{span}</span>
-          <button onClick={() => grid!.resize(key, span + 1)} disabled={span >= MAX_SPAN} title="Wider" aria-label="Wider">+</button>
-          {props.onEdit && (
-            <button onClick={props.onEdit} title="Edit fields" aria-label="Edit fields">✎</button>
-          )}
-          <button className="x" onClick={() => grid!.hide(key)} title={key.startsWith(CUSTOM_PREFIX) ? "Delete panel" : "Hide panel"} aria-label="Hide panel">✕</button>
-        </div>
-      )}
+      <h2 className="plate">{props.title}</h2>
       <div className="panel-body">{props.children}</div>
     </section>
   );
@@ -167,6 +92,7 @@ export function PushButton(props: {
   };
   return (
     <button
+      type="button"
       className={`pb ${props.lit ? "lit" : ""} ${props.tone ?? ""} ${props.face ? props.face + "-face" : ""} ${busy ? "pending" : ""}`}
       onClick={press}
       disabled={props.disabled}

@@ -4,6 +4,7 @@
  * each follow and fly a different one.
  */
 import type { ControlData, FlightData, MockCraft, MockWorld, OrbitData, Vec3 } from "./krpc";
+import { MockPartsSim, kerbalX2Parts, relayParts, roverParts } from "./parts";
 
 const R = 600000;
 const MU = 3.5316e12;
@@ -104,6 +105,7 @@ function simCraft(sim: SimAccess): MockCraft {
     stateVectors: () => ({ position: [s.y, 0, s.x], velocity: [s.vy, 0, s.vx] }),
     control,
     activateNextStage: () => void sim.act("f.stage"),
+    thrust: () => (s.launched && n(s.throttle) > 0 && n(r("dv.totalDVActual")) > 0 ? n(s.throttle) * 215000 : 0),
     currentStage: () => n(s.stage),
     mass: () => n(r("v.mass")) * 1000,
     met: () => n(r("v.missionTime")),
@@ -133,6 +135,7 @@ class SimpleCraft implements MockCraft {
   pitch: number;
   roll = 90; // VAB-style roll on the pad, like craft 0
   stage = 1;
+  partsSim?: MockPartsSim;
 
   constructor(
     readonly name: string,
@@ -146,9 +149,17 @@ class SimpleCraft implements MockCraft {
     if (kind === "orbit") this.roll = 0;
   }
 
+  /** Attitude authority: a working reaction wheel with charge to run it (no parts model: always). */
+  private canTurn(): boolean {
+    const ps = this.partsSim;
+    if (!ps) return true;
+    return ps.powered() && ps.parts.some((p) => p.wheel?.active && !p.wheel.broken);
+  }
+
   /** Integrate attitude from the control inputs (20/20/30 deg/s), unless on rails. */
   step(dt: number) {
-    if (this.packed()) return;
+    this.partsSim?.step(dt); // resources keep flowing on rails too (KSP/Kerbalism background processing)
+    if (this.packed() || !this.canTurn()) return;
     const c = this.control;
     this.pitch = Math.max(-90, Math.min(90, this.pitch + c.pitch * 20 * dt));
     this.heading = (this.heading + c.yaw * 20 * dt + 360) % 360;
@@ -215,11 +226,20 @@ class SimpleCraft implements MockCraft {
   vacuumDeltaV() { return this.kind === "pad" ? 3900 : 250; }
   burnTime() { return this.kind === "pad" ? 140 : 60; }
   resources(): Record<string, [number, number]> {
+    if (this.partsSim) return partsTotals(this.partsSim);
     return this.kind === "pad"
       ? { LiquidFuel: [1440, 1440], Oxidizer: [1760, 1760], ElectricCharge: [150, 150] }
       : { ElectricCharge: [400, 400], MonoPropellant: [30, 30] };
   }
-  comms() { return { canCommunicate: true, signalStrength: this.kind === "pad" ? 1 : 0.8, signalDelay: 0 }; }
+  comms() {
+    return this.partsSim ? partsComms(this.partsSim) : { canCommunicate: true, signalStrength: this.kind === "pad" ? 1 : 0.8, signalDelay: 0 };
+  }
+  /** 0..1 sunlight: a 100 km orbit spends about a third of each lap in Kerbin's shadow. */
+  sunlight(): number {
+    if (this.kind === "pad") return 1;
+    const a = ((this.theta() % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
+    return a > Math.PI * 0.7 && a < Math.PI * 1.3 ? 0 : 1;
+  }
 }
 
 
@@ -243,8 +263,8 @@ export class RoverCraft implements MockCraft {
   heading = 90;
   /** Signed: + forward. */
   speed = 0;
-  ec = 600;
   odometer = 0;
+  partsSim = new MockPartsSim(roverParts());
   private vSpeed = 0;
   private lastAlt = 0;
 
@@ -255,6 +275,8 @@ export class RoverCraft implements MockCraft {
     private readonly padTime: () => number,
   ) {
     this.lastAlt = this.alt();
+    // one kerbal aboard: breathes oxygen out of the cabin, the scrubber turns CO2 back into it
+    this.partsSim.crewLoad = { Oxygen: 0.0055, Food: 0.00025, Water: 0.00035, CarbonDioxide: -0.0055 };
   }
 
   /** Rolling hills: terrain height (m above the pad) at a point. */
@@ -277,9 +299,15 @@ export class RoverCraft implements MockCraft {
   }
 
   step(dt: number) {
-    if (this.packed() || dt <= 0) return;
+    if (dt <= 0) return;
     const c = this.control;
-    const powered = this.ec > 0;
+    if (this.packed()) {
+      this.partsSim.step(dt);
+      return;
+    }
+    this.partsSim.step(dt, { ElectricCharge: Math.abs(c.wheelThrottle) * 1.2 });
+    const powered = this.partsSim.powered();
+    const wheel = powered && this.partsSim.parts.some((p) => p.wheel?.active && !p.wheel.broken);
     // Motor: up to 2.5 m/s² at full throttle, top speed ~14 m/s; rolling and air drag; brakes 6 m/s².
     let a = powered ? c.wheelThrottle * 2.5 : 0;
     a -= this.speed * 0.04 + Math.sign(this.speed) * 0.15;
@@ -293,7 +321,7 @@ export class RoverCraft implements MockCraft {
     // Steering: wheels turn the rover in proportion to speed (+1 = left = heading decreases).
     const yawRate = -c.wheelSteering * 28 * Math.min(1, Math.abs(this.speed) / 4) * Math.sign(this.speed) / (1 + Math.abs(this.speed) * 0.05);
     // Reaction wheels only nudge it in place.
-    this.heading = (this.heading + (yawRate + c.yaw * 4) * dt + 360) % 360;
+    this.heading = (this.heading + (yawRate + (wheel ? c.yaw * 4 : 0)) * dt + 360) % 360;
     const h = this.heading * RAD;
     this.east += Math.sin(h) * this.speed * dt;
     this.north += Math.cos(h) * this.speed * dt;
@@ -301,7 +329,8 @@ export class RoverCraft implements MockCraft {
     const alt = this.alt();
     this.vSpeed = (alt - this.lastAlt) / dt;
     this.lastAlt = alt;
-    this.ec = Math.max(0, this.ec - (0.08 + Math.abs(c.wheelThrottle) * 1.2 + (c.lights ? 0.2 : 0)) * dt);
+    const lamp = this.partsSim.parts.find((p) => p.tag === "lights")?.light;
+    if (lamp) lamp.active = c.lights;
     if (Math.abs(this.speed) > 0.5 && Math.abs(c.wheelThrottle) > 0.05 && Math.random() < dt * 0.2) {
       console.log(`  ▲ kRPC ${this.name}: ${this.speed.toFixed(1)} m/s hdg ${this.heading.toFixed(0)}°`);
     }
@@ -346,9 +375,26 @@ export class RoverCraft implements MockCraft {
   vacuumDeltaV() { return 0; }
   burnTime() { return 0; }
   resources(): Record<string, [number, number]> {
-    return { ElectricCharge: [this.ec, 600] };
+    return partsTotals(this.partsSim);
   }
-  comms() { return { canCommunicate: true, signalStrength: 1, signalDelay: 0 }; }
+  comms() {
+    return partsComms(this.partsSim);
+  }
+}
+
+/** Vessel-level resource totals (flow-enabled parts), as kRPC's Vessel.resources reports them. */
+function partsTotals(ps: MockPartsSim): Record<string, [number, number]> {
+  return Object.fromEntries(ps.names().map((n) => {
+    const t = ps.total(n);
+    return [n, [t.amount, t.max]];
+  }));
+}
+
+/** Link quality from the antennas that work: a dish is strong, an omni weak, none (or no charge) is no link. */
+function partsComms(ps: MockPartsSim) {
+  const working = ps.powered() ? ps.parts.filter((p) => p.antenna && (p.antenna.deployed || !p.antenna.deployable)) : [];
+  const strength = working.reduce((a, p) => Math.max(a, /HG|dish|relay/i.test(p.title + p.tag) ? 0.88 : 0.4), 0);
+  return { canCommunicate: strength > 0, signalStrength: strength, signalDelay: 0 };
 }
 
 export type MockWorldX = MockWorld & {
@@ -396,6 +442,8 @@ export function createMockWorld(sim: SimAccess): MockWorldX {
   const relay = new SimpleCraft("Relay Sat 1", "orbit", () => Number(s.ut), 0.02 - orbitRate * startUT, () => world.packed(2));
   // Rover on the grass 190 m west of the pad.
   const rover = new RoverCraft("Rover R-1", () => world.packed(3), () => (s.launched ? Number(s.ut) - Number(s.launchUT) : 0));
+  pad2.partsSim = new MockPartsSim(kerbalX2Parts());
+  relay.partsSim = new MockPartsSim(relayParts(), () => relay.sunlight());
   world.crafts.push(sim0, pad2, relay, rover);
   return world;
 }

@@ -30,3 +30,10 @@ export function useReadableKeys(): ApiEntry[] {
   }, [link, gen, loadedGen]);
   return (entries ?? []).filter((e) => !e.isAction);
 }
+
+/** Action keys from `a.api` (commands a switch can send), loading the list the first time it's needed. */
+export function useActionKeys(): ApiEntry[] {
+  useReadableKeys(); // triggers the load
+  const entries = useApiCatalog((s) => s.entries);
+  return (entries ?? []).filter((e) => e.isAction);
+}

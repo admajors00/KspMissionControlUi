@@ -4,82 +4,79 @@ import { send, useSignal, useTelemetry } from "../state/store";
 import { Axes, setArmed, setSlider, useManual } from "../state/manual";
 import { setControlScheme, useControlScheme } from "../state/controlScheme";
 import { useNavMarkers } from "../ui/useNavMarkers";
-import { Lamp, Panel, PushButton, Rotary, SevenSeg } from "../ui/components";
+import { Lamp, PushButton, Rotary, SevenSeg } from "../ui/components";
 import { Navball } from "../ui/instruments";
 import { fmtNum } from "../ui/format";
 import { SystemToggle } from "./common";
-import { StationGrid } from "../ui/layout";
 
-export function GuidoConsole() {
-  const { canCommand } = useSignal();
-  const [hdg, pitch, roll, sasMode, mods] = useTelemetry([K.heading, K.pitch, K.roll, K.sasMode, K.mods]);
-  const mj = typeof mods === "object" && mods && !Array.isArray(mods) && asBool(mods.mechjeb) === true;
-  const mode = typeof sasMode === "string" ? sasMode : undefined;
+export function NavballPanel() {
+  const [hdg, pitch, roll] = useTelemetry([K.heading, K.pitch, K.roll]);
   const manualOut = useManual((s) => s.output);
   const nav = useNavMarkers();
   return (
-    <StationGrid station="guido">
-      <Panel title="FLIGHT DIRECTOR / ATTITUDE INDICATOR" className="span-5">
-        <div style={{ display: "grid", placeItems: "center" }}>
-          <Navball
-            heading={asNumber(hdg)}
-            pitch={asNumber(pitch)}
-            roll={asNumber(roll)}
-            size={300}
-            input={manualOut}
-            markers={nav.markers}
-            speed={nav.speed}
-          />
-          <div className="nav-mode" role="group" aria-label="Navball speed mode">
-            {(["AUTO", "SRF", "ORB"] as const).map((m) => (
-              <button key={m} className={`cam-btn ${nav.mode === m ? "on" : ""}`} aria-pressed={nav.mode === m} onClick={() => nav.setMode(m)}>
-                {m === "AUTO" ? "AUTO" : m === "SRF" ? "SURFACE" : "ORBIT"}
-              </button>
-            ))}
-          </div>
+    <>
+      <div style={{ display: "grid", placeItems: "center" }}>
+        <Navball heading={asNumber(hdg)} pitch={asNumber(pitch)} roll={asNumber(roll)} size={300} input={manualOut} markers={nav.markers} speed={nav.speed} />
+        <div className="nav-mode" role="group" aria-label="Navball speed mode">
+          {(["AUTO", "SRF", "ORB"] as const).map((m) => (
+            <button key={m} className={`cam-btn ${nav.mode === m ? "on" : ""}`} aria-pressed={nav.mode === m} onClick={() => nav.setMode(m)}>
+              {m === "AUTO" ? "AUTO" : m === "SRF" ? "SURFACE" : "ORBIT"}
+            </button>
+          ))}
         </div>
-        <div className="row">
-          <SevenSeg label="HDG" value={fmtNum(asNumber(hdg), 1)} unit="°" tone="green" />
-          <SevenSeg label="PITCH" value={fmtNum(asNumber(pitch), 1)} unit="°" tone="green" />
-          <SevenSeg label="ROLL" value={fmtNum(asNumber(roll), 1)} unit="°" tone="green" />
-        </div>
-      </Panel>
-
-      <Panel title="STABILITY AUGMENTATION" className="span-4">
-        <div className="row">
-          <SystemToggle label="SAS" cmd={CMD.sas} stateKey={K.sasValue} />
-          <SystemToggle label="RCS" cmd={CMD.rcs} stateKey={K.rcsValue} />
-        </div>
-        <Rotary
-          label="SAS MODE SELECT"
-          options={SAS_MODES.map((m) => ({ value: m, label: SAS_SHORT[m] }))}
-          value={canCommand ? mode : undefined}
-          disabled={!canCommand}
-          onSelect={(m) => send(action(CMD.setSASMode, m))}
-          sweep={300}
-        />
-        <div className="screen" style={{ textAlign: "center" }}>
-          MODE: {canCommand ? mode?.toUpperCase() ?? "----" : "----"}
-        </div>
-      </Panel>
-
-      <Panel title="MECHJEB SMART A.S.S." className="span-3">
-        {mj ? (
-          <div className="btn-grid" style={{ gridTemplateColumns: "repeat(2, 1fr)" }}>
-            {MECHJEB.map(([cmd, label]) => (
-              <PushButton key={cmd} label={label} onPress={() => send(cmd)} disabled={!canCommand} face={cmd === "mj.smartassoff" ? "red" : undefined} />
-            ))}
-          </div>
-        ) : (
-          <div className="screen amber">MECHJEB NOT DETECTED (a.mods.mechjeb)</div>
-        )}
-      </Panel>
-
-      <Panel title="MANUAL CONTROL — KEYBOARD / FLY-BY-WIRE" className="span-12" hazard>
-        <ManualControl enabled={canCommand} />
-      </Panel>
-    </StationGrid>
+      </div>
+      <div className="row">
+        <SevenSeg label="HDG" value={fmtNum(asNumber(hdg), 1)} unit="°" tone="green" />
+        <SevenSeg label="PITCH" value={fmtNum(asNumber(pitch), 1)} unit="°" tone="green" />
+        <SevenSeg label="ROLL" value={fmtNum(asNumber(roll), 1)} unit="°" tone="green" />
+      </div>
+    </>
   );
+}
+
+export function SasPanel() {
+  const { canCommand } = useSignal();
+  const [sasMode] = useTelemetry([K.sasMode]);
+  const mode = typeof sasMode === "string" ? sasMode : undefined;
+  return (
+    <>
+      <div className="row">
+        <SystemToggle label="SAS" cmd={CMD.sas} stateKey={K.sasValue} />
+        <SystemToggle label="RCS" cmd={CMD.rcs} stateKey={K.rcsValue} />
+      </div>
+      <Rotary
+        label="SAS MODE SELECT"
+        options={SAS_MODES.map((m) => ({ value: m, label: SAS_SHORT[m] }))}
+        value={canCommand ? mode : undefined}
+        disabled={!canCommand}
+        onSelect={(m) => send(action(CMD.setSASMode, m))}
+        sweep={300}
+      />
+      <div className="screen" style={{ textAlign: "center" }}>
+        MODE: {canCommand ? (mode?.toUpperCase() ?? "----") : "----"}
+      </div>
+    </>
+  );
+}
+
+export function MechJebPanel() {
+  const { canCommand } = useSignal();
+  const [mods] = useTelemetry([K.mods]);
+  const mj = typeof mods === "object" && mods && !Array.isArray(mods) && asBool(mods.mechjeb) === true;
+  return mj ? (
+    <div className="btn-grid" style={{ gridTemplateColumns: "repeat(2, 1fr)" }}>
+      {MECHJEB.map(([cmd, label]) => (
+        <PushButton key={cmd} label={label} onPress={() => send(cmd)} disabled={!canCommand} face={cmd === "mj.smartassoff" ? "red" : undefined} />
+      ))}
+    </div>
+  ) : (
+    <div className="screen amber">MECHJEB NOT DETECTED (a.mods.mechjeb)</div>
+  );
+}
+
+export function ManualControlPanel() {
+  const { canCommand } = useSignal();
+  return <ManualControl enabled={canCommand} />;
 }
 
 const KEY_ROWS: [string, string][][] = [

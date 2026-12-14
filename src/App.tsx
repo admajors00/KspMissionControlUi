@@ -1,42 +1,37 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { K } from "./api/keys";
 import { SIGNAL_TEXT, asNumber } from "./api/protocol";
 import { connect, disconnect, useMC, useSignal, useTelemetry } from "./state/store";
 import { Lamp, Panel, PushButton, SevenSeg } from "./ui/components";
 import { CRTOverlay } from "./ui/instruments";
 import { fmtMET, fmtUT } from "./ui/format";
-import { FlightConsole } from "./consoles/Flight";
-import { CapcomConsole } from "./consoles/Capcom";
-import { BoosterConsole } from "./consoles/Booster";
-import { GuidoConsole } from "./consoles/Guido";
-import { FidoConsole } from "./consoles/Fido";
-import { EecomConsole } from "./consoles/Eecom";
-import { IncoConsole } from "./consoles/Inco";
-import { RetroConsole } from "./consoles/Retro";
 import { Kit } from "./Kit";
-import { setEditing, useLayout } from "./state/layout";
 import { setArmed, useKeyboardFlightControl, useManual } from "./state/manual";
 import { useControlScheme } from "./state/controlScheme";
 import { useDrive, useKeyboardDriveControl, useTripOdometer } from "./state/drive";
-import { RoverConsole } from "./consoles/Rover";
 import { CraftPicker } from "./ui/craftPicker";
 import { DEFAULT_KRPC, hostOf } from "./links/hub";
 import { DEFAULT_JRTI, setJrtiSettings, useCameraStore } from "./state/cameras";
+import { startOps, useMyRole } from "./state/ops";
+import { JoinDialog, PollBanner, RoleChip } from "./ui/opsChrome";
+import type { TabDef } from "./config/model";
+import { removeItem } from "./config/model";
+import { clearSelected, editTabs, loadServerDefault, redo, setEditing, undo, useTabs, useUi } from "./state/ui";
+import { TabView, dropAt, dragging } from "./ui/grid";
+import { EditBar, EditorDialogs, addTabInteractive } from "./ui/editor";
+import { openTabDialog } from "./ui/editorState";
 
-const STATIONS = [
-  { id: "flight", name: "FLIGHT", sub: "OVERVIEW", C: FlightConsole },
-  { id: "capcom", name: "CAPCOM", sub: "COMMAND", C: CapcomConsole },
-  { id: "booster", name: "BOOSTER", sub: "PROPULSION", C: BoosterConsole },
-  { id: "guido", name: "GUIDO", sub: "GUIDANCE", C: GuidoConsole },
-  { id: "fido", name: "FIDO", sub: "FLT DYNAMICS", C: FidoConsole },
-  { id: "eecom", name: "EECOM", sub: "ENVIRONMENT", C: EecomConsole },
-  { id: "retro", name: "RETRO", sub: "TIME / LANDING", C: RetroConsole },
-  { id: "inco", name: "INCO", sub: "COMMS / API", C: IncoConsole },
-  { id: "rover", name: "ROVER", sub: "SURFACE DRIVE", C: RoverConsole },
-] as const;
+/** Tabs this browser shows: all of them while editing, else those open to everyone or to this role. */
+function useVisibleTabs(): TabDef[] {
+  const tabs = useTabs();
+  const role = useMyRole();
+  const editing = useUi((s) => s.editing);
+  if (editing) return tabs;
+  return tabs.filter((t) => !t.roles?.length || (role !== undefined && t.roles.includes(role)));
+}
 
 function useHash(): [string, (h: string) => void] {
-  const get = () => location.hash.replace(/^#\/?/, "") || "flight";
+  const get = () => location.hash.replace(/^#\/?/, "");
   const [h, setH] = useState(get);
   useEffect(() => {
     const on = () => setH(get());
@@ -59,36 +54,148 @@ export function App() {
   useKeyboardFlightControl();
   useKeyboardDriveControl();
   useTripOdometer();
+  useEffect(() => startOps(), []);
+  useEffect(() => void loadServerDefault(), []);
+  const [showJoin, setShowJoin] = useState(false);
+  const stations = useVisibleTabs();
+  const editing = useUi((s) => s.editing);
 
-  const active = STATIONS.find((s) => s.id === station);
+  const active = stations.find((s) => s.id === station) ?? stations[0];
   return (
     <div className="shell">
-      <TopBar onConn={() => setShowConn(true)} onCraft={() => (useMC.getState().krpc.enabled ? setShowCraft(true) : setShowConn(true))} crt={crt} setCrt={setCrt} />
-      <nav className="tabs" role="tablist" aria-label="Stations">
-        {STATIONS.map((s, i) => (
-          <button key={s.id} role="tab" className="tab" aria-selected={s.id === station} onClick={() => setStation(s.id)} title={`Alt+${i + 1}`}>
-            {s.name}
-            <small>{s.sub}</small>
-          </button>
-        ))}
-      </nav>
-      <main className="station" role="tabpanel">
-        {station === "kit" ? <Kit /> : active ? <active.C /> : <FlightConsole />}
+      <TopBar onConn={() => setShowConn(true)} onCraft={() => (useMC.getState().krpc.enabled ? setShowCraft(true) : setShowConn(true))} onRole={() => setShowJoin(true)} crt={crt} setCrt={setCrt} />
+      <PollBanner />
+      <TabBar tabs={stations} active={active?.id} onPick={setStation} editing={editing} />
+      <main className="station" role="tabpanel" onClick={editing ? () => clearSelected() : undefined}>
+        {station === "kit" ? <Kit /> : active ? <TabView key={active.id} tab={active} editBar={<EditBar tab={active} />} /> : <div className="screen amber">NO TABS FOR THIS ROLE. OPEN LAYOUT TO ADD ONE.</div>}
       </main>
       <StatusBar />
-      <HotKeys onStation={(i) => STATIONS[i] && setStation(STATIONS[i].id)} />
+      <HotKeys onStation={(i) => stations[i] && setStation(stations[i].id)} />
+      <EditKeys />
       {showConn && <ConnectDialog onClose={() => setShowConn(false)} />}
+      {showJoin && <JoinDialog onClose={() => setShowJoin(false)} />}
       {showCraft && <CraftPicker onClose={() => setShowCraft(false)} />}
+      <EditorDialogs />
       <CRTOverlay enabled={crt} />
     </div>
   );
 }
 
-function TopBar(props: { onConn: () => void; onCraft: () => void; crt: boolean; setCrt: (b: boolean) => void }) {
+/** The tab strip. In layout edit: drag tabs to reorder, ✎ for settings, + TAB, and drop a panel on a tab to send it there. */
+function TabBar(props: { tabs: TabDef[]; active?: string; onPick: (id: string) => void; editing: boolean }) {
+  const [over, setOver] = useState<string | null>(null);
+  const draggingTab = useRef<string | null>(null);
+  return (
+    <nav className={`tabs ${props.editing ? "tabs-editing" : ""}`} role="tablist" aria-label="Stations">
+      {props.tabs.map((s, i) => (
+        <button
+          key={s.id}
+          role="tab"
+          className={`tab ${over === s.id ? "drop-over" : ""} ${s.roles?.length ? "restricted" : ""}`}
+          aria-selected={s.id === props.active}
+          onClick={() => props.onPick(s.id)}
+          onDoubleClick={props.editing ? () => openTabDialog(s.id) : undefined}
+          title={props.editing ? "Drag to reorder · double-click or ✎ for settings · drop a panel here to move it to this tab (Ctrl: copy)" : `Alt+${i + 1}`}
+          draggable={props.editing}
+          onDragStart={(e) => {
+            draggingTab.current = s.id;
+            e.dataTransfer.setData("application/x-mc-tab", s.id);
+          }}
+          onDragEnd={() => (draggingTab.current = null)}
+          onDragOver={(e) => {
+            if (!props.editing) return;
+            const t = e.dataTransfer.types;
+            if (!t.includes("application/x-mc-tab") && !t.includes("application/x-mc-item") && !t.includes("application/x-mc-new")) return;
+            e.preventDefault();
+            setOver(s.id);
+          }}
+          onDragLeave={() => setOver(null)}
+          onDrop={(e) => {
+            setOver(null);
+            const tabId = e.dataTransfer.getData("application/x-mc-tab") || draggingTab.current;
+            if (tabId) {
+              e.preventDefault();
+              if (tabId !== s.id) editTabs((tabs) => moveTabTo(tabs, tabId, s.id));
+              return;
+            }
+            if (dragging.id || dragging.newType || e.dataTransfer.types.includes("application/x-mc-item")) {
+              dropAt(e, { tab: s.id });
+              props.onPick(s.id);
+            }
+          }}
+        >
+          {s.name}
+          <small>{s.sub}</small>
+          {props.editing && (
+            <span
+              className="tab-edit"
+              role="button"
+              aria-label={`Settings for ${s.name}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                openTabDialog(s.id);
+              }}
+            >
+              ✎
+            </span>
+          )}
+        </button>
+      ))}
+      {props.editing && (
+        <button className="tab tab-add" onClick={addTabInteractive} title="Add a tab">
+          + TAB
+          <small>NEW STATION</small>
+        </button>
+      )}
+    </nav>
+  );
+}
+
+function moveTabTo(tabs: TabDef[], id: string, target: string): TabDef[] {
+  const from = tabs.findIndex((t) => t.id === id);
+  const to = tabs.findIndex((t) => t.id === target);
+  if (from < 0 || to < 0) return tabs;
+  const next = [...tabs];
+  const [t] = next.splice(from, 1);
+  next.splice(to, 0, t);
+  return next;
+}
+
+/** Layout edit shortcuts: Ctrl+Z / Ctrl+Shift+Z (or Ctrl+Y), Delete removes the selection, Esc clears it. */
+function EditKeys() {
+  const editing = useUi((s) => s.editing);
+  useEffect(() => {
+    if (!editing) return;
+    const on = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement;
+      if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable)) return;
+      const mod = e.ctrlKey || e.metaKey;
+      if (mod && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        if (e.shiftKey) redo();
+        else undo();
+      } else if (mod && e.key.toLowerCase() === "y") {
+        e.preventDefault();
+        redo();
+      } else if (e.key === "Delete" || e.key === "Backspace") {
+        const sel = useUi.getState().selected;
+        if (!sel.length) return;
+        e.preventDefault();
+        editTabs((t) => sel.reduce((acc, id) => removeItem(acc, id), t));
+        clearSelected();
+      } else if (e.key === "Escape") clearSelected();
+    };
+    window.addEventListener("keydown", on);
+    return () => window.removeEventListener("keydown", on);
+  }, [editing]);
+  return null;
+}
+
+function TopBar(props: { onConn: () => void; onCraft: () => void; onRole: () => void; crt: boolean; setCrt: (b: boolean) => void }) {
   const [met, ut, name, body, sit] = useTelemetry([K.missionTime, K.ut, K.name, K.body, K.situation]);
   const link = useMC((s) => s.link);
   const { code, canCommand } = useSignal();
-  const editing = useLayout((s) => s.editing);
+  const editing = useUi((s) => s.editing);
   const keysArmed = useManual((s) => s.armed);
   const krpcOn = useMC((s) => s.krpc.enabled);
   const krpcLink = useMC((s) => s.krpcLink);
@@ -128,6 +235,7 @@ function TopBar(props: { onConn: () => void; onCraft: () => void; crt: boolean; 
         </button>
       </div>
       <div className="top-right">
+        <RoleChip onOpen={props.onRole} />
         <div style={{ width: 92 }}>
           <Lamp label={link === "open" || krpcLink === "open" ? (code === 0 ? "AOS" : SIGNAL_TEXT[code] ?? "SIG") : "LOS"} on color={link === "open" || krpcLink === "open" ? (code === 0 ? "green" : "amber") : "red"} blink={link !== "open" && krpcLink !== "open"} title={`Telemachus link ${link}`} />
         </div>
@@ -146,7 +254,7 @@ function TopBar(props: { onConn: () => void; onCraft: () => void; crt: boolean; 
           title="Keyboard flight control: W/S pitch, A/D yaw, Q/E roll, I/K J/L H/N translate, Caps Lock fine, Esc safes"
         />
         <PushButton label="LINK" onPress={props.onConn} />
-        <PushButton label="LAYOUT" lit={editing} tone="amber" onPress={() => setEditing(!editing)} title="Move, resize, hide and add panels; edit data fields" />
+        <PushButton label="LAYOUT" lit={editing} tone="amber" onPress={() => setEditing(!editing)} title="Edit tabs and panels: add, move, resize, group, copy; roles and the default layout" />
         <PushButton label="CRT" lit={props.crt} onPress={() => props.setCrt(!props.crt)} title="Toggle scanline / flicker overlay" />
       </div>
     </header>
@@ -177,7 +285,7 @@ function StatusBar() {
         {last ? `${last.dir === "up" ? "▲" : "◆"} ${last.text} ${last.status ? last.status.toUpperCase() : ""} ${last.detail ?? ""}` : "STANDING BY"}
       </span>
       <span className={armed ? "keys-armed" : ""}>
-        {armed ? keysText : `ALT+1..${STATIONS.length} STATIONS`}
+        {armed ? keysText : "ALT+1..9 STATIONS"}
       </span>
     </footer>
   );
