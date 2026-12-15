@@ -13,6 +13,7 @@ import { CraftPicker } from "./ui/craftPicker";
 import { DEFAULT_KRPC, hostOf } from "./links/hub";
 import { DEFAULT_JRTI, setJrtiSettings, useCameraStore } from "./state/cameras";
 import { startOps, useMyRole, useOps, useRoles } from "./state/ops";
+import { startAutoLinks } from "./state/autoLinks";
 import { canSeeTab } from "./ops/roles";
 import { JoinDialog, PollBanner, RoleChip } from "./ui/opsChrome";
 import type { TabDef } from "./config/model";
@@ -57,6 +58,7 @@ export function App() {
   useKeyboardDriveControl();
   useTripOdometer();
   useEffect(() => startOps(), []);
+  useEffect(() => startAutoLinks(), []);
   useEffect(() => void loadServerDefault(), []);
   const [showJoin, setShowJoin] = useState(false);
   // A new browser (never joined) is asked for its console once the hub answers. Asked once per page load.
@@ -336,8 +338,9 @@ function ConnectDialog({ onClose }: { onClose: () => void }) {
             className="panel-body"
             onSubmit={(e) => {
               e.preventDefault();
-              connect(hp, { enabled: kOn, address: kAddr.trim(), port: Number(kPort) || DEFAULT_KRPC.port });
-              setJrtiSettings({ enabled: jOn, host: jHost.trim(), port: Number(jPort) || DEFAULT_JRTI.port });
+              // A checkbox the operator changed is a choice; one left alone keeps following the game (auto).
+              connect(hp, { enabled: kOn, address: kAddr.trim(), port: Number(kPort) || DEFAULT_KRPC.port, auto: !!saved.auto && kOn === saved.enabled });
+              setJrtiSettings({ enabled: jOn, host: jHost.trim(), port: Number(jPort) || DEFAULT_JRTI.port, auto: !!jrti.auto && jOn === jrti.enabled });
               onClose();
             }}
           >
