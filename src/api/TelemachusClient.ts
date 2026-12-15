@@ -1,3 +1,4 @@
+import { gatewayUrl, usesGateway } from "../links/gateway";
 import { ClientMessage, ServerPush, TelemetryValue, parsePush } from "./protocol";
 
 export type LinkState = "idle" | "connecting" | "open" | "reconnecting" | "closed";
@@ -310,9 +311,10 @@ export class TelemachusClient {
   }
 }
 
-/** Build URLs from a "host:port" string. */
+/** Build URLs from a "host:port" string. The host that served an HTTPS page is reached through its game gateway. */
 export function endpoints(hostPort: string) {
   const hp = hostPort.trim().replace(/^\w+:\/\//, "").replace(/\/.*$/, "") || "localhost:8085";
+  if (usesGateway(hp)) return { ws: `${gatewayUrl("telemachus", "wss")}/datalink`, http: gatewayUrl("telemachus", "https") };
   const secure = typeof location !== "undefined" && location.protocol === "https:";
   return {
     ws: `${secure ? "wss" : "ws"}://${hp}/datalink`,

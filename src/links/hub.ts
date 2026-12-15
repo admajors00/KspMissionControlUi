@@ -2,6 +2,7 @@
  * Composition root: the only place that knows the concrete link classes. Everything else receives the
  * abstractions (TelemetrySource, CommandSink, CraftDirectory, LinkStatus).
  */
+import { gatewayUrl, usesGateway } from "./gateway";
 import { KrpcLink } from "./krpc/KrpcLink";
 import type { SelectionStore } from "./krpc/CraftTracker";
 import { openKrpcSession } from "./krpc/session";
@@ -80,8 +81,10 @@ export interface Hub {
 export function createHub(hostPort: string, rate: number, krpc: KrpcSettings): Hub {
   const telemachus = new TelemachusLink(hostPort, rate);
   const address = krpc.address.trim() || hostOf(hostPort);
+  // The host that served an HTTPS page (a tunnel) is reached through its game gateway, not on its kRPC port.
+  const url = usesGateway(address) ? `${gatewayUrl("krpc", "wss")}/` : undefined;
   const k = krpc.enabled
-    ? new KrpcLink({ open: () => openKrpcSession({ address, port: krpc.port }), selection: localSelectionStore })
+    ? new KrpcLink({ open: () => openKrpcSession({ address, port: krpc.port, url }), selection: localSelectionStore })
     : null;
   k?.setRate(rate);
   const router = new LinkRouter(telemachus, k);

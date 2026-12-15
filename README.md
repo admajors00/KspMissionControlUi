@@ -188,6 +188,8 @@ The page opens straight connections from each browser to the game PC: the app on
 
 The SimSup fault engine runs inside the dev server on the game PC, so its CONNECT address stays `localhost`.
 
+**A public address (Cloudflare tunnel).** A tunnel such as `cloudflared` can forward an HTTPS host name to port 5173, so friends need nothing installed. Only the web port is forwarded, so the app sends Telemachus, kRPC and JRTI through the dev server (`/__game/...`) whenever the page is HTTPS and the game host is the page's own host. Put **Cloudflare Access** in front of it, because the app has no login.
+
 ## Customizing the layout
 
 Click **LAYOUT** in the top bar. Every tab, panel and role can be changed; nothing is fixed in code any more.
