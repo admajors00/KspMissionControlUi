@@ -18,14 +18,21 @@ export interface JrtiSettings {
   /** Blank = the Telemachus host. */
   host: string;
   port: number;
+  /** Never set in the LINK dialog: `enabled` follows whether JRTI answers (see links/autoLinks.ts). */
+  auto?: boolean;
 }
-export const DEFAULT_JRTI: JrtiSettings = { enabled: false, host: "", port: 8080 };
+export const DEFAULT_JRTI: JrtiSettings = { enabled: false, host: "", port: 8080, auto: true };
 
 function loadJrti(): JrtiSettings {
   try {
     const v = JSON.parse(localStorage.getItem(LS_JRTI) ?? "null");
     if (v && typeof v === "object")
-      return { enabled: !!v.enabled, host: typeof v.host === "string" ? v.host : "", port: Number(v.port) > 0 ? Number(v.port) : 8080 };
+      return {
+        enabled: !!v.enabled,
+        host: typeof v.host === "string" ? v.host : "",
+        port: Number(v.port) > 0 ? Number(v.port) : 8080,
+        auto: v.auto !== false, // saved before the auto setting existed: never chosen in the dialog
+      };
   } catch {
     /* ignore */
   }
@@ -81,15 +88,18 @@ export function setJrtiSettings(s: JrtiSettings) {
   void refreshCameras();
 }
 
+/** The JRTI source for these settings: direct, or through the game gateway for the host that served an HTTPS page. */
+export function jrtiSource(jrti: JrtiSettings, telemachusHostPort: string): JrtiCameraSource {
+  const hp = jrtiHostPort(jrti, telemachusHostPort);
+  return new JrtiCameraSource({ hostPort: hp, base: usesGateway(hp) ? gatewayUrl("jrti", "https") : undefined });
+}
+
 /** The enabled sources (composition: the monitors never construct sources themselves). */
 export function cameraSources(): CameraSource[] {
   const hostPort = useMC.getState().hostPort;
   const { jrti } = useCameraStore.getState();
   const out: CameraSource[] = [];
-  if (jrti.enabled) {
-    const hp = jrtiHostPort(jrti, hostPort);
-    out.push(new JrtiCameraSource({ hostPort: hp, base: usesGateway(hp) ? gatewayUrl("jrti", "https") : undefined }));
-  }
+  if (jrti.enabled) out.push(jrtiSource(jrti, hostPort));
   out.push(new TelemachusCameraSource(endpoints(hostPort).http));
   return out;
 }

@@ -15,18 +15,25 @@ export interface KrpcSettings {
   address: string;
   /** Port of kRPC's "Protobuf over WebSockets" server (50001 by default). */
   port: number;
+  /** Never set in the LINK dialog: `enabled` follows whether kRPC answers (see links/autoLinks.ts). */
+  auto?: boolean;
 }
 
 const LS_KRPC = "mc.krpc";
 const LS_CRAFT = "mc.krpc.craft";
 
-export const DEFAULT_KRPC: KrpcSettings = { enabled: false, address: "", port: 50001 };
+export const DEFAULT_KRPC: KrpcSettings = { enabled: false, address: "", port: 50001, auto: true };
 
 export function loadKrpcSettings(): KrpcSettings {
   try {
     const v = JSON.parse(localStorage.getItem(LS_KRPC) ?? "null");
     if (v && typeof v === "object") {
-      return { enabled: !!v.enabled, address: typeof v.address === "string" ? v.address : "", port: Number(v.port) || DEFAULT_KRPC.port };
+      return {
+        enabled: !!v.enabled,
+        address: typeof v.address === "string" ? v.address : "",
+        port: Number(v.port) || DEFAULT_KRPC.port,
+        auto: v.auto !== false, // saved before the auto setting existed: never chosen in the dialog
+      };
     }
   } catch {
     /* ignore */
@@ -78,11 +85,21 @@ export interface Hub {
   setRate(ms: number): void;
 }
 
+/**
+ * Where kRPC is: the address (blank = the Telemachus host) and port, and for the host that served an HTTPS page (a
+ * tunnel) the game gateway's URL instead of the port.
+ */
+export function krpcEndpoint(hostPort: string, krpc: KrpcSettings): { address: string; port: number; url: string } {
+  const address = krpc.address.trim() || hostOf(hostPort);
+  if (usesGateway(address)) return { address, port: krpc.port, url: `${gatewayUrl("krpc", "wss")}/` };
+  return { address, port: krpc.port, url: `ws://${address.includes(":") ? `[${address}]` : address}:${krpc.port}/` };
+}
+
 export function createHub(hostPort: string, rate: number, krpc: KrpcSettings): Hub {
   const telemachus = new TelemachusLink(hostPort, rate);
-  const address = krpc.address.trim() || hostOf(hostPort);
-  // The host that served an HTTPS page (a tunnel) is reached through its game gateway, not on its kRPC port.
-  const url = usesGateway(address) ? `${gatewayUrl("krpc", "wss")}/` : undefined;
+  const ep = krpcEndpoint(hostPort, krpc);
+  const address = ep.address;
+  const url = usesGateway(address) ? ep.url : undefined;
   const k = krpc.enabled
     ? new KrpcLink({ open: () => openKrpcSession({ address, port: krpc.port, url }), selection: localSelectionStore })
     : null;

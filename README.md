@@ -254,7 +254,7 @@ Telemachus's camera snapshots are fixed at 300×300, about one frame a second, a
 
 1. Install JRTI (CKAN: `JustReadTheInstructions`, or SpaceDock / GitHub). It needs HullcamVDS-Continued.
 2. In flight, open JRTI's settings with **Ctrl+Alt+F8** and turn on **auto-stream new cameras**, or open cameras one by one with **Ctrl+Alt+F7**. Max FPS, resolution and JPEG quality are set there too; each camera costs about as much GPU as the game's own view.
-3. In Mission Control, **LINK → JRTI**. The host defaults to the Telemachus host and the port to `8080`.
+3. In Mission Control, **LINK → JRTI**. The host defaults to the Telemachus host and the port to `8080`. Until you change its checkbox, JRTI turns itself on whenever it answers (checked when the page opens and each time Telemachus connects).
 
 Every camera monitor then lists JRTI cameras first, with a ZOOM (field of view) control and FULL / PREVIEW stream size. Monitors you haven't pointed anywhere yet switch to the first JRTI camera by themselves. Telemachus cameras stay in the list. Camera names come from Hullcam; give cameras names that include the craft (JRTI's part menu has a name field), so each person can find theirs.
 
@@ -280,7 +280,7 @@ Telemachus only sees KSP's **active** craft. With the [kRPC](https://krpc.github
 
 1. Install kRPC into `GameData`. In KSP, open the kRPC window (toolbar button), **Edit** the server, and set **Protocol** to **WebSockets** (port `50001`). Start the server. Tick **Auto-start server** if you want it every session.
 2. KSP settings → General → turn on **Simulate In Background** (otherwise craft other than the active one stop responding to input).
-3. In Mission Control, open **LINK**, tick **ENABLE KRPC**, and connect. The kRPC host defaults to the Telemachus host. A green **KRPC** lamp shows it's up.
+3. In Mission Control, open **LINK**, tick **ENABLE KRPC**, and connect. Until you change that checkbox yourself it's ticked for you whenever kRPC answers (checked when the page opens and each time Telemachus connects). The kRPC host defaults to the Telemachus host. A green **KRPC** lamp shows it's up.
 4. Click the craft name in the top bar to open **CRAFT SELECTION**:
    - **FOLLOW** a craft: this browser's telemetry, commands and keyboard control go to that craft. The top bar shows **REMOTE** when it isn't KSP's active craft. The choice is remembered per browser.
    - **FOLLOW KSP'S ACTIVE CRAFT** (the default) behaves exactly as before.
