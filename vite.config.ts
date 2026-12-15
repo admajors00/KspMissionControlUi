@@ -116,8 +116,8 @@ function configFile(): Plugin {
   const handler = async (req: import("node:http").IncomingMessage, res: import("node:http").ServerResponse, next: () => void) => {
     const url = (req.url ?? "").split("?")[0];
     if (!url.startsWith("/__config/")) return next();
-    const { CONFIG_FILE, isLocalAddress, readConfig, writeConfigSections } = await import("./server/config/file");
-    const local = isLocalAddress(req.socket.remoteAddress);
+    const { CONFIG_FILE, isLocalRequest, readConfig, writeConfigSections } = await import("./server/config/file");
+    const local = isLocalRequest(req);
     const json = (code: number, body: unknown) => {
       res.statusCode = code;
       res.setHeader("content-type", "application/json");

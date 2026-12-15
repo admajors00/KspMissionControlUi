@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_ROLES, OBSERVER, canLead, canWorkBoard, roleIdFrom, sanitizeRoles } from "./roles";
+import { DEFAULT_ROLES, OBSERVER, SINGLE_PLAYER, canLead, canSeeTab, canWorkBoard, roleIdFrom, sanitizeRoles } from "./roles";
 
 const R = DEFAULT_ROLES;
 const roster = (...roles: string[]) => roles.map((role) => ({ role }));
@@ -24,7 +24,7 @@ describe("roles", () => {
 
   it("renamed and new roles keep working by id", () => {
     const roles = R.map((r) => (r.id === "EECOM" ? { ...r, name: "POWER" } : r));
-    roles.push({ id: "PWR-2", name: "POWER 2", description: "", perms: { command: true, lead: false, vote: true, simsup: false, hidden: false, boards: ["power"] } });
+    roles.push({ id: "PWR-2", name: "POWER 2", description: "", perms: { command: true, lead: false, vote: true, simsup: false, hidden: false, boards: ["power"], allTabs: false } });
     expect(canWorkBoard(roles, "power", "PWR-2", roster("EECOM", "PWR-2"))).toBe(true);
     expect(roleIdFrom("Power 2", ["POWER-2"])).toBe("POWER-2-2");
   });
@@ -39,5 +39,20 @@ describe("roles", () => {
     expect(out[0].perms).toMatchObject({ boards: ["power"], lead: true, command: true, vote: true, simsup: false });
     expect(out[1].perms.command).toBe(false);
     expect(sanitizeRoles("nope")).toHaveLength(DEFAULT_ROLES.length);
+  });
+
+  it("tabs: open tabs for everyone, restricted ones for their roles and for allTabs roles", () => {
+    expect(canSeeTab(R, undefined, undefined)).toBe(true);
+    expect(canSeeTab(R, undefined, ["SIMSUP"])).toBe(false);
+    expect(canSeeTab(R, "SIMSUP", ["SIMSUP"])).toBe(true);
+    expect(canSeeTab(R, "FLIGHT", ["SIMSUP"])).toBe(false);
+    expect(canSeeTab(R, SINGLE_PLAYER, ["SIMSUP"])).toBe(true);
+  });
+
+  it("single player holds every permission and switchboard", () => {
+    const sp = DEFAULT_ROLES.find((r) => r.id === SINGLE_PLAYER)!;
+    expect(sp.perms).toMatchObject({ command: true, lead: true, vote: true, simsup: true, allTabs: true });
+    for (const kind of ["power", "propellant", "comms", "life"] as const) expect(canWorkBoard(R, kind, SINGLE_PLAYER, roster(SINGLE_PLAYER, "EECOM", "INCO"))).toBe(true);
+    expect(sanitizeRoles([{ id: "X", perms: {} }])[0].perms.allTabs).toBe(false);
   });
 });

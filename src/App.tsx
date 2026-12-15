@@ -12,7 +12,8 @@ import { useDrive, useKeyboardDriveControl, useTripOdometer } from "./state/driv
 import { CraftPicker } from "./ui/craftPicker";
 import { DEFAULT_KRPC, hostOf } from "./links/hub";
 import { DEFAULT_JRTI, setJrtiSettings, useCameraStore } from "./state/cameras";
-import { startOps, useMyRole } from "./state/ops";
+import { startOps, useMyRole, useOps, useRoles } from "./state/ops";
+import { canSeeTab } from "./ops/roles";
 import { JoinDialog, PollBanner, RoleChip } from "./ui/opsChrome";
 import type { TabDef } from "./config/model";
 import { removeItem } from "./config/model";
@@ -21,13 +22,14 @@ import { TabView, dropAt, dragging } from "./ui/grid";
 import { EditBar, EditorDialogs, addTabInteractive } from "./ui/editor";
 import { openTabDialog } from "./ui/editorState";
 
-/** Tabs this browser shows: all of them while editing, else those open to everyone or to this role. */
+/** Tabs this browser shows: all of them while editing, else those open to everyone, to this role, or all (allTabs). */
 function useVisibleTabs(): TabDef[] {
   const tabs = useTabs();
   const role = useMyRole();
+  const roles = useRoles();
   const editing = useUi((s) => s.editing);
   if (editing) return tabs;
-  return tabs.filter((t) => !t.roles?.length || (role !== undefined && t.roles.includes(role)));
+  return tabs.filter((t) => canSeeTab(roles, role, t.roles));
 }
 
 function useHash(): [string, (h: string) => void] {
@@ -57,6 +59,14 @@ export function App() {
   useEffect(() => startOps(), []);
   useEffect(() => void loadServerDefault(), []);
   const [showJoin, setShowJoin] = useState(false);
+  // A new browser (never joined) is asked for its console once the hub answers. Asked once per page load.
+  const needsRole = useOps((s) => s.connected && !s.identity);
+  const prompted = useRef(false);
+  useEffect(() => {
+    if (!needsRole || prompted.current) return;
+    prompted.current = true;
+    setShowJoin(true);
+  }, [needsRole]);
   const stations = useVisibleTabs();
   const editing = useUi((s) => s.editing);
 

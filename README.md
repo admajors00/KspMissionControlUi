@@ -123,7 +123,7 @@ KSP drives wheels with their **own** inputs, wheel throttle and wheel steering, 
 
 For a mission flown by a team, each person at their own browser on their own console. Everything here needs kRPC (LINK → ENABLE KRPC) and the dev or preview server (`npm run dev` / `npm run preview`), which hosts the shared **ops hub** on `/__ops`. The packaged, Telemachus-served build runs without it, solo.
 
-**Join.** Click **JOIN MISSION** in the top bar and pick a name and a console. Roles decide who works each switchboard (EECOM power, BOOSTER propellant, INCO comms, EECOM/SURGEON life support) and who answers polls. With nobody on a console, anyone may work its board. With nobody on FLIGHT, anyone may lead. These are the default roles: names and permissions are editable from the game PC (see *Roles and permissions* under [Customizing the layout](#customizing-the-layout)). A role without the COMMAND permission (OBSERVER, SIMSUP) can't send commands to the craft.
+**Join.** A browser that has never joined is asked to pick a name and a console when it opens the app. To change later, click **JOIN MISSION** in the top bar and pick a name and a console. Roles decide who works each switchboard (EECOM power, BOOSTER propellant, INCO comms, EECOM/SURGEON life support) and who answers polls. With nobody on a console, anyone may work its board. With nobody on FLIGHT, anyone may lead. These are the default roles: names and permissions are editable from the game PC (see *Roles and permissions* under [Customizing the layout](#customizing-the-layout)). A role without the COMMAND permission (OBSERVER, SIMSUP) can't send commands to the craft.
 
 **MISSION station.** Shows:
 - the crew roster and mission clock (FLIGHT starts it);
@@ -188,7 +188,7 @@ The page opens straight connections from each browser to the game PC: the app on
 
 The SimSup fault engine runs inside the dev server on the game PC, so its CONNECT address stays `localhost`.
 
-**A public address (Cloudflare tunnel).** A tunnel such as `cloudflared` can forward an HTTPS host name to port 5173, so friends need nothing installed. Only the web port is forwarded, so the app sends Telemachus, kRPC and JRTI through the dev server (`/__game/...`) whenever the page is HTTPS and the game host is the page's own host. Put **Cloudflare Access** in front of it, because the app has no login.
+**A public address (Cloudflare tunnel).** A tunnel such as `cloudflared` can forward an HTTPS host name to port 5173, so friends need nothing installed. Only the web port is forwarded, so the app sends Telemachus, kRPC and JRTI through the dev server (`/__game/...`) whenever the page is HTTPS and the game host is the page's own host. Put **Cloudflare Access** in front of it, because the app has no login. Visitors through the tunnel never count as the game PC, so they can't save the default layout or edit roles.
 
 ## Customizing the layout
 
@@ -222,6 +222,7 @@ Tick roles to limit who may use a switch.
 - **SIMSUP**: the fault engine
 - **HIDDEN**: left off the roster
 - **BOARDS**: which switchboards the role works
+- **ALL TABS**: sees every tab, even tabs open only to other roles. The factory **SINGLE PLAYER** role has it, along with every other permission and switchboard, for playing alone
 
 You can rename roles, add them or delete them (members on a deleted role become OBSERVER). Only a browser on the game PC can change roles; everyone else sees them read-only. Changes apply to everyone at once and are saved in `config/default-ui.json`.
 

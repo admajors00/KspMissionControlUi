@@ -488,12 +488,13 @@ export function addTabInteractive() {
 
 const BOARD_SHORT: Record<SwitchboardKind, string> = { power: "PWR", propellant: "PROP", comms: "COMM", life: "LIFE" };
 
-const PERMS: { key: "command" | "lead" | "vote" | "simsup" | "hidden"; label: string; help: string }[] = [
+const PERMS: { key: "command" | "lead" | "vote" | "simsup" | "hidden" | "allTabs"; label: string; help: string }[] = [
   { key: "command", label: "COMMAND", help: "Send commands to the craft: buttons, switches, throttle, keyboard flying and driving" },
   { key: "lead", label: "LEAD", help: "Call polls, edit flight rules, start/reset the mission (with no lead role present, any voting role may)" },
   { key: "vote", label: "VOTE", help: "Answer Go/No-Go polls" },
   { key: "simsup", label: "SIMSUP", help: "Run the fault engine and see fault details" },
   { key: "hidden", label: "HIDDEN", help: "Left off the roster the rest of the team sees" },
+  { key: "allTabs", label: "ALL TABS", help: "Sees every tab, even tabs open only to other roles (single player)" },
 ];
 
 function RolesDialog() {
@@ -573,7 +574,7 @@ function RolesDialog() {
             const name = prompt("Name of the new role?", "PAYLOAD 2")?.trim().toUpperCase();
             if (!name) return;
             setDraft((d) => {
-              const role: RoleDef = { id: roleIdFrom(name, d.map((r) => r.id)), name, description: "", perms: { command: true, lead: false, vote: true, simsup: false, hidden: false, boards: [] } };
+              const role: RoleDef = { id: roleIdFrom(name, d.map((r) => r.id)), name, description: "", perms: { command: true, lead: false, vote: true, simsup: false, hidden: false, boards: [], allTabs: false } };
               const obs = d.findIndex((r) => r.id === OBSERVER);
               return obs < 0 ? [...d, role] : [...d.slice(0, obs), role, ...d.slice(obs)];
             });

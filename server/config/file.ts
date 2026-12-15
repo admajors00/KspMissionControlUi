@@ -36,3 +36,13 @@ export function isLocalAddress(addr: string | undefined): boolean {
   for (const list of Object.values(networkInterfaces())) for (const i of list ?? []) if (i.address === a) return true;
   return false;
 }
+
+/**
+ * Whether an HTTP request or WebSocket upgrade comes from the game PC. A tunnel or reverse proxy running on this
+ * machine (cloudflared) connects from loopback for every visitor, so a request it forwarded is never local. Cloudflare
+ * always sets cf-connecting-ip at its edge, so a visitor can't remove it to look local.
+ */
+export function isLocalRequest(req: { socket: { remoteAddress?: string }; headers: Record<string, string | string[] | undefined> }): boolean {
+  if (req.headers["cf-connecting-ip"] !== undefined || req.headers["x-forwarded-for"] !== undefined) return false;
+  return isLocalAddress(req.socket.remoteAddress);
+}
