@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { create } from "zustand";
 import { DEFAULT_CONFIG } from "../config/defaults";
 import { migrateV1 } from "../config/migrate";
-import { type TabDef, sanitizeConfig, sanitizeTabs } from "../config/model";
+import { type TabDef, normalizeStacks, sanitizeConfig, sanitizeTabs } from "../config/model";
 import { LS_LAYOUT_V1, loadV1Layouts } from "./layout";
 
 /**
@@ -83,7 +83,7 @@ export const currentTabs = () => useUi.getState().mine ?? useUi.getState().base;
 export function editTabs(fn: (tabs: TabDef[]) => TabDef[]) {
   const s = useUi.getState();
   const cur = s.mine ?? s.base;
-  const next = fn(cur);
+  const next = normalizeStacks(fn(cur));
   if (next === cur) return;
   useUi.setState({ mine: next, past: [...s.past, s.mine].slice(-HISTORY), future: [] });
   persist(next);

@@ -197,7 +197,8 @@ Click **LAYOUT** in the top bar. Every tab, panel and role can be changed; nothi
 **Tabs.** **+ TAB** (end of the tab bar) adds one. Drag tabs to reorder them. **✎** (or a double-click) opens a tab's settings: name, subtitle, which roles see it (SIMSUP is visible only to SIMSUP by default), duplicate, delete.
 
 **Panels.** **+ PANEL** opens the palette of every panel, by category. That includes the navball, map (orbit plot), keyboard flying, maneuver planner, switchboards, rover drive and mission ops panels, which can now go on any tab. Click a panel to add it, or drag it onto the console. On each panel:
-- drag the nameplate to move it: onto another panel (it lands on the side you're over), into a group, or onto a **tab** to send it there. Hold Ctrl to copy instead of move.
+- drag the nameplate to move it: onto another panel's **left or right side** to put it beside that panel, its **top or bottom edge** to put it **above or below**, into a group, or onto a **tab** to send it there. Hold Ctrl to copy instead of move.
+- panels placed above or below each other form a **stack**: a column as wide as the panel you dropped on, so several short panels can sit beside a tall one. Drag the stack's right edge (or **⠿ STACK**) to resize or move the whole column. A stack with one panel left disappears on its own. A group's ⚙ can also switch it between side by side and stacked.
 - drag the **right edge** for width (1–12 columns) and the **bottom edge** for height. Double-click the bottom edge to go back to automatic height.
 - **⚙** opens its settings: title, size, hazard stripe, and what's inside (data fields, switchboard kind, switches, note text). **⧉** duplicates it. **⇄** moves or copies it to another tab, or to a new one. **✕** deletes it.
 
