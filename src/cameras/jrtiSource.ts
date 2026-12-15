@@ -13,6 +13,8 @@ import type { CameraControls, CameraListResult, CameraSource, CameraZoom, FeedCa
 export interface JrtiEndpoint {
   /** host:port of JRTI, e.g. "192.168.1.20:8080". */
   hostPort: string;
+  /** Base URL to use instead of http://hostPort (the game gateway, e.g. https://host/__game/jrti). */
+  base?: string;
 }
 
 interface JrtiCameraJson {
@@ -46,7 +48,7 @@ export class JrtiCameraSource implements CameraSource {
   ) {}
 
   get base(): string {
-    return `http://${this.ep.hostPort}`;
+    return this.ep.base ?? `http://${this.ep.hostPort}`;
   }
 
   /** Absolute URL for a JRTI path (it reports paths like "/api/v1/camera/10/stream"). */

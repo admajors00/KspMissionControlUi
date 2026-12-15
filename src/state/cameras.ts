@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { create } from "zustand";
 import { endpoints } from "../api/TelemachusClient";
 import { JrtiCameraSource } from "../cameras/jrtiSource";
+import { gatewayUrl, usesGateway } from "../links/gateway";
 import { TelemachusCameraSource } from "../cameras/telemachusSource";
 import type { CameraSource, CameraSourceId, FeedCamera } from "../cameras/types";
 import { useMC } from "./store";
@@ -85,7 +86,10 @@ export function cameraSources(): CameraSource[] {
   const hostPort = useMC.getState().hostPort;
   const { jrti } = useCameraStore.getState();
   const out: CameraSource[] = [];
-  if (jrti.enabled) out.push(new JrtiCameraSource({ hostPort: jrtiHostPort(jrti, hostPort) }));
+  if (jrti.enabled) {
+    const hp = jrtiHostPort(jrti, hostPort);
+    out.push(new JrtiCameraSource({ hostPort: hp, base: usesGateway(hp) ? gatewayUrl("jrti", "https") : undefined }));
+  }
   out.push(new TelemachusCameraSource(endpoints(hostPort).http));
   return out;
 }
