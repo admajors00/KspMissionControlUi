@@ -22,6 +22,8 @@ export interface RolePerms {
   hidden: boolean;
   /** Switchboards this role works. With nobody holding a board, any commanding role may work it. */
   boards: SwitchboardKind[];
+  /** Sees every tab, including tabs open only to other roles (single player). */
+  allTabs: boolean;
 }
 
 export interface RoleDef {
@@ -34,7 +36,10 @@ export interface RoleDef {
 /** The fallback role: everyone who hasn't picked one. It can be renamed and re-permitted, not deleted. */
 export const OBSERVER = "OBSERVER";
 
-const p = (over: Partial<RolePerms>): RolePerms => ({ command: true, lead: false, vote: true, simsup: false, hidden: false, boards: [], ...over });
+const p = (over: Partial<RolePerms>): RolePerms => ({ command: true, lead: false, vote: true, simsup: false, hidden: false, boards: [], allTabs: false, ...over });
+
+/** The factory role for playing alone: every permission, every switchboard, every tab. */
+export const SINGLE_PLAYER = "SINGLE-PLAYER";
 
 export const DEFAULT_ROLES: RoleDef[] = [
   { id: "FLIGHT", name: "FLIGHT", description: "Flight director: runs the mission, calls polls, decides", perms: p({ lead: true }) },
@@ -48,10 +53,16 @@ export const DEFAULT_ROLES: RoleDef[] = [
   { id: "SURGEON", name: "SURGEON", description: "Crew health (Kerbalism)", perms: p({ boards: ["life"] }) },
   { id: "PAYLOAD", name: "PAYLOAD", description: "Experiments and payloads", perms: p({}) },
   { id: "SIMSUP", name: "SIMSUP", description: "Simulation supervisor: creates failures (hidden)", perms: p({ command: false, vote: false, simsup: true, hidden: true }) },
+  {
+    id: SINGLE_PLAYER,
+    name: "SINGLE PLAYER",
+    description: "Playing alone: every tab, every switchboard, every permission",
+    perms: p({ lead: true, simsup: true, boards: [...BOARDS], allTabs: true }),
+  },
   { id: OBSERVER, name: "OBSERVER", description: "Watching", perms: p({ command: false, vote: false }) },
 ];
 
-const NONE: RolePerms = { command: false, lead: false, vote: false, simsup: false, hidden: false, boards: [] };
+const NONE: RolePerms = { command: false, lead: false, vote: false, simsup: false, hidden: false, boards: [], allTabs: false };
 
 export function findRole(roles: RoleDef[], id: Role | undefined): RoleDef | undefined {
   return id === undefined ? undefined : roles.find((r) => r.id === id);
@@ -60,6 +71,16 @@ export function findRole(roles: RoleDef[], id: Role | undefined): RoleDef | unde
 /** Permissions of a role; an unknown or missing role has none. */
 export function permsOf(roles: RoleDef[], id: Role | undefined): RolePerms {
   return findRole(roles, id)?.perms ?? NONE;
+}
+
+/**
+ * Whether a role sees a tab. A tab with no roles is open to everyone; otherwise to its roles and to any role with
+ * allTabs. With no role (no hub, or not joined) only open tabs show.
+ */
+export function canSeeTab(roles: RoleDef[], role: Role | undefined, tabRoles: Role[] | undefined): boolean {
+  if (!tabRoles?.length) return true;
+  if (role === undefined) return false;
+  return tabRoles.includes(role) || permsOf(roles, role).allTabs;
 }
 
 export function roleName(roles: RoleDef[], id: Role | undefined): string {
@@ -120,6 +141,7 @@ export function sanitizeRoles(raw: unknown): RoleDef[] {
         simsup: pr.simsup === true,
         hidden: pr.hidden === true,
         boards: Array.isArray(pr.boards) ? BOARDS.filter((b) => (pr.boards as unknown[]).includes(b)) : [],
+        allTabs: pr.allTabs === true,
       },
     });
   }

@@ -3,7 +3,7 @@ import type { Duplex } from "node:stream";
 import { WebSocketServer, type WebSocket } from "ws";
 import { type ClientMsg, OPS_PATH, type ServerMsg, type SimSupState } from "../../src/ops/protocol";
 import { BOARDS, type Role, type RoleDef, type SwitchboardKind, sanitizeRoles } from "../../src/ops/roles";
-import { isLocalAddress, readConfig, writeConfigSections } from "../config/file";
+import { isLocalRequest, readConfig, writeConfigSections } from "../config/file";
 import { FaultEngine } from "../fault/engine";
 import { KrpcGame } from "../fault/krpcGame";
 import { type ScenarioRegistry, defaultScenarios } from "../fault/registry";
@@ -59,7 +59,7 @@ export class OpsHub {
       },
       () => this.changed(),
     );
-    this.wss.on("connection", (ws: WebSocket, req: IncomingMessage) => this.onConnection(ws, isLocalAddress(req.socket.remoteAddress)));
+    this.wss.on("connection", (ws: WebSocket, req: IncomingMessage) => this.onConnection(ws, isLocalRequest(req)));
     this.timers.push(setInterval(() => void this.engine.tick(), 1000));
     this.timers.push(setInterval(() => void this.refreshCraft(), 5000));
   }

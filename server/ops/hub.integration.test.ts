@@ -162,4 +162,12 @@ describe("game PC detection", () => {
     expect(isLocalAddress("100.64.12.34")).toBe(false);
     expect(isLocalAddress(undefined)).toBe(false);
   });
+
+  it("never counts a request forwarded by a tunnel or proxy as local", async () => {
+    const { isLocalRequest } = await import("../config/file");
+    const at = (headers: Record<string, string>) => ({ socket: { remoteAddress: "127.0.0.1" }, headers });
+    expect(isLocalRequest(at({}))).toBe(true);
+    expect(isLocalRequest(at({ "cf-connecting-ip": "203.0.113.7" }))).toBe(false);
+    expect(isLocalRequest(at({ "x-forwarded-for": "203.0.113.7" }))).toBe(false);
+  });
 });
