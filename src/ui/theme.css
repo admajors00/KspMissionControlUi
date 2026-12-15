@@ -484,6 +484,22 @@ button { font: inherit; color: inherit; }
 }
 .drop-before::after { left: -9px; }
 .drop-after::after { right: -9px; }
+.drop-above, .drop-below { position: relative; }
+.drop-above::after, .drop-below::after {
+  content: ""; position: absolute; left: -4px; right: -4px; height: 5px; border-radius: 3px; z-index: 9;
+  background: var(--amber); box-shadow: 0 0 12px var(--amber);
+}
+.drop-above::after { top: -9px; }
+.drop-below::after { bottom: -9px; }
+
+/* stacks: items one above the other, full width of the stack, same gap as the grid */
+.stack { position: relative; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.stack > * { min-width: 0; }
+.stack.editing { outline: 1px dashed rgba(120,200,255,0.55) !important; outline-offset: 5px; padding-top: 24px; }
+.stack.editing.selected { outline: 3px solid var(--amber) !important; }
+.stack > .panel-tools { top: -4px; right: 4px; }
+.stack.editing { padding-top: 30px; }
+.stack-label { position: absolute; top: 2px; left: 2px; font-family: var(--tech); font-size: 11px; letter-spacing: 1px; color: #8fc8ef; cursor: grab; }
 .drop-tail {
   min-height: 64px; border: 2px dashed rgba(255,176,0,0.4); border-radius: 6px; background: rgba(255,176,0,0.03);
   color: var(--amber); font-family: var(--tech); font-size: 12px; letter-spacing: 1px; cursor: pointer;

@@ -39,8 +39,16 @@ export interface GroupItem extends ItemBase {
   title?: string;
   /** Draw a frame and title plate around the group. */
   frame?: boolean;
+  /**
+   * "grid" (default): its own 12-column grid. "stack": items one above the other, full width, so windows can sit
+   * above and below each other next to a taller one. Stacks are made by dropping onto an item's top or bottom edge
+   * and dissolve when one item is left (see normalizeStacks).
+   */
+  layout?: "grid" | "stack";
   items: Item[];
 }
+
+export const isStack = (it: Item | null | undefined): it is GroupItem & { layout: "stack" } => !!it && it.kind === "group" && it.layout === "stack";
 
 export type Item = PanelItem | SpacerItem | GroupItem;
 
@@ -138,6 +146,7 @@ export interface ItemPatch {
   title?: string;
   hazard?: boolean;
   frame?: boolean;
+  layout?: "grid" | "stack";
   config?: Record<string, unknown>;
 }
 
@@ -145,12 +154,13 @@ export function updateItem(tabs: TabDef[], id: string, patch: ItemPatch): TabDef
   const next = copyTabs(tabs);
   const f = findItem(next, id);
   if (!f) return tabs;
-  const allowed: (keyof ItemPatch)[] = f.item.kind === "panel" ? ["span", "height", "title", "hazard", "config"] : f.item.kind === "group" ? ["span", "height", "title", "frame"] : ["span", "height"];
+  const allowed: (keyof ItemPatch)[] = f.item.kind === "panel" ? ["span", "height", "title", "hazard", "config"] : f.item.kind === "group" ? ["span", "height", "title", "frame", "layout"] : ["span", "height"];
   const merged = { ...f.item } as Item & ItemPatch;
   for (const k of allowed) if (k in patch) (merged as unknown as Record<string, unknown>)[k] = patch[k];
   for (const k of allowed) if (merged[k] === undefined) delete (merged as unknown as Record<string, unknown>)[k];
   merged.span = clampSpan(merged.span);
   if (merged.height !== undefined) merged.height = clampHeight(merged.height);
+  if (isStack(merged)) merged.items = merged.items.map((c) => ({ ...c, span: merged.span }));
   f.list[f.index] = merged;
   return next;
 }
@@ -237,6 +247,75 @@ export function ungroup(tabs: TabDef[], id: string): TabDef[] {
   return next;
 }
 
+// ---------- above / below ----------
+
+/**
+ * Put `item` (not in the tabs) above or below `targetId`. Inside a stack it joins that stack; otherwise the target
+ * is replaced, in place, by a new unframed stack holding both, as wide as the target was.
+ */
+export function placeVertically(tabs: TabDef[], item: Item, targetId: string, side: "above" | "below"): TabDef[] {
+  const next = copyTabs(tabs);
+  const f = findItem(next, targetId);
+  if (!f) return tabs;
+  if (isStack(f.parent)) {
+    f.list.splice(side === "above" ? f.index : f.index + 1, 0, { ...item, span: f.parent.span } as Item);
+    return next;
+  }
+  const target = f.item;
+  const added = { ...item, span: target.span } as Item;
+  const stack: GroupItem = {
+    id: newId("k"),
+    kind: "group",
+    layout: "stack",
+    frame: false,
+    span: target.span,
+    items: side === "above" ? [added, target] : [target, added],
+  };
+  f.list[f.index] = stack;
+  return next;
+}
+
+/** Move an existing item above or below another (no-op onto itself or into its own group). */
+export function moveVertically(tabs: TabDef[], id: string, targetId: string, side: "above" | "below"): TabDef[] {
+  if (id === targetId || isWithin(tabs, targetId, id)) return tabs;
+  const f = findItem(tabs, id);
+  if (!f) return tabs;
+  return placeVertically(removeItem(tabs, id), f.item, targetId, side);
+}
+
+/**
+ * Tidy stacks after an edit: an empty stack goes, a stack left with one item is replaced by that item (taking the
+ * stack's width), and a stack directly inside another stack is flattened into it. Returns the same array if nothing
+ * changed.
+ */
+export function normalizeStacks(tabs: TabDef[]): TabDef[] {
+  let changed = false;
+  const fix = (list: Item[], inStack: boolean): Item[] => {
+    const out: Item[] = [];
+    for (const it of list) {
+      if (it.kind !== "group") {
+        out.push(it);
+        continue;
+      }
+      const items = fix(it.items, isStack(it));
+      if (items !== it.items) changed = true;
+      const g = items === it.items ? it : { ...it, items };
+      if (isStack(g) && (g.items.length <= 1 || inStack)) {
+        changed = true;
+        out.push(...g.items.map((c) => (inStack ? c : { ...c, span: g.span })));
+        continue;
+      }
+      out.push(g);
+    }
+    return out.length === list.length && out.every((x, i) => x === list[i]) ? list : out;
+  };
+  const next = tabs.map((t) => {
+    const items = fix(t.items, false);
+    return items === t.items ? t : { ...t, items };
+  });
+  return changed ? next : tabs;
+}
+
 // ---------- tabs ----------
 
 export function tabIdFrom(name: string, taken: string[]): string {
@@ -305,6 +384,7 @@ function sanitizeItem(raw: unknown, depth: number): Item | null {
       kind: "group",
       ...(typeof o.title === "string" ? { title: o.title.slice(0, 80) } : {}),
       frame: o.frame !== false,
+      ...(o.layout === "stack" ? { layout: "stack" as const } : {}),
       items: Array.isArray(o.items) ? o.items.map((x) => sanitizeItem(x, depth + 1)).filter((x): x is Item => !!x) : [],
     };
   }

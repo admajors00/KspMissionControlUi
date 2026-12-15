@@ -11,8 +11,11 @@ import {
   cloneItem,
   findItem,
   insertItem,
+  isStack,
   moveItem,
+  moveVertically,
   newId,
+  placeVertically,
   removeItem,
   updateItem,
 } from "../config/model";
@@ -23,8 +26,9 @@ import { openPalette, openSendTo, openSettings } from "./editorState";
 
 /**
  * A tab's console: items on a 12-column grid. In layout edit mode every item gets a toolbar, can be dragged
- * (onto another item to go before/after it, into a group, or onto a tab in the tab bar), resized from its right
- * and bottom edges, selected (click, shift/ctrl-click for several) and grouped.
+ * (onto another item's left/right side to go beside it, its top/bottom edge to go above/below it, into a group, or
+ * onto a tab in the tab bar), resized from its right and bottom edges, selected (click, shift/ctrl-click for
+ * several) and grouped. Items placed above/below each other share a "stack" (an unframed vertical group).
  */
 
 // ---------- drag and drop ----------
@@ -84,6 +88,37 @@ export function dropAt(e: DragEvent, dest: Dest) {
   } else editTabs((t) => moveItem(t, id, dest));
 }
 
+/** Drop whatever is being dragged above or below `targetId` (stacking them). Ctrl/Alt/Meta copies. */
+export function dropVertical(e: DragEvent, targetId: string, side: "above" | "below") {
+  e.preventDefault();
+  e.stopPropagation();
+  const id = e.dataTransfer.getData(MIME_ITEM) || dragging.id;
+  const type = e.dataTransfer.getData(MIME_NEW) || dragging.newType;
+  endDrag();
+  if (type) {
+    const item = makeItem(type);
+    editTabs((t) => placeVertically(t, item, targetId, side));
+    if (item.kind === "panel" && panelType(item.type)?.Settings) openSettings(item.id);
+    return;
+  }
+  if (!id || id === targetId) return;
+  if (e.ctrlKey || e.altKey || e.metaKey) {
+    const f = findItem(currentTabs(), id);
+    if (f) editTabs((t) => placeVertically(t, cloneItem(f.item), targetId, side));
+  } else editTabs((t) => moveVertically(t, id, targetId, side));
+}
+
+/** Which part of an item the pointer is over: top/bottom quarter = above/below, else the left/right half. */
+function dropZone(e: DragEvent): DropPos {
+  const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+  const y = (e.clientY - r.top) / Math.max(1, r.height);
+  // ~70 px bands, but at least 18 % and at most 30 % of the height, so short and tall items both work
+  const edge = Math.max(0.18, Math.min(0.3, 70 / Math.max(1, r.height)));
+  if (y < edge) return "above";
+  if (y > 1 - edge) return "below";
+  return e.clientX < r.left + r.width / 2 ? "before" : "after";
+}
+
 // ---------- tab view ----------
 
 export function TabView({ tab, editBar }: { tab: TabDef; editBar?: ReactNode }) {
@@ -91,17 +126,24 @@ export function TabView({ tab, editBar }: { tab: TabDef; editBar?: ReactNode }) 
   return (
     <div className={`grid ${editing ? "grid-editing" : ""}`} data-tab={tab.id}>
       {editing && editBar}
-      <ItemList items={tab.items} tab={tab.id} group={null} />
+      <ItemList items={tab.items} tab={tab.id} group={null} outer={null} />
       {editing && <DropTail tab={tab.id} group={null} empty={tab.items.length === 0} />}
     </div>
   );
 }
 
-function ItemList({ items, tab, group }: { items: Item[]; tab: string; group: string | null }) {
+/** Where a stack sits in its own container: dropping beside a stacked item goes beside the whole stack. */
+interface Outer {
+  tab: string;
+  group: string | null;
+  index: number;
+}
+
+function ItemList({ items, tab, group, outer }: { items: Item[]; tab: string; group: string | null; outer: Outer | null }) {
   return (
     <>
       {items.map((it, i) => (
-        <ItemView key={it.id} item={it} tab={tab} group={group} index={i} />
+        <ItemView key={it.id} item={it} tab={tab} group={group} index={i} outer={outer} />
       ))}
     </>
   );
@@ -135,9 +177,9 @@ function DropTail({ tab, group, empty }: { tab: string; group: string | null; em
 
 // ---------- one item ----------
 
-type DropPos = "before" | "after" | null;
+type DropPos = "before" | "after" | "above" | "below" | null;
 
-function ItemView({ item, tab, group, index }: { item: Item; tab: string; group: string | null; index: number }) {
+function ItemView({ item, tab, group, index, outer }: { item: Item; tab: string; group: string | null; index: number; outer: Outer | null }) {
   const editing = useUi((s) => s.editing);
   const selected = useUi((s) => s.selected.includes(item.id));
   const ref = useRef<HTMLElement>(null);
@@ -154,15 +196,17 @@ function ItemView({ item, tab, group, index }: { item: Item; tab: string; group:
           if (!isDrag(e) || dragging.id === item.id) return;
           e.preventDefault();
           e.stopPropagation();
-          const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-          setDrop(e.clientX < r.left + r.width / 2 ? "before" : "after");
+          setDrop(dropZone(e));
         },
         onDragLeave: (e: DragEvent) => {
           if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node)) setDrop(null);
         },
         onDrop: (e: DragEvent) => {
-          const pos = drop;
+          const pos = dropZone(e); // where it was actually dropped, not the last hover
           setDrop(null);
+          if (pos === "above" || pos === "below") return dropVertical(e, item.id, pos);
+          // beside an item in a stack = beside the whole stack
+          if (outer) return dropAt(e, { tab: outer.tab, group: outer.group, index: pos === "after" ? outer.index + 1 : outer.index });
           dropAt(e, { tab, group, index: pos === "after" ? index + 1 : index });
         },
         onClick: (e: React.MouseEvent) => {
@@ -174,7 +218,8 @@ function ItemView({ item, tab, group, index }: { item: Item; tab: string; group:
     : {};
   const cls = `${editing ? "editing" : ""} ${selected ? "selected" : ""} ${drop ? `drop-${drop}` : ""}`;
   const tools = editing && <ItemTools item={item} span={span} height={height} />;
-  const handles = editing && <ResizeHandles target={ref} item={item} onLive={setLive} />;
+  // in a stack, width belongs to the stack (its own edge resizes it); items there only set their height
+  const handles = editing && <ResizeHandles target={ref} item={item} onLive={setLive} widthless={!!outer} />;
 
   if (item.kind === "spacer")
     return (
@@ -191,6 +236,7 @@ function ItemView({ item, tab, group, index }: { item: Item; tab: string; group:
       </div>
     );
 
+  if (isStack(item)) return <StackView ref={ref} item={item} tab={tab} at={{ tab, group, index }} style={style} cls={cls} edit={edit} tools={tools} handles={handles} />;
   if (item.kind === "group") return <GroupView ref={ref} item={item} tab={tab} style={style} cls={cls} edit={edit} tools={tools} handles={handles} />;
 
   return <PanelView ref={ref} item={item} style={style} cls={cls} edit={edit} tools={tools} handles={handles} />;
@@ -266,11 +312,30 @@ function GroupView({ ref, item, tab, style, cls, edit, tools, handles }: ViewPro
             : undefined
         }
       >
-        <ItemList items={item.items} tab={tab} group={item.id} />
+        <ItemList items={item.items} tab={tab} group={item.id} outer={null} />
         {editing && <DropTail tab={tab} group={item.id} empty={item.items.length === 0} />}
       </div>
       {handles}
     </section>
+  );
+}
+
+/** Items one above the other in a column, as wide as the stack. No frame: it reads as panels stacked in the grid. */
+function StackView({ ref, item, tab, at, style, cls, edit, tools, handles }: ViewProps & { item: GroupItem; tab: string; at: Outer }) {
+  const editing = useUi((s) => s.editing);
+  return (
+    <div ref={ref as React.RefObject<HTMLDivElement>} className={`stack ${cls}`} style={style} data-item={item.id} {...edit}>
+      {editing && (
+        <>
+          <div className="stack-label" draggable onDragStart={(e) => startItemDrag(e, item.id)} onDragEnd={endDrag} title="Drag to move the whole stack">
+            ⠿ STACK
+          </div>
+          {tools}
+        </>
+      )}
+      <ItemList items={item.items} tab={tab} group={item.id} outer={at} />
+      {handles}
+    </div>
   );
 }
 
@@ -319,7 +384,7 @@ function ItemTools({ item, span, height }: { item: Item; span: number; height?: 
  * Drag the right edge to change the width (snaps to columns), the bottom edge to set a height (snaps to 10 px),
  * or the corner for both. Double-click the bottom edge to go back to "as tall as the content".
  */
-function ResizeHandles({ target, item, onLive }: { target: React.RefObject<HTMLElement | null>; item: Item; onLive: (v: { span: number; height?: number } | null) => void }) {
+function ResizeHandles({ target, item, onLive, widthless }: { target: React.RefObject<HTMLElement | null>; item: Item; onLive: (v: { span: number; height?: number } | null) => void; widthless?: boolean }) {
   const start = (e: React.PointerEvent, w: boolean, h: boolean) => {
     const el = target.current;
     const grid = el?.parentElement;
@@ -351,9 +416,9 @@ function ResizeHandles({ target, item, onLive }: { target: React.RefObject<HTMLE
   const auto = () => item.height !== undefined && editTabs((t) => updateItem(t, item.id, { height: undefined }));
   return (
     <>
-      <span className="rz rz-e" onPointerDown={(e) => start(e, true, false)} title="Drag to change the width" aria-hidden />
+      {!widthless && <span className="rz rz-e" onPointerDown={(e) => start(e, true, false)} title="Drag to change the width" aria-hidden />}
       <span className="rz rz-s" onPointerDown={(e) => start(e, false, true)} onDoubleClick={auto} title="Drag to set a height; double-click for automatic" aria-hidden />
-      <span className="rz rz-se" onPointerDown={(e) => start(e, true, true)} onDoubleClick={auto} title="Drag to resize" aria-hidden />
+      {!widthless && <span className="rz rz-se" onPointerDown={(e) => start(e, true, true)} onDoubleClick={auto} title="Drag to resize" aria-hidden />}
     </>
   );
 }

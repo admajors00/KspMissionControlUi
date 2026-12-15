@@ -69,7 +69,7 @@ export function EditBar({ tab }: { tab: TabDef }) {
       <div className="edit-bar-row">
         <strong>LAYOUT EDIT — {tab.name}</strong>
         <span className="dim">
-          DRAG A NAMEPLATE TO MOVE (ONTO A TAB TO SEND IT THERE; CTRL TO COPY) · DRAG RIGHT / BOTTOM EDGES TO RESIZE · CLICK TO SELECT, SHIFT-CLICK FOR MORE
+          DRAG A NAMEPLATE TO MOVE: ONTO A PANEL'S SIDE = BESIDE IT, ITS TOP / BOTTOM EDGE = ABOVE / BELOW IT, A TAB = SEND THERE (CTRL COPIES) · DRAG RIGHT / BOTTOM EDGES TO RESIZE · CLICK TO SELECT, SHIFT-CLICK FOR MORE
         </span>
       </div>
       <div className="edit-bar-row">
@@ -253,8 +253,8 @@ function ItemSettings({ id }: { id: string }) {
   if (!found || !draft) return null;
   const set = (p: ItemPatch) => setDraft((d) => ({ ...d!, ...p }) as Item);
   const apply = () => {
-    const { span, height, title, hazard, frame, config } = draft as Item & ItemPatch;
-    editTabs((t) => updateItem(t, id, { span, height, title, hazard, frame, config }));
+    const { span, height, title, hazard, frame, layout, config } = draft as Item & ItemPatch;
+    editTabs((t) => updateItem(t, id, { span, height, title, hazard, frame, layout, config }));
     closeDialog();
   };
   const def = draft.kind === "panel" ? panelType(draft.type) : undefined;
@@ -273,7 +273,7 @@ function ItemSettings({ id }: { id: string }) {
       />
     );
 
-  const kindName = draft.kind === "panel" ? (def?.title ?? draft.type) : draft.kind.toUpperCase();
+  const kindName = draft.kind === "panel" ? (def?.title ?? draft.type) : draft.kind === "group" && draft.layout === "stack" ? "STACK" : draft.kind.toUpperCase();
   return (
     <Modal title={`SETTINGS — ${kindName}`} wide={draft.kind === "panel" && !!def?.Settings}>
       <form
@@ -315,6 +315,15 @@ function ItemSettings({ id }: { id: string }) {
           </label>
         )}
         {draft.kind === "group" && (
+          <label className="field">
+            ARRANGE ITEMS
+            <select value={draft.layout ?? "grid"} onChange={(e) => set(e.target.value === "stack" ? { layout: "stack", frame: false } : { layout: "grid" })}>
+              <option value="grid">SIDE BY SIDE (ITS OWN 12-COLUMN GRID)</option>
+              <option value="stack">ONE ABOVE THE OTHER (STACK)</option>
+            </select>
+          </label>
+        )}
+        {draft.kind === "group" && draft.layout !== "stack" && (
           <label className="field sw-check">
             <input type="checkbox" checked={draft.frame !== false} onChange={(e) => set({ frame: e.target.checked })} />
             DRAW A FRAME AND TITLE AROUND THE GROUP

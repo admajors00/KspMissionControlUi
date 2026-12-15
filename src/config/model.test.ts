@@ -12,6 +12,9 @@ import {
   findItem,
   groupItems,
   moveItem,
+  moveVertically,
+  normalizeStacks,
+  placeVertically,
   moveTab,
   removeTab,
   sanitizeConfig,
@@ -98,6 +101,47 @@ describe("layout model", () => {
     expect(t[0].items[2]).toMatchObject({ type: "from-the-future", span: 12 });
     expect(() => sanitizeTabs([])).toThrow();
     expect(sanitizeConfig({ tabs: BUILTIN_TABS }).roles.length).toBeGreaterThan(1);
+  });
+});
+
+describe("above / below (stacks)", () => {
+  const stackIds = (t: TabDef[], tab: string) =>
+    t.find((x) => x.id === tab)!.items.map((i) => (i.kind === "group" ? `${i.layout === "stack" ? "S" : i.id}(${i.span})[${i.items.map((c) => `${c.id}:${c.span}`).join(",")}]` : `${i.id}:${i.span}`));
+
+  it("dropping on a top/bottom edge stacks the two where the target was, at the target's width", () => {
+    const t = tabs();
+    t[0].items[1].span = 6;
+    const below = normalizeStacks(moveVertically(t, "p1", "p2", "below"));
+    expect(stackIds(below, "a")).toEqual(["S(6)[p2:6,p1:6]", "g1(12)[p3:4,p4:4]"]);
+    const above = normalizeStacks(moveVertically(t, "p5", "p2", "above"));
+    expect(stackIds(above, "a")).toEqual(["p1:4", "S(6)[p5:6,p2:6]", "g1(12)[p3:4,p4:4]"]);
+    expect(above.find((x) => x.id === "b")!.items).toEqual([]);
+  });
+
+  it("dropping on an item already in a stack joins that stack", () => {
+    let t = normalizeStacks(moveVertically(tabs(), "p1", "p2", "below"));
+    t = normalizeStacks(moveVertically(t, "p5", "p2", "below"));
+    expect(stackIds(t, "a")[0]).toBe("S(4)[p2:4,p5:4,p1:4]");
+  });
+
+  it("a stack left with one item dissolves back into it; stacks never nest", () => {
+    let t = normalizeStacks(moveVertically(tabs(), "p1", "p2", "below"));
+    t = normalizeStacks(moveItem(t, "p1", { tab: "b" }));
+    expect(stackIds(t, "a")).toEqual(["p2:4", "g1(12)[p3:4,p4:4]"]);
+    const nested = normalizeStacks([{ id: "x", name: "X", sub: "", items: [{ id: "s1", kind: "group", layout: "stack", frame: false, span: 5, items: [P("a1"), { id: "s2", kind: "group", layout: "stack", frame: false, span: 5, items: [P("a2"), P("a3")] }] }] }]);
+    expect(stackIds(nested, "x")).toEqual(["S(5)[a1:4,a2:4,a3:4]"]);
+    const same = tabs();
+    expect(normalizeStacks(same)).toBe(same);
+  });
+
+  it("works inside groups, places new items, refuses onto itself, and resizing a stack resizes its items", () => {
+    const t = normalizeStacks(placeVertically(tabs(), P("n1"), "p3", "above"));
+    const g = t[0].items[2] as Extract<Item, { kind: "group" }>;
+    expect(g.items[0]).toMatchObject({ layout: "stack", items: [{ id: "n1" }, { id: "p3" }] });
+    expect(moveVertically(t, "p3", "p3", "below")).toBe(t);
+    expect(moveVertically(t, "g1", "p3", "below")).toBe(t);
+    const r = updateItem(t, g.items[0].id, { span: 9 });
+    expect((findItem(r, g.items[0].id)!.item as Extract<Item, { kind: "group" }>).items.map((c) => c.span)).toEqual([9, 9]);
   });
 });
 
