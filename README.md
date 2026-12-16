@@ -41,7 +41,7 @@ Other scripts:
 | CAPCOM | Command | SAS, RCS, gear, brakes, lights, AG1–10, uplink/downlink log, raw command line, critical commands (quicksave/quickload/revert) |
 | BOOSTER | Propulsion | Throttle lever, ΔV and per-stage table, mass, consumables gauges |
 | GUIDO | Guidance | KSP-style navball with prograde/normal/radial markers, SAS mode rotary switch, MechJeb SmartASS, keyboard/fly-by-wire manual control |
-| FIDO | Flight dynamics | Orbital elements, orbit plot, target, maneuver node uplink and delete |
+| FIDO | Flight dynamics | Orbital elements, orbit plot, target (pick another craft, listed with its situation, or a body; craft need kRPC), maneuver node uplink and delete |
 | EECOM | Environment | Pressures, temperatures, thermal margins, EC, crew |
 | RETRO | Time and landing | MET/UT clocks, time-warp rotary switch, pause, impact prediction |
 | INCO | Comms and API | Link state, downlink rate, CommNet, `a.mods`, live `a.api` catalog with a click-to-watch list, comms switchboard |

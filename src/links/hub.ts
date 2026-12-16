@@ -8,6 +8,8 @@ import type { SelectionStore } from "./krpc/CraftTracker";
 import { openKrpcSession } from "./krpc/session";
 import { LinkRouter } from "./LinkRouter";
 import { TelemachusLink } from "./telemachus/TelemachusLink";
+import { TelemachusTargets } from "./telemachus/TelemachusTargets";
+import type { TargetDirectory, TargetInfo } from "./types";
 
 export interface KrpcSettings {
   enabled: boolean;
@@ -80,6 +82,8 @@ export interface Hub {
   telemachus: TelemachusLink;
   krpc: KrpcLink | null;
   router: LinkRouter;
+  /** Targets: kRPC (craft and bodies) while it's connected, else Telemachus (bodies only). */
+  targets: TargetDirectory;
   connect(): void;
   disconnect(): void;
   setRate(ms: number): void;
@@ -105,10 +109,17 @@ export function createHub(hostPort: string, rate: number, krpc: KrpcSettings): H
     : null;
   k?.setRate(rate);
   const router = new LinkRouter(telemachus, k);
+  const tmTargets = new TelemachusTargets(telemachus);
+  const pick = (): TargetDirectory => (k && k.getState() === "open" ? k : tmTargets);
+  const targets: TargetDirectory = {
+    listTargets: (): Promise<TargetInfo[]> => pick().listTargets(),
+    setTarget: (id) => pick().setTarget(id),
+  };
   return {
     telemachus,
     krpc: k,
     router,
+    targets,
     connect() {
       telemachus.connect();
       k?.connect();

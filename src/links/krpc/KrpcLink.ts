@@ -1,11 +1,11 @@
-import type { CommandResult, CraftDirectory, CraftInfo, CraftSelection, GameLink, LinkState, TelemetryValues } from "../types";
+import type { CommandResult, CraftDirectory, CraftInfo, CraftSelection, GameLink, LinkState, TargetDirectory, TargetInfo, TelemetryValues } from "../types";
 import { type CommandRegistry, defaultCommands } from "./commandMap";
 import { CraftTracker, type SelectionStore } from "./CraftTracker";
 import { KrpcCommands } from "./KrpcCommands";
 import { type ConnectionOptions, KrpcConnection } from "./KrpcConnection";
 import { KrpcTelemetry } from "./KrpcTelemetry";
 import type { KrpcSession } from "./session";
-import { type TelemetryRegistry, defaultTelemetry } from "./telemetryMap";
+import { SITUATION_TEXT, type TelemetryRegistry, defaultTelemetry } from "./telemetryMap";
 import { KrpcPartsReader } from "../../parts/krpcParts";
 import type { PartsDirectory } from "../../parts/types";
 
@@ -29,7 +29,7 @@ export interface KrpcLinkOptions extends ConnectionOptions {
  * GameLink contract as TelemachusLink (so the router can treat both alike), plus CraftDirectory, because
  * kRPC can see and fly every craft in physics range rather than only the active one.
  */
-export class KrpcLink implements GameLink, CraftDirectory, LinkCapabilities {
+export class KrpcLink implements GameLink, CraftDirectory, TargetDirectory, LinkCapabilities {
   readonly name = "KRPC";
   private readonly connection: KrpcConnection;
   private readonly tracker: CraftTracker;
@@ -158,5 +158,30 @@ export class KrpcLink implements GameLink, CraftDirectory, LinkCapabilities {
     const v = this.tracker.vesselById(id);
     if (!v) throw new Error("Craft not found");
     await v.setPhysicsRange(Math.max(0, metres));
+  }
+
+  // ---------- TargetDirectory ----------
+  /** Every craft but the active one (it can't target itself), then every celestial body. */
+  async listTargets(): Promise<TargetInfo[]> {
+    const s = this.connection.getSession();
+    if (!s) return [];
+    const [craft, bodies] = await Promise.all([this.tracker.listCraft(), s.spaceCenter.getBodies()]);
+    return [
+      ...craft.filter((c) => !c.isActive).map((c): TargetInfo => ({ id: `vessel:${c.id}`, name: c.name, kind: "vessel", detail: `${c.type} · ${c.body} · ${SITUATION_TEXT[c.situation] ?? c.situation}` })),
+      ...[...bodies.keys()].sort().map((name): TargetInfo => ({ id: `body:${name}`, name, kind: "body", detail: "" })),
+    ];
+  }
+  async setTarget(id: string): Promise<void> {
+    const s = this.connection.getSession();
+    if (!s) throw new Error("kRPC not connected");
+    if (id.startsWith("vessel:")) {
+      const v = this.tracker.vesselById(id.slice("vessel:".length));
+      if (!v) throw new Error("Craft not found");
+      await s.spaceCenter.setTargetVessel(v);
+    } else if (id.startsWith("body:")) {
+      const b = (await s.spaceCenter.getBodies()).get(id.slice("body:".length));
+      if (!b) throw new Error("Body not found");
+      await s.spaceCenter.setTargetBody(b);
+    } else throw new Error(`Unknown target ${id}`);
   }
 }

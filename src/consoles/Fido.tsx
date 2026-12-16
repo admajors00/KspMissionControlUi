@@ -1,8 +1,9 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { BODIES } from "../api/bodies";
 import { CMD, K } from "../api/keys";
 import { TelemetryValue, action, asNumber } from "../api/protocol";
-import { send, useSignal, useTelemetry } from "../state/store";
+import type { TargetInfo } from "../links/types";
+import { listTargets, send, setTarget, useMC, useSignal, useTelemetry } from "../state/store";
 import { KV, PushButton, SevenSeg } from "../ui/components";
 import { OrbitPlot } from "../ui/instruments";
 import { fmtDeg, fmtDist, fmtDuration, fmtNum, fmtUT } from "../ui/format";
@@ -58,8 +59,51 @@ export function TargetPanel() {
   const { canCommand } = useSignal();
   const v = useTelemetry([K.tarName, K.tarDistance, K.tarRelVel]);
   const tarName = typeof v[0] === "string" ? v[0] : undefined;
+  const [targets, setTargets] = useState<TargetInfo[]>([]);
+  const [busy, setBusy] = useState(false);
+  // Reload the list when a link comes or goes (kRPC adds craft), and each time the list is opened.
+  const gen = useMC((s) => s.gen);
+  const link = useMC((s) => s.link);
+  const krpcLink = useMC((s) => s.krpcLink);
+  const refresh = useCallback(() => void listTargets().then(setTargets), []);
+  useEffect(refresh, [refresh, gen, link, krpcLink]);
+  const current = targets.find((t) => t.name === tarName);
+  const vessels = targets.filter((t) => t.kind === "vessel");
+  const bodies = targets.filter((t) => t.kind === "body");
+  const pick = async (id: string) => {
+    const t = targets.find((x) => x.id === id);
+    if (!t) return;
+    setBusy(true);
+    await setTarget(t);
+    setBusy(false);
+  };
   return (
     <>
+      <label className="field">
+        SET TARGET
+        <select value={current?.id ?? ""} disabled={!canCommand || busy || targets.length === 0} onFocus={refresh} onChange={(e) => void pick(e.target.value)}>
+          <option value="">{targets.length === 0 ? "NO TARGETS (NO LINK)" : tarName && !current ? tarName.toUpperCase() : "— CHOOSE —"}</option>
+          {vessels.length > 0 && (
+            <optgroup label="VESSELS">
+              {vessels.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name.toUpperCase()}
+                  {t.detail ? ` (${t.detail.toUpperCase()})` : ""}
+                </option>
+              ))}
+            </optgroup>
+          )}
+          {bodies.length > 0 && (
+            <optgroup label={krpcLink === "open" ? "BODIES" : "BODIES (VESSELS NEED KRPC)"}>
+              {bodies.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name.toUpperCase()}
+                </option>
+              ))}
+            </optgroup>
+          )}
+        </select>
+      </label>
       <div className="screen">
         <KV
           rows={[
