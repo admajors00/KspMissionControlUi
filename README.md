@@ -102,7 +102,7 @@ GUIDO's attitude indicator works like KSP's navball: a gimbal ball that turns in
 ![Navball with prograde, normal and radial markers](docs/navball-markers.png)
 
 - **Markers:** prograde / retrograde (yellow-green), normal / anti-normal (magenta) and radial out / in (cyan), worked out from Telemachus's orbit vectors `o.pos` and `o.vel`. Normal and radial come from the orbit, as in KSP.
-- **Speed mode:** **AUTO** uses surface mode on the ground and low in the atmosphere (below half the atmosphere height) and orbit mode above, like KSP. **SURFACE** / **ORBIT** force one. In surface mode prograde follows velocity relative to the ground (the body's rotation is removed using its sidereal period from `src/api/bodies.ts`).
+- **Speed mode:** **AUTO** uses surface mode on the ground and low in the atmosphere (below half the atmosphere height) and orbit mode above, like KSP. **SURFACE** / **ORBIT** force one. In surface mode prograde follows velocity relative to the ground (the body's rotation is removed using its sidereal period from `shared/domain/bodies.ts`).
 - **Roll convention:** Telemachus's `n.roll` is Unity's `eulerAngles.z`, positive = left wing down. A VAB rocket on the pad reports about -90°, so the ball shows east on the right, as KSP does.
 - **Control gauges:** while keyboard control is armed, the pointers around the ball show the pitch / yaw / roll being sent.
 
@@ -300,9 +300,9 @@ The app is split along the SOLID principles, so a new data source or a new mappi
 
 ```
 UI (consoles, panels, navball, craft picker)
-   │  only knows TelemetrySource + CommandSink  (src/links/types.ts)
+   │  only knows TelemetrySource + CommandSink  (src/core/links/types.ts)
    ▼
-state/store.ts ── getClient() ──▶ LinkRouter            (src/links/LinkRouter.ts)
+GameSession (src/core/services) ─▶ LinkRouter            (src/core/links/LinkRouter.ts)
                                      │ policy: routing.ts (pure functions, unit-tested)
                        ┌─────────────┴─────────────┐
                  TelemachusLink                 KrpcLink (facade)
@@ -310,7 +310,7 @@ state/store.ts ── getClient() ──▶ LinkRouter            (src/links/Lin
                                        ├ CraftTracker     craft list, selection, active craft
                                        ├ KrpcTelemetry    keys → kRPC streams (TelemetryRegistry)
                                        └ KrpcCommands     commands → kRPC calls (CommandRegistry)
-hub.ts — composition root: builds the links and wires them together
+src/app/services.ts — composition root: builds the services; links/providers.ts makes the links
 ```
 
 - **Single responsibility:** each class above does one job: connecting, tracking craft, streaming, commanding, routing.
@@ -322,9 +322,9 @@ hub.ts — composition root: builds the links and wires them together
 Mission operations add a server side, in the same style:
 
 ```
-browser: switchboards ── PartsDirectory (src/parts/types.ts) ── KrpcPartsReader (src/parts/krpcParts.ts)
-         MISSION / SIMSUP / poll banner ── state/ops.ts ──WebSocket /__ops──┐
-dev server: OpsHub (server/ops/hub.ts) ── Mission (pure state: roster, polls, rules, log)
+browser: switchboards ── PartsDirectory (shared/parts/types.ts) ── KrpcPartsReader (shared/parts/krpcParts.ts)
+         MISSION / SIMSUP / poll banner ── OpsClient ──WebSocket /__ops──┐
+dev server: OpsHub (server/ops/hub.ts) ── handlers/ (one per message) ── Mission (pure state: roster, polls, rules, log)
             └ FaultEngine (server/fault/engine.ts) ── Scenario registry (one file per system)
                   └ GameActions port ── KrpcGame (own kRPC session, reuses KrpcPartsReader) | fakes in tests
 ```
@@ -337,31 +337,31 @@ Routing rules: kRPC answers every key and command it maps, for the followed craf
 
 To emulate signal states, type `0`–`5` and Enter in its terminal, or call `GET /mock/paused/<code>`.
 
-It also runs a **mock kRPC server** on `ws://localhost:50001` (`mock/krpc.ts`, protobuf over WebSockets, protocol 2), sharing the same simulation. Craft 1–3 have **parts** (batteries, tanks, panels, wheels, antennas, drain valves, a fuel cell, a crewed cabin with a Kerbalism-style scrubber) with a simple power and resource simulation (`mock/parts.ts`), so switchboards and faults can be tried without KSP. It has four craft: the simulated rocket (active), a second rocket **Kerbal X-2** on a pad 300 m away, **Relay Sat 1** in a 100 km orbit (on rails unless you raise its physics range or make it active), and **Rover R-1**, a drivable rover on rolling hills 190 m from the pad. Open two browser windows, enable kRPC in each, and follow a different craft in each. `src/links/krpc/krpc.integration.test.ts` runs the real kRPC client against it.
+It also runs a **mock kRPC server** on `ws://localhost:50001` (`mock/krpc.ts`, protobuf over WebSockets, protocol 2), sharing the same simulation. Craft 1–3 have **parts** (batteries, tanks, panels, wheels, antennas, drain valves, a fuel cell, a crewed cabin with a Kerbalism-style scrubber) with a simple power and resource simulation (`mock/parts.ts`), so switchboards and faults can be tried without KSP. It has four craft: the simulated rocket (active), a second rocket **Kerbal X-2** on a pad 300 m away, **Relay Sat 1** in a 100 km orbit (on rails unless you raise its physics range or make it active), and **Rover R-1**, a drivable rover on rolling hills 190 m from the pad. Open two browser windows, enable kRPC in each, and follow a different craft in each. `src/core/links/krpc/krpc.integration.test.ts` runs the real kRPC client against it.
 
 A **mock JRTI** runs on `http://localhost:8080` (`mock/jrti.ts`). It has two cameras, the rover's NavCam and a pad camera looking east. Each renders a live view from its craft's real position and attitude, with the other craft drawn at their true bearings. Enable it with LINK → JRTI.
 
 ## Layout
 
 ```
-src/api/        protocol types, key catalog, WebSocket client (TelemachusClient), cameras
-src/links/      link interfaces, LinkRouter + routing policy, hub (composition root), Telemachus adapter
-src/cameras/    camera sources: CameraSource interface, Telemachus snapshots, JRTI MJPEG streams
-src/parts/      parts model and commands (PartsDirectory), kRPC parts reader — shared with the server
-src/ops/        mission ops protocol and the role table (roles.ts): polls, events, faults, messages (shared with the server)
-src/config/     layout model (tabs, panels, spacers, groups: pure edits, unit tested), factory layout, v1 migration
-src/panels/     panel registry (every panel type that can go on a tab), command switches, notes
+shared/         used by the browser and the server: ops protocol and roles, parts model, kRPC session, bodies, resources, layout model
+src/core/       no React: API keys and protocol, game links (links/krpc, links/telemachus), camera sources, layout store, services
+src/app/        composition root (services.ts), wiring between services, hooks, definePanel and the FeatureModule contract
+src/ui/         plain components: seven-segment, lamps, guarded switch, throttle, charts, navball, orbit plot, theme.css
+src/widgets/    components that read telemetry themselves (strip chart, system toggles, event log)
+src/features/   one folder per feature (booster, guido, rover, switchboard, simsup…), one file per panel
+src/layout/     panel registry, the tab grid and the layout editor
+src/shell/      top bar, tab bar, status bar and the LINK, craft and join dialogs
 config/         default-ui.json: the project default layout and roles (written by SAVE AS DEFAULT and role edits)
-server/ops/     ops hub (WebSocket /__ops in the dev server) and pure mission state
+server/ops/     ops hub (WebSocket /__ops in the dev server), its message handlers and pure mission state
+server/http/    relays, config endpoints and game gateway for the dev server
 server/config/  reading/writing config/default-ui.json, game-PC detection
 server/fault/   fault engine, scenario registry and scenarios, kRPC GameActions adapter
-src/links/krpc/ kRPC session, connection, craft tracker, telemetry/command registries and maps, KrpcLink
-src/state/      zustand store, useTelemetry hooks, command log, ring buffers for charts, layout (ui.ts) + camera stores,
-                keyboard control schemes (manual.ts flight, drive.ts rover, controlScheme.ts picks one)
-src/ui/         theme.css, panel, seven-segment, lamps, guarded switch, rotary, throttle, charts, navball (canvas gimbal ball), orbit plot,
-                camera monitor, layout grid (grid.tsx) and editor (editor.tsx), data panels + field editor
-src/consoles/   the panels of the original stations (each panel a small component the registry uses)
 mock/           Node mock of the Telemachus datalink, plus mock kRPC (krpc.ts, krpcWorld.ts) and JRTI (jrti.ts) servers
+test/           layer rules, a render test of every panel, and tests of the services together
 ```
+
+To add a panel, write it with `definePanel` in a feature folder and list it in that folder's `index.ts`. A new feature is a folder
+plus one line in `src/features/index.ts`.
 
 Fonts: DSEG7/DSEG14 (SIL OFL), VT323, Share Tech Mono and Stardos Stencil (all via npm, all self-hosted in the build).

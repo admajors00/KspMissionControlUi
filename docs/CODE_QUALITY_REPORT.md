@@ -2,6 +2,18 @@
 
 *Reviewed 2026-12-14 against the working tree on `main` (including uncommitted mission-ops work). About 14,000 lines of TypeScript/TSX in `src/`, `server/` and `mock/`.*
 
+> **Status, 2026-12-15: phases 1 to 4 are implemented.** The findings below describe the code *before* that, so their file links point
+> at paths that no longer exist. For the current structure see the architecture map in [CLAUDE.md](../CLAUDE.md).
+>
+> **Done differently:**
+> - The layer rules and the import-cycle check are a test (`test/architecture.test.ts`) instead of ESLint rules.
+> - Component tests render on the server with fake services, so there's no jsdom or Testing Library. They cover drawing, not clicks.
+> - The feature list is `src/features/index.ts`, not `app/features.ts`, so `app/` never imports a feature.
+> - Features don't seed `defaultTabs`: `config/default-ui.json` already holds the default layout.
+> - No path aliases; `shared/` is reached by relative imports.
+>
+> **Still open:** ESLint itself, M3 (inline styles) and M5 (splitting the mock server).
+
 ## 1. Summary
 
 The codebase is better than its README disclaimer suggests. The **game-link layer** and the **fault engine** are textbook SOLID: small interfaces, a composition root, pure policy functions, registries you extend without editing, and injected test doubles. The **panel registry** and the **pure config model** make the UI data-driven.
