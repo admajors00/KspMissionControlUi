@@ -20,7 +20,7 @@ npm run package    # build + scripts/package.mjs: a static build that Telemachus
 ```
 
 - **Server-side code does not hot-reload.** `server/**` and the Vite plugins load once, so after changing them restart `npm run dev`.
-- Before handing work back, run `npm test` and `npm run typecheck`. For UI changes, also check them in the browser against `npm run mock`.
+- Before handing work back, run `npm test` and `npm run typecheck`. For UI changes, also check them in the browser against `npm run mock`. If KSP itself is running it holds the same ports: move the mock with `PORT`, `KRPC_PORT` and `JRTI_PORT`, and don't send test commands to the real game.
 - The user commits manually. Make each topic its own commit, and **commit only when asked**.
 
 ## How it talks to the game
@@ -33,34 +33,41 @@ Three independent links, all from the **browser** to the game PC:
 | kRPC WebSockets (protobuf) | kRPC 0.8 (`@krpc-org/krpc`) | 50001 | any craft (not only the active one), rover driving, **per-part** control, the fault engine |
 | JRTI MJPEG | JustReadTheInstructions | 8080 | live Hullcam video |
 
-- `src/links/`: `LinkRouter` routes each telemetry key and command to whichever link can serve it (kRPC maps in `src/links/krpc/*Map.ts`). `hub.ts` is the composition root.
-- kRPC and JRTI default to the same host as Telemachus. Opened from another PC, the defaults point at the PC that served the page (`defaultHostPort()` in `src/state/store.ts`).
-- Camera list and JRTI go through relays in `vite.config.ts` (CORS). `ksp/GameData/TelemachusHullcamFix` holds ModuleManager patches for Telemachus + HullCameraVDS (camera list, backwards feeds).
+- `src/core/links/`: `LinkRouter` routes each telemetry key and command to whichever link can serve it (kRPC maps in `krpc/*Map.ts`). `providers.ts` is the only file that names the concrete link classes; `GameSession` (`src/core/services/`) owns the links and reconnects.
+- kRPC and JRTI default to the same host as Telemachus. Opened from another PC, the defaults point at the PC that served the page (`defaultHostPort()` in `src/core/links/host.ts`).
+- Camera list and JRTI go through relays in `server/http/` (CORS). `ksp/GameData/TelemachusHullcamFix` holds ModuleManager patches for Telemachus + HullCameraVDS (camera list, backwards feeds).
 
 ## Architecture map
 
 ```
-src/config/     layout model (tabs → items: panel | spacer | group), pure edit functions, factory layout (builtin.ts), v1 migration
-src/panels/     registry.tsx: EVERY panel type (title, category, default width, render, optional Settings). Command switches, notes
-src/consoles/   the bodies of the built-in panels (one small component per panel), grouped by original station
-src/ui/         grid.tsx (renders a tab; drag/drop/resize), editor.tsx (edit bar + dialogs), switchboard.tsx, navball, camera, components
-src/state/      zustand stores: store.ts (links, telemetry, command log), ui.ts (this browser's layout + undo), ops.ts (ops hub client),
-                parts.ts (kRPC parts polling), permission.ts (role command gate), manual.ts / drive.ts (keyboard flying / driving)
-src/ops/        shared with the server: protocol.ts (messages), roles.ts (role table + permission rules)
-src/parts/      parts model + PartCommand, kRPC parts reader, switchboard folders
-server/ops/     OpsHub (WebSocket /__ops in the dev server) + Mission (pure state: roster, polls, rules, events)
+shared/         used by browser and server: ops/ (protocol, roles), parts/ (model, kRPC reader), krpc/, domain/ (bodies, resources), config/model.ts (layout model)
+src/core/       no React: api/ (keys, protocol), links/, cameras/, layout/ (LayoutStore, factory layout builtin.ts, migration), lib/ (storage, events, polling),
+                services/ (GameSession, CommandService, CommandGate, TelemetryCache, PartsService, OpsClient, KeyboardControl…)
+src/app/        services.ts (createServices: the composition root), wiring.ts (startApp, reactions between services), hooks.ts, panel.tsx (definePanel), feature.ts (FeatureModule)
+src/ui/         plain components: props in, no services. src/widgets/: components that read services (charts, system toggles, event log)
+src/features/   one folder per feature: index.ts (its FeatureModule), one file per panel, its pure logic and tests. index.ts lists them all
+src/layout/     panel registry (from the features), TabView (drag/drop/resize), editor/ (edit bar + dialogs)
+src/shell/      App, top bar, tab bar, status bar, LINK / craft / join dialogs, shortcuts
+server/ops/     OpsHub (WebSocket /__ops: transport only), handlers/ (one entry per message, with its guard), GameConnection, Mission (pure state)
 server/fault/   fault engine: Scenario registry, scenarios/*, GameActions port, KrpcGame adapter (its own kRPC connection)
-server/config/  read/write config/default-ui.json, isLocalAddress() (game-PC detection)
+server/http/    Vite plugins: camera and JRTI relays, /__config endpoints, ops hub, game gateway
+server/config/  read/write config/default-ui.json, isLocalRequest() (game-PC detection)
 config/         default-ui.json: the project default layout (tabs) and roles. Written by the UI from the game PC
 mock/           mock Telemachus, kRPC (krpc.ts + krpcWorld.ts with craft and a parts simulation in parts.ts) and JRTI
+test/           tests across modules: architecture.test.ts (layer rules), panels.test.tsx (draws every panel), services.test.ts, fakes.ts
 ```
 
-The owner asked for **SOLID** design, so follow the existing seams:
-- Add a panel with one entry in `src/panels/registry.tsx`.
-- Add a fault scenario with one `register(...)` in `server/fault/registry.ts`.
-- New game backends implement interfaces (`PartsDirectory`, `GameActions`, link interfaces) rather than branching.
+Imports only go down: `shared ← core ← app ← widgets ← features ← layout ← shell` (`ui` uses only `core` and `shared`). **Features
+never import each other**, and `server` never imports `src`. `test/architecture.test.ts` enforces this; fix the import, don't add an exception.
 
-Keep logic in pure, tested modules (`config/model.ts`, `ops/roles.ts`, `panels/switchTargets.ts`, `server/ops/mission.ts`, the fault engine) and keep components thin.
+The owner asked for **SOLID** design, so extend by adding, not editing:
+- **Panel:** a file in `src/features/<x>/` with `definePanel`, listed in that feature's `index.ts`. Give it `parseConfig` if it has settings and `requires` if it needs the hub or SimSup. Never rename a saved panel `type`.
+- **Feature:** a folder exporting a `FeatureModule`, plus a line in `src/features/index.ts`. It can add panels, a LINK dialog section, auto links, keyboard schemes and background work. State of its own goes in `defineService`.
+- **Keyboard scheme:** a `ControlScheme` class (see `rover/DriveControl.ts`). **Game link:** a `RoutableLink`, a provider in `providers.ts`, a line in `createServices`.
+- **Ops message:** its type in `shared/ops/protocol.ts` and an entry in `server/ops/handlers/`. **Fault scenario:** one `register(...)` in `server/fault/registry.ts`.
+- **A reaction across services:** an event in `core/services/events.ts`, wired in `app/wiring.ts`. No module-level state; saved settings go through `core/lib/storage.ts`, never `localStorage`.
+
+Keep logic in pure, tested modules (`shared/config/model.ts`, `shared/ops/roles.ts`, each feature's `.ts` files, `server/ops/mission.ts`, the fault engine) and keep components thin.
 
 ## Key behaviours and decisions
 
@@ -69,11 +76,11 @@ Keep logic in pure, tested modules (`config/model.ts`, `ops/roles.ts`, `panels/s
   - **Only the game PC** may save the default (`PUT /__config/default` checks `isLocalAddress`). Vite doesn't watch `config/`, so saving doesn't reload everyone's page.
   - Above/below placement uses **stacks**: groups with `layout: "stack"` (unframed, one column). `editTabs` runs `normalizeStacks` after every edit, which dissolves 1-item stacks and flattens nested ones.
   - Item ids must be unique across tabs. Factory ids are the old panel titles; a second copy gets a `<tab>:` prefix.
-- **Panels inside the grid:** the grid draws the frame, plate and tools. `Panel` inside `ItemChrome` renders only its children.
+- **Panels inside the grid:** the layout draws the frame, plate and tools (`PanelFrame`). A feature's panel renders only its contents.
 - **Roles are data**
   - The role table lives in `config/default-ui.json` and is owned by the hub. Edits are accepted only from the game PC (the `hello.local` flag).
   - Permissions: `command`, `lead`, `vote`, `simsup`, `hidden`, `boards[]`. Role **ids** never change; names do.
-  - `command` is enforced in the browser: `send()`, `useSignal().canCommand` and keyboard arming all check `state/permission.ts`.
+  - `command` is enforced in the browser: `send()`, `useSignal().canCommand` and keyboard arming all check `CommandGate`.
 - **Switchboards and part switches** (kRPC)
   - A part is identified by its label: the name tag, or the title numbered `#1`, `#2` when titles repeat.
   - Name tags need the **KSPCommunityPartModules** or **kOS** mod, and the user has neither. Without one, kRPC throws on `Part.tag`; the reader catches that once and stops asking.
@@ -90,7 +97,7 @@ Keep logic in pure, tested modules (`config/model.ts`, `ops/roles.ts`, `panels/s
   - kRPC needs address `0.0.0.0` and allowed origins `localhost,http://<tailscale-ip>:5173`.
   - kRPC rejects unknown host names, so friends connect by IP.
   - Vite allows `*.ts.net` hosts.
-  - A Cloudflare tunnel (`missioncontrol.majorsmakes.com` → :5173) also works. Only the web port is reachable there, so on an HTTPS page whose game host is the page's own host, all three links go through the **game gateway**: `/__game/{telemachus,krpc,jrti}`, Vite proxies to 127.0.0.1 (`src/links/gateway.ts`, `gameGateway()` in `vite.config.ts`). The gateway drops the Origin header, so kRPC's allowed-origins list doesn't apply to it.
+  - A Cloudflare tunnel (`missioncontrol.majorsmakes.com` → :5173) also works. Only the web port is reachable there, so on an HTTPS page whose game host is the page's own host, all three links go through the **game gateway**: `/__game/{telemachus,krpc,jrti}`, Vite proxies to 127.0.0.1 (`src/core/links/gateway.ts`, `server/http/gameGateway.ts`). The gateway drops the Origin header, so kRPC's allowed-origins list doesn't apply to it.
 
 ## Open items (not yet checked in the real game)
 
@@ -103,6 +110,5 @@ Everything above was tested against the mock, not KSP. Check these in a real fli
 
 ## Housekeeping
 
-- Three placeholder files were left by the layout rewrite and should be removed: `git rm src/ui/layout.tsx src/ui/gridContext.ts src/state/layout.test.ts`.
 - `npx tsx scripts/make-default-config.ts` resets `config/default-ui.json` to the factory layout and roles.
 - `docs/MISSION_OPS_PLAN.md` is the design record for roles, polls and failures (now implemented).

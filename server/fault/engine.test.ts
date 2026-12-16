@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { ArmSpec, MissionEvent } from "../../src/ops/protocol";
-import type { PartCommand, PartInfo } from "../../src/parts/types";
+import type { ArmSpec, MissionEvent } from "../../shared/ops/protocol";
+import type { PartCommand, PartInfo } from "../../shared/parts/types";
 import { FaultEngine, UNLOADED } from "./engine";
 import { defaultScenarios } from "./registry";
 import type { CraftTelemetry, GameActions } from "./types";

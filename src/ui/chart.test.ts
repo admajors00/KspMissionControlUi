@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { chartWindow } from "./chart";
-import { Ring } from "../state/ring";
+import { Ring } from "../core/lib/ring";
 
 describe("chartWindow", () => {
   it("pins the first sample to the left edge while the window fills", () => {

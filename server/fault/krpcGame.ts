@@ -1,8 +1,9 @@
-import type { CraftEntry as CraftListEntry } from "../../src/ops/protocol";
+import type { CraftEntry as CraftListEntry } from "../../shared/ops/protocol";
 import type { SpaceCenter } from "@krpc-org/krpc";
-import { type KrpcSession, openKrpcSession } from "../../src/links/krpc/session";
-import { KrpcPartsReader } from "../../src/parts/krpcParts";
-import type { PartCommand, PartInfo } from "../../src/parts/types";
+import { ELECTRIC_CHARGE } from "../../shared/domain/resources";
+import { type KrpcSession, openKrpcSession } from "../../shared/krpc/session";
+import { KrpcPartsReader } from "../../shared/parts/krpcParts";
+import type { PartCommand, PartInfo } from "../../shared/parts/types";
 import type { CraftTelemetry, GameActions } from "./types";
 
 const FLYABLE = new Set(["base", "lander", "plane", "probe", "relay", "rover", "ship", "station", "eva"]);
@@ -87,7 +88,7 @@ export class KrpcGame implements GameActions {
     const v = e.vessel;
     e.surface ??= await v.getSurfaceReferenceFrame();
     const [met, situation, flight, orbit, thrust, res] = await Promise.all([v.getMET(), v.getSituation(), v.flight(e.surface), v.getOrbit(), v.getThrust(), v.getResources()]);
-    const [altitude, body, ec, ecMax] = await Promise.all([flight.getMeanAltitude(), orbit.getBody().then((b) => b.getName()), res.amount("ElectricCharge"), res.max("ElectricCharge")]);
+    const [altitude, body, ec, ecMax] = await Promise.all([flight.getMeanAltitude(), orbit.getBody().then((b) => b.getName()), res.amount(ELECTRIC_CHARGE), res.max(ELECTRIC_CHARGE)]);
     return { met, situation: situation.name, altitude, body, thrust, ec, ecMax };
   }
 }

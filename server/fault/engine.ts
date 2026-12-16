@@ -1,5 +1,5 @@
-import type { ArmSpec, EventTrigger, FaultView, MissionEvent, SwitchboardKind } from "../../src/ops/protocol";
-import type { PartCommand, PartInfo } from "../../src/parts/types";
+import type { ArmSpec, EventTrigger, FaultView, MissionEvent, SwitchboardKind } from "../../shared/ops/protocol";
+import type { PartCommand, PartInfo } from "../../shared/parts/types";
 import type { ScenarioRegistry } from "./registry";
 import type { CraftTelemetry, FaultContext, GameActions, Scenario } from "./types";
 

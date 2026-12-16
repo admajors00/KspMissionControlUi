@@ -42,7 +42,7 @@ describe("mission state", () => {
   });
 
   it("follows an edited role table: renamed roles, new lead, deleted roles fall back to OBSERVER", async () => {
-    const { DEFAULT_ROLES } = await import("../../src/ops/roles");
+    const { DEFAULT_ROLES } = await import("../../shared/ops/roles");
     const m = new Mission(() => 1000);
     m.join("a", "Gene", "FLIGHT");
     m.join("b", "Sy", "EECOM");

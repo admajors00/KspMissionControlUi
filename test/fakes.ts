@@ -1,0 +1,92 @@
+import { defaultScenarios } from "../server/fault/registry";
+import type { PublicState } from "../shared/ops/protocol";
+import { DEFAULT_ROLES, SINGLE_PLAYER } from "../shared/ops/roles";
+import type { LinkProvider, LinkState, RoutableLink, TelemetryValues } from "../src/core/links/types";
+import { memoryStorage } from "../src/core/lib/storage";
+import { createServices, type Services } from "../src/app/services";
+
+/** A game link that records what it's asked and lets the test say what comes back. */
+export class FakeLink implements RoutableLink {
+  readonly id = "telemachus";
+  readonly name = "TELEMACHUS";
+  readonly lastError = null;
+  readonly commands: string[] = [];
+  private state: LinkState = "idle";
+  private readonly keys = new Map<string, number>();
+  private readonly stateListeners = new Set<(s: LinkState) => void>();
+  private readonly valueListeners = new Set<(v: TelemetryValues) => void>();
+
+  getState() {
+    return this.state;
+  }
+  setState(s: LinkState) {
+    this.state = s;
+    for (const l of this.stateListeners) l(s);
+  }
+  push(v: TelemetryValues) {
+    for (const l of this.valueListeners) l(v);
+  }
+  onState(l: (s: LinkState) => void) {
+    this.stateListeners.add(l);
+    return () => void this.stateListeners.delete(l);
+  }
+  onValues(l: (v: TelemetryValues) => void) {
+    this.valueListeners.add(l);
+    return () => void this.valueListeners.delete(l);
+  }
+  subscribe(keys: readonly string[]) {
+    for (const k of keys) this.keys.set(k, (this.keys.get(k) ?? 0) + 1);
+    return () => {
+      for (const k of keys) {
+        const n = (this.keys.get(k) ?? 0) - 1;
+        if (n > 0) this.keys.set(k, n);
+        else this.keys.delete(k);
+      }
+    };
+  }
+  subscribedKeys() {
+    return [...this.keys.keys()];
+  }
+  async run(command: string) {
+    this.commands.push(command);
+    return { command, value: 0 };
+  }
+  connect() {
+    this.setState("open");
+  }
+  disconnect() {
+    this.setState("closed");
+  }
+  setRate() {}
+}
+
+/** As if the hub had answered and this browser had taken the all-permissions role. */
+export function joinHub(s: Services): void {
+  const pub: PublicState = {
+    roster: [{ id: "C1", name: "Jeb", role: SINGLE_PLAYER, joinedAt: 0 }],
+    poll: null,
+    pollHistory: [],
+    rules: ["ABORT BELOW 10% EC"],
+    difficulty: "easy",
+    missionStart: null,
+    events: [],
+    debriefPublished: false,
+    engine: { state: "idle" },
+    roles: DEFAULT_ROLES,
+  };
+  s.ops.store.setState({ connected: true, id: "C1", pub, sim: { scenarios: defaultScenarios().list().map((x) => x.info), faults: [], craft: [], events: [], cascade: false } });
+}
+
+/** The app's services on a fake game and memory storage. `links` collects one link per connect. */
+export function fakeServices(saved: Record<string, string> = {}): { services: Services; links: FakeLink[] } {
+  const links: FakeLink[] = [];
+  const provider: LinkProvider = {
+    id: "telemachus",
+    create() {
+      const l = new FakeLink();
+      links.push(l);
+      return l;
+    },
+  };
+  return { services: createServices({ storage: memoryStorage(saved), providers: [provider] }), links };
+}
