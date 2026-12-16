@@ -1,0 +1,40 @@
+import type { EventBus } from "../core/lib/events";
+import { TELEMACHUS } from "../core/links/ids";
+import { AutoLinks } from "../core/services/AutoLinks";
+import type { AppEvents } from "../core/services/events";
+import type { FeatureModule } from "./feature";
+import type { Services } from "./services";
+
+/** What one service's news means to another. Every reaction that crosses services is here. */
+function wireEvents(s: Services, autoLinks: AutoLinks): (() => void)[] {
+  const on: EventBus<AppEvents>["on"] = (type, listener) => s.events.on(type, listener);
+  return [
+    on("role.changed", ({ role, mayCommand }) => {
+      // Disarm first: letting go of the craft sends commands, which the gate would refuse.
+      if (!mayCommand) s.keyboard.disarm();
+      s.gate.set(role, mayCommand);
+    }),
+    // every part switch goes into the mission log (and the debrief)
+    on("part.action", ({ text, board, part }) => s.ops.send({ t: "action", text, system: board, part, craft: s.session.craftName() })),
+    // the game came up: see which other links answer now
+    on("link.state", ({ id, state }) => {
+      if (id === TELEMACHUS && state === "open") void autoLinks.check();
+    }),
+  ];
+}
+
+/** Connect everything. Returns the function that stops it again; the app can be started more than once. */
+export function startApp(s: Services, features: readonly FeatureModule[]): () => void {
+  const autoLinks = new AutoLinks(() => features.flatMap((f) => f.autoLinks?.(s) ?? []));
+  for (const scheme of features.flatMap((f) => f.controlSchemes?.(s) ?? [])) s.keyboard.register(scheme);
+  const stops = [...wireEvents(s, autoLinks), ...features.flatMap((f) => f.start?.(s) ?? [])];
+  s.session.connect();
+  stops.push(s.ops.start());
+  void autoLinks.check();
+  void s.layout.loadServerDefault();
+  return () => {
+    s.keyboard.disarm();
+    for (const stop of stops) stop();
+    s.session.disconnect();
+  };
+}

@@ -5,6 +5,12 @@
 
 export type SwitchboardKind = "power" | "propellant" | "comms" | "life";
 export const BOARDS: SwitchboardKind[] = ["power", "propellant", "comms", "life"];
+export const BOARD_TITLES: Record<SwitchboardKind, string> = {
+  power: "POWER SWITCHBOARD",
+  propellant: "PROPELLANT SWITCHBOARD",
+  comms: "COMMS SWITCHBOARD",
+  life: "LIFE SUPPORT (KERBALISM)",
+};
 
 /** A role id. Ids never change once made (members, polls and switches refer to them); names can. */
 export type Role = string;
