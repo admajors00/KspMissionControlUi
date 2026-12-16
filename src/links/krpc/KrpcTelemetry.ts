@@ -1,7 +1,7 @@
 import type { TelemetryValue } from "../../api/protocol";
 import type { TelemetryValues } from "../types";
 import type { CraftHandles, GlobalHandles } from "./handles";
-import type { KrpcSession, StreamHandle } from "./session";
+import type { KrpcSession, StreamHandle } from "../../../shared/krpc/session";
 import type { DerivedEntry, StreamEntry, TelemetryRegistry } from "./telemetryMap";
 
 export interface TelemetryContext {

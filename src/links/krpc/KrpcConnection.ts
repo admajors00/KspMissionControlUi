@@ -1,5 +1,5 @@
 import type { LinkState } from "../types";
-import type { KrpcSession } from "./session";
+import type { KrpcSession } from "../../../shared/krpc/session";
 
 export interface ConnectionOptions {
   backoff?: { min: number; max: number };

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { gatewayUrl, usesGateway, type PageLocation } from "./gateway";
-import { connectAt } from "./krpc/session";
+import { connectAt } from "../../shared/krpc/session";
 
 const tunnel: PageLocation = { protocol: "https:", hostname: "missioncontrol.example.com", host: "missioncontrol.example.com", pathname: "/" };
 const lan: PageLocation = { protocol: "http:", hostname: "192.168.1.20", host: "192.168.1.20:5173", pathname: "/" };

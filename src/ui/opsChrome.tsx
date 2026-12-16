@@ -1,6 +1,6 @@
 import { useState } from "react";
-import type { PollAnswer } from "../ops/protocol";
-import { OBSERVER, type Role, permsOf, roleName } from "../ops/roles";
+import type { PollAnswer } from "../../shared/ops/protocol";
+import { OBSERVER, type Role, permsOf, roleName } from "../../shared/ops/roles";
 import { joinOps, opsPollAnswer, useMyRole, useOps, useRoles } from "../state/ops";
 import { PushButton } from "./components";
 

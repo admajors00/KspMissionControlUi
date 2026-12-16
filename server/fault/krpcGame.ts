@@ -1,8 +1,8 @@
-import type { CraftEntry as CraftListEntry } from "../../src/ops/protocol";
+import type { CraftEntry as CraftListEntry } from "../../shared/ops/protocol";
 import type { SpaceCenter } from "@krpc-org/krpc";
-import { type KrpcSession, openKrpcSession } from "../../src/links/krpc/session";
-import { KrpcPartsReader } from "../../src/parts/krpcParts";
-import type { PartCommand, PartInfo } from "../../src/parts/types";
+import { type KrpcSession, openKrpcSession } from "../../shared/krpc/session";
+import { KrpcPartsReader } from "../../shared/parts/krpcParts";
+import type { PartCommand, PartInfo } from "../../shared/parts/types";
 import type { CraftTelemetry, GameActions } from "./types";
 
 const FLYABLE = new Set(["base", "lander", "plane", "probe", "relay", "rover", "ship", "station", "eva"]);

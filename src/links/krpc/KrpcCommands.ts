@@ -1,7 +1,7 @@
 import type { CommandResult } from "../types";
 import type { CommandRegistry } from "./commandMap";
 import type { CraftHandles, GlobalHandles } from "./handles";
-import type { KrpcSession } from "./session";
+import type { KrpcSession } from "../../../shared/krpc/session";
 
 export interface CommandContext {
   session(): KrpcSession | null;

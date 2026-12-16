@@ -2,7 +2,7 @@ import { useMemo } from "react";
 import { create } from "zustand";
 import { DEFAULT_CONFIG } from "../config/defaults";
 import { migrateV1 } from "../config/migrate";
-import { type TabDef, normalizeStacks, sanitizeConfig, sanitizeTabs } from "../config/model";
+import { type TabDef, normalizeStacks, sanitizeConfig, sanitizeTabs } from "../../shared/config/model";
 import { LS_LAYOUT_V1, loadV1Layouts } from "./layout";
 
 /**

@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { create } from "zustand";
-import type { SwitchboardKind } from "../ops/protocol";
-import { type PartCommand, type PartInfo, describeCommand, partLabel, totals } from "../parts/types";
+import type { SwitchboardKind } from "../../shared/ops/protocol";
+import { type PartCommand, type PartInfo, describeCommand, partLabel, totals } from "../../shared/parts/types";
 import { getHub, addLog, useMC } from "./store";
 
 /**

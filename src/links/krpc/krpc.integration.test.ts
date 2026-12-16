@@ -7,7 +7,7 @@ import type { WebSocketServer } from "ws";
 import { startKrpcMock } from "../../../mock/krpc";
 import { createMockWorld } from "../../../mock/krpcWorld";
 import { KrpcLink } from "./KrpcLink";
-import { openKrpcSession } from "./session";
+import { openKrpcSession } from "../../../shared/krpc/session";
 
 const PORT = 50101;
 const state: Record<string, any> = { ut: 5000, x: 0, y: 600075, vx: 174.9, vy: 0, heading: 90, pitch: 90, roll: 90, throttle: 0, stage: 2, sas: false, sasMode: "StabilityAssist", paused: false, warpIndex: 0 }; // eslint-disable-line @typescript-eslint/no-explicit-any

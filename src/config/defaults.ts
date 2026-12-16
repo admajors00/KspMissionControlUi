@@ -1,6 +1,6 @@
 import bundled from "../../config/default-ui.json";
 import { BUILTIN_CONFIG } from "./builtin";
-import { type UiConfig, sanitizeConfig } from "./model";
+import { type UiConfig, sanitizeConfig } from "../../shared/config/model";
 
 /**
  * The project's default configuration, as bundled into this build from config/default-ui.json. The dev server

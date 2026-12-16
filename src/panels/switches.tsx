@@ -1,8 +1,8 @@
 import { useMemo } from "react";
 import { asBool } from "../api/protocol";
-import type { PanelItem } from "../config/model";
-import { newId } from "../config/model";
-import { partLabel } from "../parts/types";
+import type { PanelItem } from "../../shared/config/model";
+import { newId } from "../../shared/config/model";
+import { partLabel } from "../../shared/parts/types";
 import { useActionKeys, useReadableKeys } from "../state/catalog";
 import { useMyRole, useRoles } from "../state/ops";
 import { partCommand, useParts, usePartsPolling } from "../state/parts";

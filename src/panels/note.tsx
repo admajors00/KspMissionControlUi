@@ -1,4 +1,4 @@
-import type { PanelItem } from "../config/model";
+import type { PanelItem } from "../../shared/config/model";
 import type { SettingsProps } from "./registry";
 
 const textOf = (item: PanelItem) => (typeof item.config?.text === "string" ? item.config.text : "");

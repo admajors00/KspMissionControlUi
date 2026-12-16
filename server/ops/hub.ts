@@ -1,8 +1,8 @@
 import type { IncomingMessage, Server } from "node:http";
 import type { Duplex } from "node:stream";
 import { WebSocketServer, type WebSocket } from "ws";
-import { type ClientMsg, OPS_PATH, type ServerMsg, type SimSupState } from "../../src/ops/protocol";
-import { BOARDS, type Role, type RoleDef, type SwitchboardKind, sanitizeRoles } from "../../src/ops/roles";
+import { type ClientMsg, OPS_PATH, type ServerMsg, type SimSupState } from "../../shared/ops/protocol";
+import { BOARDS, type Role, type RoleDef, type SwitchboardKind, sanitizeRoles } from "../../shared/ops/roles";
 import { isLocalRequest, readConfig, writeConfigSections } from "../config/file";
 import { FaultEngine } from "../fault/engine";
 import { KrpcGame } from "../fault/krpcGame";

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { PartInfo } from "../parts/types";
+import type { PartInfo } from "../../shared/parts/types";
 import { COMMAND_PRESETS, commandToSend, mayOperate, partActions, partCommandFor, partState, sanitizeSwitches } from "./switchTargets";
 
 const parts: PartInfo[] = [

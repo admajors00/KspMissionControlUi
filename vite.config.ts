@@ -135,7 +135,7 @@ function configFile(): Plugin {
     let body = "";
     for await (const chunk of req) body += chunk;
     try {
-      const { sanitizeTabs } = await import("./src/config/model");
+      const { sanitizeTabs } = await import("./shared/config/model");
       const tabs = sanitizeTabs(JSON.parse(body).tabs);
       writeConfigSections({ tabs });
       json(200, { ok: true, file: CONFIG_FILE, tabs: tabs.length });

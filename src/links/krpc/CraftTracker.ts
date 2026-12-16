@@ -1,7 +1,7 @@
 import type { SpaceCenter } from "@krpc-org/krpc";
 import type { CraftInfo, CraftSelection } from "../types";
 import { type CraftHandles, resolveCraftHandles } from "./handles";
-import type { KrpcSession, StreamHandle } from "./session";
+import type { KrpcSession, StreamHandle } from "../../../shared/krpc/session";
 
 /** Craft types shown in the picker: things a person flies, not debris, flags or asteroids. */
 const FLYABLE = new Set(["base", "lander", "plane", "probe", "relay", "rover", "ship", "station", "eva"]);

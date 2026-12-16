@@ -1,5 +1,5 @@
 import { CMD, K, MECHJEB, SAS_MODES } from "../api/keys";
-import { type PartCommand, type PartInfo, partLabel } from "../parts/types";
+import { type PartCommand, type PartInfo, partLabel } from "../../shared/parts/types";
 
 /**
  * Command switches: what a custom switch is connected to, and how its state is read. Pure (unit tested); the

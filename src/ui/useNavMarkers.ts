@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { BODIES } from "../api/bodies";
+import { BODIES } from "../../shared/domain/bodies";
 import { K } from "../api/keys";
 import { TelemetryValue, asNumber } from "../api/protocol";
 import { useTelemetry } from "../state/store";
