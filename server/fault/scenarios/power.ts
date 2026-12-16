@@ -1,9 +1,9 @@
 import type { PartInfo } from "../../../shared/parts/types";
+import { ELECTRIC_CHARGE as EC } from "../../../shared/domain/resources";
 import { partLabel } from "../../../shared/parts/types";
 import type { Scenario, ScenarioTick } from "../types";
 import { holdScenario, targetPart, valveFor } from "./common";
 
-const EC = "ElectricCharge";
 const hasEC = (p: PartInfo) => p.resources.some((r) => r.name === EC && r.max > 0);
 const ecOf = (p: PartInfo) => p.resources.find((r) => r.name === EC);
 

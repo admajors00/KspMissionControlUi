@@ -1,9 +1,9 @@
+import { PROPELLANTS } from "../../../shared/domain/resources";
 import type { PartInfo } from "../../../shared/parts/types";
 import { partLabel } from "../../../shared/parts/types";
 import type { Scenario, ScenarioTick } from "../types";
 import { holdScenario, targetPart } from "./common";
 
-const PROPELLANTS = ["LiquidFuel", "Oxidizer", "MonoPropellant", "XenonGas"];
 const props = (p: PartInfo) => p.resources.filter((r) => PROPELLANTS.includes(r.name) && r.max > 0);
 const leakValve = (parts: PartInfo[], tank: PartInfo) => {
   const names = props(tank).map((r) => r.name);
