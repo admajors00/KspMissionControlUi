@@ -3,7 +3,7 @@ import { create } from "zustand";
 import { useShallow } from "zustand/react/shallow";
 import { SIGNAL_TEXT, TelemetryValue, asNumber } from "../api/protocol";
 import { type Hub, type KrpcSettings, createHub, loadKrpcSettings, saveKrpcSettings } from "../links/hub";
-import type { CommandSink, CraftDirectory, LinkState, TelemetrySource, TelemetryValues } from "../links/types";
+import type { CommandSink, CraftDirectory, LinkState, TargetInfo, TelemetrySource, TelemetryValues } from "../links/types";
 import { K } from "../api/keys";
 import { Ring, chartClock } from "./ring";
 import { roleMayCommand, useRoleGate } from "./permission";
@@ -115,6 +115,32 @@ export function getClient(): (TelemetrySource & CommandSink) | null {
 /** The links themselves, for diagnostics. */
 export function getHub(): Hub | null {
   return hub;
+}
+
+/** What the active craft can target now (kRPC: craft and bodies; Telemachus alone: bodies). Empty with no link. */
+export function listTargets(): Promise<TargetInfo[]> {
+  return hub ? hub.targets.listTargets().catch(() => []) : Promise.resolve([]);
+}
+
+/** Set KSP's target. A command like any other: the role must be allowed to command, and it goes in the log. */
+export async function setTarget(t: TargetInfo): Promise<boolean> {
+  const id = addLog("up", `TARGET ${t.name}`, { status: "pending" });
+  if (!roleMayCommand()) {
+    patchLog(id, { status: "nak", detail: `ROLE ${useRoleGate.getState().role ?? ""} MAY NOT COMMAND`.replace("  ", " ") });
+    return false;
+  }
+  if (!hub) {
+    patchLog(id, { status: "nak", detail: "NO LINK" });
+    return false;
+  }
+  try {
+    await hub.targets.setTarget(t.id);
+    patchLog(id, { status: "ack", detail: "SET" });
+    return true;
+  } catch (e) {
+    patchLog(id, { status: "nak", detail: (e as Error).message.toUpperCase() });
+    return false;
+  }
 }
 
 /** Craft listing and selection, when kRPC is in use. */

@@ -102,4 +102,22 @@ describe("kRPC integration", () => {
     await until(() => link.followsActive());
     expect((await link.run("f.stage")).error).toBeUndefined();
   });
+
+  it("lists targets (other craft, then bodies) and sets one of each", async () => {
+    const targets = await link.listTargets();
+    const vessels = targets.filter((t) => t.kind === "vessel").map((t) => t.name);
+    const active = (await link.listCraft()).find((c) => c.isActive)!.name;
+    expect(vessels).toContain("Relay Sat 1");
+    expect(vessels).not.toContain(active); // the active craft can't target itself
+    const detail = (name: string) => targets.find((t) => t.name === name)!.detail;
+    expect(detail("Relay Sat 1")).toMatch(/Kerbin · Orbiting$/);
+    expect(targets.filter((t) => t.kind === "vessel").some((t) => /· (Landed|Pre-Launch)$/.test(t.detail))).toBe(true);
+    expect(targets.filter((t) => t.kind === "body").map((t) => t.name)).toEqual(expect.arrayContaining(["Mun", "Minmus", "Sun"]));
+
+    await link.setTarget(targets.find((t) => t.name === "Mun")!.id);
+    expect(world.target).toEqual({ kind: "body", name: "Mun" });
+    await link.setTarget(targets.find((t) => t.name === "Relay Sat 1")!.id);
+    expect(world.target).toMatchObject({ kind: "vessel", name: "Relay Sat 1" });
+    await expect(link.setTarget("body:Nowhere")).rejects.toThrow();
+  });
 });

@@ -13,7 +13,7 @@ import type { MockPart, MockPartsSim } from "./parts";
 // The client's generated schema (not exported by the package's entry point, so import the file directly).
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 const pb: any = await import(new URL("../node_modules/@krpc-org/krpc/src/schema/krpc_pb.js", import.meta.url).href);
-const { MessageSchema, ServicesSchema, TupleSchema, ListSchema, ProcedureCallSchema, Type_TypeCode: TC } = pb;
+const { MessageSchema, ServicesSchema, TupleSchema, ListSchema, DictionarySchema, DictionaryEntrySchema, ProcedureCallSchema, Type_TypeCode: TC } = pb;
 
 // ---------- the craft model the mock serves ----------
 
@@ -71,7 +71,14 @@ export interface MockWorld {
   warpIndex: number;
   /** Craft is beyond its physics range from the active craft: on rails. */
   packed(i: number): boolean;
+  /** KSP's target (the active craft's), shared with the Telemachus mock. */
+  target: MockTarget | null;
 }
+
+export type MockTarget = { kind: "body"; name: string } | { kind: "vessel"; name: string; craft: number };
+
+/** Kerbol's bodies in KSP's FlightGlobals.Bodies order (the index Telemachus's b.name[i] and tar.setTargetBody use). */
+export const MOCK_BODIES = ["Sun", "Kerbin", "Mun", "Minmus", "Moho", "Eve", "Duna", "Ike", "Jool", "Laythe", "Vall", "Bop", "Tylo", "Gilly", "Pol", "Dres", "Eeloo"];
 
 // ---------- type descriptors ----------
 
@@ -85,6 +92,7 @@ const t = {
   en: (name: string): T => ({ code: TC.ENUMERATION, service: "SpaceCenter", name }),
   tuple3: { code: TC.TUPLE, types: [{ code: TC.DOUBLE }, { code: TC.DOUBLE }, { code: TC.DOUBLE }] } as T,
   list: (x: T): T => ({ code: TC.LIST, types: [x] }),
+  dict: (k: T, v: T): T => ({ code: TC.DICTIONARY, types: [k, v] }),
 };
 
 const ENUMS: Record<string, string[]> = {
@@ -111,6 +119,10 @@ function encode(type: T, v: unknown): Uint8Array {
     case TC.ENUMERATION: return w.sint32(ENUMS[type.name!].indexOf(String(v))).finish();
     case TC.TUPLE: return toBinary(TupleSchema, create(TupleSchema, { items: (v as unknown[]).map((x, i) => encode(type.types![i], x)) }));
     case TC.LIST: return toBinary(ListSchema, create(ListSchema, { items: (v as unknown[]).map((x) => encode(type.types![0], x)) }));
+    case TC.DICTIONARY:
+      return toBinary(DictionarySchema, create(DictionarySchema, {
+        entries: [...(v as Map<unknown, unknown>)].map(([k, x]) => create(DictionaryEntrySchema, { key: encode(type.types![0], k), value: encode(type.types![1], x) })),
+      }));
     default: throw new Error(`mock: can't encode type ${type.code}`);
   }
 }
@@ -122,7 +134,7 @@ function decode(type: T, b: Uint8Array): unknown {
     case TC.FLOAT: return r.float();
     case TC.SINT32: return r.sint32();
     case TC.UINT32: return r.uint32();
-    case TC.UINT64: case TC.CLASS: return BigInt(r.uint64());
+    case TC.UINT64: case TC.CLASS: return b.length ? BigInt(r.uint64()) : 0n; // a null object arrives empty
     case TC.BOOL: return r.bool();
     case TC.STRING: return r.string();
     case TC.ENUMERATION: return ENUMS[type.name!][r.sint32()];
@@ -191,6 +203,21 @@ function procedures(world: MockWorld, objects: Objects): Proc[] {
   sc("get_ActiveVessel", [], t.cls("Vessel"), () => vesselId(world.active));
   sc("set_ActiveVessel", [t.cls("Vessel")], undefined, ([v]) => void (world.active = craftOf(v).i));
   sc("get_Vessels", [], t.list(t.cls("Vessel")), () => world.crafts.map((_, i) => vesselId(i)));
+  // Targets
+  const bodyId = (name: string) => objects.id({ cls: "CelestialBody", body: name });
+  sc("get_Bodies", [], t.dict(t.string, t.cls("CelestialBody")), () => new Map(MOCK_BODIES.map((n) => [n, bodyId(n)])));
+  sc("get_TargetBody", [], t.ncls("CelestialBody"), () => (world.target?.kind === "body" ? bodyId(world.target.name) : null));
+  sc("set_TargetBody", [t.ncls("CelestialBody")], undefined, ([b]) => {
+    world.target = b ? { kind: "body", name: objects.get(b as bigint, "CelestialBody").body! } : null;
+  });
+  sc("get_TargetVessel", [], t.ncls("Vessel"), () => (world.target?.kind === "vessel" ? vesselId(world.target.craft) : null));
+  sc("set_TargetVessel", [t.ncls("Vessel")], undefined, ([v]) => {
+    if (!v) return void (world.target = null);
+    const { c, i } = craftOf(v);
+    if (i === world.active) throw new Error("A vessel can't target itself");
+    world.target = { kind: "vessel", name: c.name, craft: i };
+  });
+  sc("ClearTarget", [], undefined, () => void (world.target = null));
   sc("Quicksave", [], undefined, () => {});
   sc("Quickload", [], undefined, () => {});
 

@@ -416,6 +416,8 @@ export function createMockWorld(sim: SimAccess): MockWorldX {
     ut: () => Number(s.ut),
     get paused() { return !!s.paused; },
     set paused(v: boolean) { s.paused = v; },
+    get target() { return (s.target as MockWorld["target"]) ?? null; },
+    set target(v) { s.target = v; },
     get warpIndex() { return Number(s.warpIndex) || 0; },
     set warpIndex(v: number) { s.warpIndex = v; },
     zupOf: (j) => {

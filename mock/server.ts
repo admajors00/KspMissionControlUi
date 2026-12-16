@@ -13,7 +13,7 @@ import { WebSocketServer, WebSocket } from "ws";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { startKrpcMock } from "./krpc";
+import { MOCK_BODIES, type MockTarget, startKrpcMock } from "./krpc";
 import { createMockWorld } from "./krpcWorld";
 import { startJrtiMock } from "./jrti";
 
@@ -70,6 +70,8 @@ const s = {
   fbw: false,
   att: [0, 0, 0],
   nodes: [] as { UT: number; dv: [number, number, number] }[],
+  /** KSP's target, shared with the kRPC mock (see MockWorld.target). */
+  target: null as MockTarget | null,
   heading: 90,
   pitch: 90,
   // A VAB rocket on KSP's pad sits rolled so its "top" faces south (Telemachus reports roll -90)
@@ -332,8 +334,16 @@ function read(key: string, args: string[]): unknown {
     case "comm.signalStrength": return 0.92;
     case "comm.controlStateName": return "Full";
     case "comm.signalDelay": return 0;
-    case "tar.name": return "";
-    case "tar.distance": case "tar.o.relativeVelocity": return NaN;
+    case "b.number": return MOCK_BODIES.length;
+    case "b.name": {
+      const name = MOCK_BODIES[Number(args[0])];
+      if (name === undefined) throw new Unknown(key);
+      return name;
+    }
+    case "tar.name": return s.target?.name ?? "";
+    case "tar.type": return s.target ? (s.target.kind === "body" ? "CelestialBody" : "Vessel") : "";
+    case "tar.distance": return targetDistance();
+    case "tar.o.relativeVelocity": return s.target ? (s.target.kind === "vessel" ? 3.2 : 2200) : NaN;
   }
   const ag = /^v\.ag(\d+)Value$/.exec(key);
   if (ag) return fGate(s.ag[Number(ag[1])]);
@@ -382,7 +392,13 @@ function act(key: string, args: string[]): unknown {
     case "v.setTranslation": return 0;
     case "o.addManeuverNode": s.nodes.push({ UT: Number(args[0]), dv: [Number(args[1]), Number(args[2]), Number(args[3])] }); s.nodes.sort((a, b) => a.UT - b.UT); return null;
     case "o.removeManeuverNode": s.nodes.splice(Number(args[0]), 1); return null;
-    case "tar.clearTarget": return false;
+    case "tar.clearTarget": s.target = null; return false;
+    case "tar.setTargetBody": {
+      const name = MOCK_BODIES[Number(args[0])];
+      if (name === undefined) return false;
+      s.target = name === "Kerbin" ? null : { kind: "body", name }; // the craft orbits Kerbin: KSP won't target it
+      return true;
+    }
   }
   const ag = /^f\.ag(\d+)$/.exec(key);
   if (ag) {
@@ -402,6 +418,17 @@ function parse(api: string): [string, string[]] {
   const i = api.indexOf("[");
   if (i < 0) return [api, []];
   return [api.slice(0, i), api.slice(i + 1, api.lastIndexOf("]")).split(",")];
+}
+
+/** Target range: from the craft's position to the target craft (kRPC world) or a rough fixed distance for a body. */
+function targetDistance(): number {
+  const t = s.target;
+  if (!t) return NaN;
+  if (t.kind === "vessel") {
+    const a = krpcWorld.zupOf(t.craft), b = krpcWorld.zupOf(krpcWorld.active);
+    return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  }
+  return { Sun: 13.6e9, Mun: 11.4e6, Minmus: 46.4e6 }[t.name] ?? 2e10;
 }
 
 function evaluate(api: string, isRun: boolean): { value?: unknown; unknown?: boolean } {

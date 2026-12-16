@@ -81,6 +81,23 @@ export interface CraftDirectory {
   setPhysicsRange(id: string, metres: number): Promise<void>;
 }
 
+/** Something the active craft can target: another craft or a celestial body. */
+export interface TargetInfo {
+  /** Directory-specific id, stable while the link stays connected. */
+  id: string;
+  name: string;
+  kind: "vessel" | "body";
+  /** Short description for the list, e.g. "probe · Kerbin · Orbiting". */
+  detail: string;
+}
+
+/** List what can be targeted and set KSP's target (it belongs to the active craft). */
+export interface TargetDirectory {
+  listTargets(): Promise<TargetInfo[]>;
+  /** Rejects with a reason when the target couldn't be set. */
+  setTarget(id: string): Promise<void>;
+}
+
 /** Telemetry and commands from one source, with a lifecycle. Both game links satisfy this. */
 export interface GameLink extends TelemetrySource, CommandSink, LinkStatus {
   setRate(ms: number): void;
