@@ -1,0 +1,153 @@
+/**
+ * Contracts between the app and the game links (Telemachus, kRPC).
+ *
+ * The app speaks one vocabulary: Telemachus API key strings for telemetry ("v.altitude") and Telemachus
+ * action strings for commands ("f.stage", "f.setThrottle[0.5]"). Each link adapts that vocabulary to its own
+ * protocol. The store and the UI depend only on these interfaces, never on a concrete link (dependency
+ * inversion); each interface covers one concern, so a link implements only what it supports (interface
+ * segregation).
+ */
+import type { PartsDirectory } from "../../../shared/parts/types";
+import type { TelemetryValue } from "../api/protocol";
+
+export type LinkState = "idle" | "connecting" | "open" | "reconnecting" | "closed";
+
+export type TelemetryValues = Record<string, TelemetryValue>;
+
+/** Something that can stream telemetry for a set of keys. */
+export interface TelemetrySource {
+  /** Start streaming `keys`. Subscriptions are reference-counted; call the returned function to release. */
+  subscribe(keys: readonly string[]): () => void;
+  /** Receive batches of new values. Returns an unsubscribe function. */
+  onValues(listener: (values: TelemetryValues) => void): () => void;
+  /** Keys currently streaming, for diagnostics. */
+  subscribedKeys(): string[];
+}
+
+export interface CommandResult {
+  command: string;
+  /** Value the link returned for the command, if any. */
+  value: TelemetryValue | undefined;
+  /** Error text when the command failed. */
+  error?: string;
+}
+
+/** Something that can carry out app commands. */
+export interface CommandSink {
+  run(command: string): Promise<CommandResult>;
+}
+
+/** A link with a connection lifecycle. */
+export interface LinkStatus {
+  readonly name: string;
+  getState(): LinkState;
+  onState(listener: (state: LinkState) => void): () => void;
+  connect(): void;
+  disconnect(): void;
+}
+
+/** One craft in flight, as the craft picker shows it. */
+export interface CraftInfo {
+  /** Link-specific id, stable while the link stays connected. */
+  id: string;
+  name: string;
+  type: string;
+  situation: string;
+  body: string;
+  isActive: boolean;
+  /** Within loading range of the active craft. */
+  loaded: boolean;
+  /** On rails: ignores control input and produces no thrust. */
+  packed: boolean;
+  /** Physics range in metres (0 = game default). */
+  physicsRange: number;
+}
+
+/** Which craft this browser follows. `null` = whatever craft KSP has active. */
+export type CraftSelection = string | null;
+
+/** Lists craft, chooses which one this browser follows, and asks KSP to switch the active craft. */
+export interface CraftDirectory {
+  listCraft(): Promise<CraftInfo[]>;
+  getSelection(): CraftSelection;
+  getSelectionName(): string | null;
+  /** The chosen craft is gone (docked, destroyed, recovered). */
+  isSelectionLost(): boolean;
+  /** The craft in use is KSP's active one. */
+  followsActive(): boolean;
+  select(id: CraftSelection): void;
+  /** Id of the craft whose telemetry and commands this browser is currently using. */
+  getResolvedCraftId(): string | null;
+  /** Id of KSP's active craft. */
+  getActiveCraftId(): string | null;
+  onCraftChange(listener: () => void): () => void;
+  /** Make a craft KSP's active craft (the in-game camera and keyboard follow it). */
+  makeActive(id: string): Promise<void>;
+  /** Keep a craft fully simulated out to `metres` from the active craft (0 = game default). */
+  setPhysicsRange(id: string, metres: number): Promise<void>;
+}
+
+/** Something the active craft can target: another craft or a celestial body. */
+export interface TargetInfo {
+  /** Directory-specific id, stable while the link stays connected. */
+  id: string;
+  name: string;
+  kind: "vessel" | "body";
+  /** Short description for the list, e.g. "probe · Kerbin · Orbiting". */
+  detail: string;
+}
+
+/** List what can be targeted and set KSP's target (it belongs to the active craft). */
+export interface TargetDirectory {
+  listTargets(): Promise<TargetInfo[]>;
+  /** Rejects with a reason when the target couldn't be set. */
+  setTarget(id: string): Promise<void>;
+}
+
+/** Telemetry and commands from one source, with a lifecycle. Both game links satisfy this. */
+export interface GameLink extends TelemetrySource, CommandSink, LinkStatus {
+  setRate(ms: number): void;
+}
+
+/** What a link can answer. */
+export interface LinkCapabilities {
+  providesKey(key: string): boolean;
+  providesCommand(command: string): boolean;
+  /** The game only takes this command for its active craft. */
+  isActiveOnlyCommand(command: string): boolean;
+}
+
+/** Keys a link was asked for and doesn't know, and per-key errors (for the INCO console). */
+export interface LinkDiagnostics {
+  unknown: string[];
+  errors: Record<string, string>;
+}
+
+/**
+ * A game link as the router and the session use it: telemetry, commands and lifecycle, plus whichever optional
+ * abilities it has. Adding a link is a new class with a LinkProvider (see providers.ts); nothing that uses links
+ * names a concrete one.
+ */
+export interface RoutableLink extends GameLink {
+  /** Short id, unique among links: "krpc". */
+  readonly id: string;
+  /** Why the link last failed, if it knows. */
+  readonly lastError: string | null;
+  /** Where it connects to, for the log. */
+  readonly url?: string;
+  /** Absent: the link answers anything, so it is the fallback for what the others don't provide. */
+  readonly capabilities?: LinkCapabilities;
+  /** Absent: the link always reports on, and commands, KSP's active craft. */
+  readonly craft?: CraftDirectory;
+  readonly targets?: TargetDirectory;
+  /** The followed craft's parts; null while there are none to read. */
+  parts?(): PartsDirectory | null;
+  onDiagnostics?(listener: (d: LinkDiagnostics) => void): () => void;
+}
+
+/** Makes a link from its current settings each time the session connects. */
+export interface LinkProvider {
+  readonly id: string;
+  /** Null while the link is switched off. */
+  create(hostPort: string): RoutableLink | null;
+}

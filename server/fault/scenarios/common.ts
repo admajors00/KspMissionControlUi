@@ -1,6 +1,6 @@
-import type { ScenarioInfo } from "../../../src/ops/protocol";
-import type { PartCommand, PartInfo } from "../../../src/parts/types";
-import { partLabel } from "../../../src/parts/types";
+import type { ScenarioInfo } from "../../../shared/ops/protocol";
+import type { PartCommand, PartInfo } from "../../../shared/parts/types";
+import { partLabel } from "../../../shared/parts/types";
 import type { FaultContext, Scenario, ScenarioTick } from "../types";
 
 /** The part a scenario's "part" parameter points at, by id (or by tag/title, for scripted setups). */

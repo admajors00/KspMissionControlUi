@@ -1,11 +1,11 @@
-import type { CraftEntry } from "../../src/ops/protocol";
+import type { CraftEntry } from "../../shared/ops/protocol";
 /**
  * Fault engine ports. A scenario is a small object (one file per system under scenarios/) that the engine
  * starts, ticks once a second and stops; it only touches the game through GameActions, which the engine is
  * given (dependency inversion: tests pass a fake, play passes the kRPC adapter in krpcGame.ts).
  */
-import type { ScenarioInfo } from "../../src/ops/protocol";
-import type { PartCommand, PartInfo } from "../../src/parts/types";
+import type { ScenarioInfo } from "../../shared/ops/protocol";
+import type { PartCommand, PartInfo } from "../../shared/parts/types";
 
 export interface CraftTelemetry {
   met: number;

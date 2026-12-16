@@ -8,8 +8,8 @@ import WebSocket from "ws";
 import type { WebSocketServer } from "ws";
 import { startKrpcMock } from "../../mock/krpc";
 import { createMockWorld } from "../../mock/krpcWorld";
-import type { ClientMsg, PublicState, ServerMsg, SimSupState } from "../../src/ops/protocol";
-import type { PartInfo } from "../../src/parts/types";
+import type { ClientMsg, PublicState, ServerMsg, SimSupState } from "../../shared/ops/protocol";
+import type { PartInfo } from "../../shared/parts/types";
 import { OpsHub } from "./hub";
 
 const KRPC_PORT = 50102;

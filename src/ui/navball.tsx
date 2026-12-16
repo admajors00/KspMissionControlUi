@@ -1,6 +1,12 @@
 import { useEffect, useRef } from "react";
-import type { Axes } from "../state/manual";
 import { Basis, NavMarker, angleDelta, basisFromTelemachus, dirFromLatLon, project } from "./navballMath";
+
+/** Control input shown on the gauges, -1..1 each. */
+export interface StickInput {
+  pitch: number;
+  yaw: number;
+  roll: number;
+}
 
 const RES = 240; // internal pixel size of the shaded ball; scaled up to fit
 const SKY = [58, 128, 196];
@@ -85,7 +91,7 @@ export function Navball(props: {
   pitch?: number;
   roll?: number;
   size?: number;
-  input?: Axes;
+  input?: StickInput;
   markers?: NavMarker[];
   speed?: { mode: string; value?: number };
 }) {
@@ -214,7 +220,7 @@ export function Navball(props: {
 }
 
 /** Pitch (left), yaw (bottom) and roll (top arc) control-input gauges with a sliding pointer. */
-function InputGauges({ inp, cx, cy, R }: { inp: Axes; cx: number; cy: number; R: number }) {
+function InputGauges({ inp, cx, cy, R }: { inp: StickInput; cx: number; cy: number; R: number }) {
   const L = R * 0.55;
   const on = (v: number) => (Math.abs(v) > 1e-3 ? "#ffb000" : "#6b6f72");
   const arc = (a: number) => [cx + Math.sin(a) * (R + 16), cy - Math.cos(a) * (R + 16)];

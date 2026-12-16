@@ -1,5 +1,5 @@
-import type { Difficulty, EngineStatus, Member, MissionEvent, Poll, PollAnswer, PublicState } from "../../src/ops/protocol";
-import { DEFAULT_ROLES, OBSERVER, type Role, type RoleDef, canLead, findRole, permsOf, roleName, sanitizeRoles } from "../../src/ops/roles";
+import type { Difficulty, EngineStatus, Member, MissionEvent, Poll, PollAnswer, PublicState } from "../../shared/ops/protocol";
+import { DEFAULT_ROLES, OBSERVER, type Role, type RoleDef, canLead, findRole, permsOf, roleName, sanitizeRoles } from "../../shared/ops/roles";
 
 export const DEFAULT_RULES = [
   "Below 15% electric charge: stop science and non-essential loads.",

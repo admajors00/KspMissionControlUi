@@ -77,3 +77,10 @@ export function fmtLatLon(lat: number | undefined, lon: number | undefined): str
     v === undefined || !Number.isFinite(v) ? "--.---" : `${Math.abs(v).toFixed(3)}°${v >= 0 ? pos : neg}`;
   return `${f(lat, "N", "S")} ${f(lon, "E", "W")}`;
 }
+
+/** "HH:MM:SS" of a wall-clock duration in ms. */
+export function fmtElapsed(ms: number): string {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${two(Math.floor(s / 3600))}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}`;
+}

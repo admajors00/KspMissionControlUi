@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fmtDist, fmtDuration, fmtMET, fmtUT } from "./format";
-import { Ring } from "../state/ring";
+import { Ring } from "../core/lib/ring";
 
 describe("format", () => {
   it("formats distances with SI prefixes", () => {
