@@ -18,7 +18,7 @@ import {
   placeVertically,
   removeItem,
   updateItem,
-} from "../config/model";
+} from "../../shared/config/model";
 import { hazardOf, panelType, titleOf } from "../panels/registry";
 import { currentTabs, editTabs, toggleSelected, useUi } from "../state/ui";
 import { ItemChrome } from "./components";

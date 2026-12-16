@@ -1,7 +1,7 @@
 import { K, resource, resourceMax } from "../api/keys";
-import { DEFAULT_ROLES } from "../ops/roles";
+import { DEFAULT_ROLES } from "../../shared/ops/roles";
 import type { FieldSpec } from "../state/layout";
-import type { Item, TabDef, UiConfig } from "./model";
+import type { Item, TabDef, UiConfig } from "../../shared/config/model";
 
 /**
  * The factory layout: the twelve stations as shipped. config/default-ui.json starts as a copy of this and is what

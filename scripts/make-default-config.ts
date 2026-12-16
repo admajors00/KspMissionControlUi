@@ -4,7 +4,7 @@
  */
 import { writeFileSync } from "node:fs";
 import { BUILTIN_CONFIG } from "../src/config/builtin";
-import { sanitizeConfig } from "../src/config/model";
+import { sanitizeConfig } from "../shared/config/model";
 
 const cfg = sanitizeConfig(BUILTIN_CONFIG);
 writeFileSync("config/default-ui.json", `${JSON.stringify(cfg, null, 2)}\n`);

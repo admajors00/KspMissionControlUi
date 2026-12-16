@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import type { ArmSpec, EventTrigger, FaultView, TriggerSpec } from "../ops/protocol";
-import { partLabel } from "../parts/types";
+import type { ArmSpec, EventTrigger, FaultView, TriggerSpec } from "../../shared/ops/protocol";
+import { partLabel } from "../../shared/parts/types";
 import { opsDifficulty, simArm, simCancel, simCascade, simClear, simConnect, simParts, simPublish, useMyPerms, useOps } from "../state/ops";
 import { useMC } from "../state/store";
 import { Panel, PushButton } from "../ui/components";

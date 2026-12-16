@@ -1,6 +1,6 @@
 import { K } from "../api/keys";
 import { asNumber } from "../api/protocol";
-import { totals } from "../parts/types";
+import { totals } from "../../shared/parts/types";
 import { rates, useParts, usePartsPolling } from "../state/parts";
 import { useDifficulty } from "../state/ops";
 import { useMC, useTelemetry } from "../state/store";

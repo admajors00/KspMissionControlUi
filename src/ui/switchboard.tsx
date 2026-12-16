@@ -15,8 +15,8 @@ import {
   toggleFolder,
 } from "../parts/folders";
 import { useBoardLayout } from "../state/boardLayout";
-import { type SwitchboardKind, boardOwners } from "../ops/roles";
-import { type PartCommand, type PartInfo, partLabel, totals } from "../parts/types";
+import { type SwitchboardKind, boardOwners } from "../../shared/ops/roles";
+import { type PartCommand, type PartInfo, partLabel, totals } from "../../shared/parts/types";
 import { canOperate, useDifficulty, useMyRole, useOps, useRoles } from "../state/ops";
 import { partCommand, rates, useParts, usePartsPolling } from "../state/parts";
 import { useMC, useTelemetry } from "../state/store";

@@ -1,5 +1,5 @@
-import type { PartInfo } from "../../../src/parts/types";
-import { partLabel } from "../../../src/parts/types";
+import type { PartInfo } from "../../../shared/parts/types";
+import { partLabel } from "../../../shared/parts/types";
 import type { Scenario, ScenarioTick } from "../types";
 import { holdScenario, targetPart, valveFor } from "./common";
 

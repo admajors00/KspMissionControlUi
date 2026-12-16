@@ -22,8 +22,8 @@ import {
   ungroup,
   updateItem,
   updateTab,
-} from "../config/model";
-import { BOARDS, OBSERVER, type RoleDef, type SwitchboardKind, roleIdFrom, sanitizeRoles } from "../ops/roles";
+} from "../../shared/config/model";
+import { BOARDS, OBSERVER, type RoleDef, type SwitchboardKind, roleIdFrom, sanitizeRoles } from "../../shared/ops/roles";
 import { CATEGORIES, PANEL_TYPES, type PanelTypeDef, panelType, titleOf } from "../panels/registry";
 import { opsSetRoles, useOps, useRoles } from "../state/ops";
 import {

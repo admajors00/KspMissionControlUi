@@ -4,10 +4,10 @@ import { CraftTracker, type SelectionStore } from "./CraftTracker";
 import { KrpcCommands } from "./KrpcCommands";
 import { type ConnectionOptions, KrpcConnection } from "./KrpcConnection";
 import { KrpcTelemetry } from "./KrpcTelemetry";
-import type { KrpcSession } from "./session";
+import type { KrpcSession } from "../../../shared/krpc/session";
 import { SITUATION_TEXT, type TelemetryRegistry, defaultTelemetry } from "./telemetryMap";
-import { KrpcPartsReader } from "../../parts/krpcParts";
-import type { PartsDirectory } from "../../parts/types";
+import { KrpcPartsReader } from "../../../shared/parts/krpcParts";
+import type { PartsDirectory } from "../../../shared/parts/types";
 
 /** What the router needs to know about a link to decide who answers a key or command. */
 export interface LinkCapabilities {

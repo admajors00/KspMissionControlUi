@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
-import type { PanelItem } from "../config/model";
-import { BOARDS, type SwitchboardKind } from "../ops/roles";
+import type { PanelItem } from "../../shared/config/model";
+import { BOARDS, type SwitchboardKind } from "../../shared/ops/roles";
 import { ApiCatalogPanel, CommNetPanel, DataLinkPanel, ModsPanel } from "../consoles/Inco";
 import { CommandLogPanel, CriticalCommandsPanel, VehicleSystemsPanel } from "../consoles/Capcom";
 import { CautionWarning } from "../consoles/common";

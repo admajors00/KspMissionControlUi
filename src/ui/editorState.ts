@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import type { Dest } from "../config/model";
+import type { Dest } from "../../shared/config/model";
 
 /** Which layout-editor dialog is open (one at a time). */
 export type EditorDialog =

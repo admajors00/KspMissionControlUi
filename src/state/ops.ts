@@ -10,13 +10,13 @@ import {
   type PublicState,
   type ServerMsg,
   type SimSupState,
-} from "../ops/protocol";
-import { type Role, type RoleDef, type RolePerms, type SwitchboardKind, canWorkBoard, permsOf } from "../ops/roles";
+} from "../../shared/ops/protocol";
+import { type Role, type RoleDef, type RolePerms, type SwitchboardKind, canWorkBoard, permsOf } from "../../shared/ops/roles";
 import { DEFAULT_CONFIG } from "../config/defaults";
 import { useRoleGate } from "./permission";
 import { setArmed, useManual } from "./manual";
-import type { PartInfo } from "../parts/types";
-import { partLabel } from "../parts/types";
+import type { PartInfo } from "../../shared/parts/types";
+import { partLabel } from "../../shared/parts/types";
 import { onPartAction } from "./parts";
 import { useMC } from "./store";
 

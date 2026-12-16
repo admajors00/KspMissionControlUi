@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { EMPTY_LAYOUT, addFolder, assignPart, buildFolders, moveFolder, removeFolder, renameFolder, sortParts, toggleFolder } from "./folders";
-import type { PartInfo } from "./types";
+import type { PartInfo } from "../../shared/parts/types";
 
 const EC = "ElectricCharge";
 const battery = (id: string, tag: string, amount: number): PartInfo => ({ id, name: "battery", title: "Z-200", tag, parentId: null, resources: [{ name: EC, amount, max: 200, enabled: true }] });

@@ -22,7 +22,7 @@ import {
   ungroup,
   updateItem,
   updateTab,
-} from "./model";
+} from "../../shared/config/model";
 
 const P = (id: string, span = 4): Item => ({ id, kind: "panel", type: "caution", span });
 const tabs = (): TabDef[] => [

@@ -1,5 +1,5 @@
 import { CUSTOM_PREFIX, type Layouts } from "../state/layout";
-import { type Item, type PanelItem, type TabDef, clampSpan } from "./model";
+import { type Item, type PanelItem, type TabDef, clampSpan } from "../../shared/config/model";
 
 /**
  * Bring a saved v1 layout (per-station overrides: order, hidden, widths, edited data panels, added panels) onto

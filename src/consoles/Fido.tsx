@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { BODIES } from "../api/bodies";
+import { BODIES } from "../../shared/domain/bodies";
 import { CMD, K } from "../api/keys";
 import { TelemetryValue, action, asNumber } from "../api/protocol";
 import type { TargetInfo } from "../links/types";

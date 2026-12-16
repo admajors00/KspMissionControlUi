@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import type { MissionEvent, PollAnswer } from "../ops/protocol";
-import { OBSERVER, canLead, findRole, permsOf, roleName } from "../ops/roles";
+import type { MissionEvent, PollAnswer } from "../../shared/ops/protocol";
+import { OBSERVER, canLead, findRole, permsOf, roleName } from "../../shared/ops/roles";
 import {
   opsMissionReset,
   opsMissionStart,

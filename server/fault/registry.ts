@@ -1,4 +1,4 @@
-import type { PartInfo } from "../../src/parts/types";
+import type { PartInfo } from "../../shared/parts/types";
 import type { Scenario } from "./types";
 import { batteryShort, deadBank, fuelCellFailure, solarJam } from "./scenarios/power";
 import { engineFailure, fuelLeak, stuckGimbal } from "./scenarios/propulsion";

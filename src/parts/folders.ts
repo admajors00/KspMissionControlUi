@@ -1,5 +1,5 @@
-import type { SwitchboardKind } from "../ops/protocol";
-import { type PartInfo, partLabel } from "./types";
+import type { SwitchboardKind } from "../../shared/ops/protocol";
+import { type PartInfo, partLabel } from "../../shared/parts/types";
 
 /**
  * Switchboard folders: parts grouped into collapsible folders, each operator's own arrangement.

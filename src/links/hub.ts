@@ -5,7 +5,7 @@
 import { gatewayUrl, usesGateway } from "./gateway";
 import { KrpcLink } from "./krpc/KrpcLink";
 import type { SelectionStore } from "./krpc/CraftTracker";
-import { openKrpcSession } from "./krpc/session";
+import { openKrpcSession } from "../../shared/krpc/session";
 import { LinkRouter } from "./LinkRouter";
 import { TelemachusLink } from "./telemachus/TelemachusLink";
 import { TelemachusTargets } from "./telemachus/TelemachusTargets";
