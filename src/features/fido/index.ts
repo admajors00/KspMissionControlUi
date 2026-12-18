@@ -23,6 +23,6 @@ export const fido: FeatureModule = {
       Settings: OrbitMapSettings,
     }),
     definePanel({ type: "target", title: "TARGET", category: "TRAJECTORY", description: "Target name, range and relative speed.", span: 3, Panel: TargetPanel }),
-    definePanel({ type: "maneuver", title: "MANEUVER PLANNING", category: "TRAJECTORY", description: "Create, list and delete maneuver nodes.", span: 12, Panel: ManeuverPanel }),
+    definePanel({ type: "maneuver", title: "MANEUVER PLANNING", category: "TRAJECTORY", description: "Draw up, edit and delete maneuver nodes, timed from Ap, Pe or the target's orbit plane.", span: 12, Panel: ManeuverPanel }),
   ],
 };

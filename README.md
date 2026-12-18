@@ -41,7 +41,7 @@ Other scripts:
 | CAPCOM | Command | SAS, RCS, gear, brakes, lights, AG1–10, uplink/downlink log, raw command line, critical commands (quicksave/quickload/revert) |
 | BOOSTER | Propulsion | Throttle lever, ΔV and per-stage table, mass, consumables gauges |
 | GUIDO | Guidance | KSP-style navball with prograde/normal/radial markers, SAS mode rotary switch, MechJeb SmartASS, keyboard/fly-by-wire manual control |
-| FIDO | Flight dynamics | Orbital elements, orbit plot (the **3D ORBIT MAP** is in the palette), target (pick another craft, listed with its situation, or a body; craft need kRPC), maneuver node uplink and delete |
+| FIDO | Flight dynamics | Orbital elements, orbit plot (the **3D ORBIT MAP** is in the palette), target (pick another craft, listed with its situation, or a body; craft need kRPC), maneuver planning (draw up, edit and delete nodes) |
 | EECOM | Environment | Pressures, temperatures, thermal margins, EC, crew |
 | RETRO | Time and landing | MET/UT clocks, time-warp rotary switch, pause, impact prediction |
 | INCO | Comms and API | Link state, downlink rate, CommNet, `a.mods`, live `a.api` catalog with a click-to-watch list, comms switchboard |
@@ -105,6 +105,16 @@ GUIDO's attitude indicator works like KSP's navball: a gimbal ball that turns in
 - **Speed mode:** **AUTO** uses surface mode on the ground and low in the atmosphere (below half the atmosphere height) and orbit mode above, like KSP. **SURFACE** / **ORBIT** force one. In surface mode prograde follows velocity relative to the ground (the body's rotation is removed using its sidereal period from `shared/domain/bodies.ts`).
 - **Roll convention:** Telemachus's `n.roll` is Unity's `eulerAngles.z`, positive = left wing down. A VAB rocket on the pad reports about -90°, so the ball shows east on the right, as KSP does.
 - **Control gauges:** while keyboard control is armed, the pointers around the ball show the pitch / yaw / roll being sent.
+
+## Maneuver planning
+
+**MANEUVER PLANNING** draws up a node, then uplinks it. **EDIT** on a node in the list loads it back to change it (**UPDATE NODE #n**), and **DEL** deletes it.
+
+- **Execute at:** apoapsis, periapsis, T + seconds, or (with a target round the same body) the **ascending / descending node** relative to the target's orbit. The time is worked out when you choose it; **− / +** then move it earlier or later, by the **TIME STEP** slider (1 s to 1 h).
+- **Δv:** prograde, normal and radial, typed or nudged with **− / +** by the **Δv STEP** slider (0.01 to 100 m/s). **ZERO** clears them.
+- **Result:** the Ap and Pe after the burn (and after any earlier nodes), and with a target the relative inclination before → after. They're worked out in the browser from the current orbit, as if the burn were instant.
+
+The node being drawn up is kept while you switch tabs.
 
 ## 3D orbit map
 
@@ -346,7 +356,7 @@ Routing rules: kRPC answers every key and command it maps, for the followed craf
 
 `mock/server.ts` speaks the same protocol: `+`, `-`, `rate` and `run`, plus `unknown` for unrecognized keys. It flies a three-stage 2D ascent around Kerbin. It also serves three SVG "cameras" (`TelemachusFlightCamera` and two Hullcam-style `RPMCamera-ExtCam1`/`RPMCamera-ExtCam2`) for testing the switcher, and a mock `a.api` list.
 
-To emulate signal states, type `0`–`5` and Enter in its terminal, or call `GET /mock/paused/<code>`.
+To emulate signal states, type `0`–`5` and Enter in its terminal, or call `GET /mock/paused/<code>`. To skip the ascent, `GET /mock/orbit` puts the rocket in a 100 km circular orbit (`/mock/orbit/<metres>` for another height).
 
 It also runs a **mock kRPC server** on `ws://localhost:50001` (`mock/krpc.ts`, protobuf over WebSockets, protocol 2), sharing the same simulation. Craft 1–3 have **parts** (batteries, tanks, panels, wheels, antennas, drain valves, a fuel cell, a crewed cabin with a Kerbalism-style scrubber) with a simple power and resource simulation (`mock/parts.ts`), so switchboards and faults can be tried without KSP. It has four craft: the simulated rocket (active), a second rocket **Kerbal X-2** on a pad 300 m away, **Relay Sat 1** in a 100 km orbit tilted 51.6° (on rails unless you raise its physics range or make it active), and **Rover R-1**, a drivable rover on rolling hills 190 m from the pad. Open two browser windows, enable kRPC in each, and follow a different craft in each. `src/core/links/krpc/krpc.integration.test.ts` runs the real kRPC client against it.
 

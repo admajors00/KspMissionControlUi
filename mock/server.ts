@@ -7,6 +7,8 @@
  *
  * Emulate signal states (p.paused codes) while it runs:
  *   type 0..5 + Enter on stdin, or GET http://localhost:8085/mock/paused/2
+ * Skip the ascent: GET http://localhost:8085/mock/orbit (or /mock/orbit/150000 for another altitude) puts the craft
+ * in a circular orbit.
  */
 import http from "node:http";
 import { WebSocketServer, WebSocket } from "ws";
@@ -345,6 +347,11 @@ function read(key: string, args: string[]): unknown {
     case "tar.distance": return targetDistance();
     case "tar.o.relativeVelocity": return s.target ? (s.target.kind === "vessel" ? 3.2 : 2200) : NaN;
   }
+  const tar = /^tar\.o\./.test(key) ? targetOrbit() : null;
+  if (tar) {
+    const orbital: Record<string, number | string> = { "tar.o.orbitingBody": tar.body, "tar.o.sma": tar.sma, "tar.o.eccentricity": tar.ecc, "tar.o.inclination": tar.inc, "tar.o.lan": tar.lan, "tar.o.argumentOfPeriapsis": tar.argPe, "tar.o.trueAnomaly": tar.ta, "tar.o.PeA": tar.PeA };
+    if (orbital[key] !== undefined) return orbital[key];
+  }
   const ofBody = /^b\.(.+)$/.exec(key) && MOCK_BODIES[Number(args[0])];
   if (ofBody) {
     const b = mockBody(ofBody);
@@ -406,6 +413,13 @@ function act(key: string, args: string[]): unknown {
     case "v.setTranslation": return 0;
     case "o.addManeuverNode": s.nodes.push({ UT: Number(args[0]), dv: [Number(args[1]), Number(args[2]), Number(args[3])] }); s.nodes.sort((a, b) => a.UT - b.UT); return null;
     case "o.removeManeuverNode": s.nodes.splice(Number(args[0]), 1); return null;
+    case "o.updateManeuverNode": {
+      const n = s.nodes[Number(args[0])];
+      if (!n) return null;
+      Object.assign(n, { UT: Number(args[1]), dv: [Number(args[2]), Number(args[3]), Number(args[4])] });
+      s.nodes.sort((a, b) => a.UT - b.UT);
+      return null;
+    }
     case "tar.clearTarget": s.target = null; return false;
     case "tar.setTargetBody": {
       const name = MOCK_BODIES[Number(args[0])];
@@ -432,6 +446,20 @@ function parse(api: string): [string, string[]] {
   const i = api.indexOf("[");
   if (i < 0) return [api, []];
   return [api.slice(0, i), api.slice(i + 1, api.lastIndexOf("]")).split(",")];
+}
+
+/** The target's orbit as Telemachus's tar.o.* keys give it (degrees). */
+function targetOrbit() {
+  const t = s.target;
+  if (!t) return null;
+  const DEG = 180 / Math.PI;
+  if (t.kind === "vessel") {
+    const o = krpcWorld.crafts[t.craft].orbit();
+    return { body: "Kerbin", sma: o.semiMajorAxis, ecc: o.eccentricity, inc: o.inclination * DEG, lan: o.longitudeOfAscendingNode * DEG, argPe: o.argumentOfPeriapsis * DEG, ta: o.trueAnomaly * DEG, PeA: o.periapsisAltitude };
+  }
+  const o = mockBodyOrbit(t.name, s.ut);
+  if (!o) return null;
+  return { body: o.parent, sma: o.sma, ecc: o.ecc, inc: o.inc, lan: o.lan, argPe: o.argPe, ta: o.trueAnomaly, PeA: o.sma * (1 - o.ecc) - mockBody(t.name).radius };
 }
 
 /** Target range: from the craft's position to the target craft (kRPC world) or a rough fixed distance for a body. */
@@ -481,6 +509,17 @@ const server = http.createServer((req, res) => {
     s.signal = Number(m[1]);
     console.log(`  ◆ p.paused = ${s.signal}`);
     res.end(`p.paused=${s.signal}\n`);
+    return;
+  }
+  const up = /^\/mock\/orbit(?:\/(\d+))?$/.exec(url.pathname);
+  if (up) {
+    const alt = Number(up[1] ?? 100000);
+    // keep the craft where it is round Kerbin, at the new height, moving east at circular speed
+    const ang = Math.atan2(s.x, s.y), rr = R + alt, v = Math.sqrt(MU / rr);
+    Object.assign(s, { x: rr * Math.sin(ang), y: rr * Math.cos(ang), vx: v * Math.cos(ang), vy: -v * Math.sin(ang), launched: true, throttle: 0, stage: Math.min(s.stage, 1), manual: true });
+    if (s.launchUT === s.ut) s.launchUT = s.ut - 600;
+    console.log(`  ◆ circular orbit at ${alt} m`);
+    res.end(`orbit ${alt} m\n`);
     return;
   }
   if (url.pathname === "/telemachus/cameras") {
