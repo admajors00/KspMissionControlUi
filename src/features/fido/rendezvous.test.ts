@@ -1,11 +1,35 @@
 import { describe, expect, it } from "vitest";
 import type { Elements } from "./orbit3d";
 import { planLegs, stateAtUT } from "./maneuver";
-import { closestApproach, orbitAtTime } from "./rendezvous";
+import { closestApproach, orbitAtTime, relativeVelocity } from "./rendezvous";
 
 const MU = 3.5316e12;
 const orbit = (o: Partial<Elements> = {}): Elements => ({ sma: 700000, ecc: 0, inc: 0, lan: 0, argPe: 0, ta: 0, ...o });
 const at = (o: Partial<Elements>) => stateAtUT(orbit(o), 0, MU, "Kerbin");
+
+describe("relative velocity", () => {
+  const v = Math.sqrt(MU / 700000);
+  it("is all prograde for a slower target above, moving the same way", () => {
+    const [x, y, z] = relativeVelocity(at({}), at({ sma: 700000, ecc: 0.1, argPe: 180, ta: 180 }), 0);
+    // the target is at apoapsis, above the craft and moving slower, the same way
+    expect(x).toBeCloseTo(0, 6);
+    expect(y).toBeCloseTo(0, 6);
+    expect(z).toBeCloseTo(v - Math.sqrt(MU * (2 / 770000 - 1 / 700000)), 3);
+  });
+
+  it("splits a crossing into its normal and prograde parts", () => {
+    const [x, y, z] = relativeVelocity(at({}), at({ inc: 30 }), 0);
+    expect(x).toBeCloseTo(0, 6);
+    // the target heads 30° north of the craft: relative to it the craft goes south (antinormal) and a little faster
+    expect(y).toBeCloseTo(-v * Math.sin(Math.PI / 6), 6);
+    expect(z).toBeCloseTo(v - v * Math.cos(Math.PI / 6), 6);
+  });
+
+  it("shows the radial part of an eccentric target's motion", () => {
+    // target 90° past periapsis, climbing away: relative to it the craft falls (radial in)
+    expect(relativeVelocity(at({ ta: 90 }), at({ ecc: 0.1, ta: 90 }), 0)[0]).toBeLessThan(0);
+  });
+});
 
 describe("closest approach", () => {
   it("finds a craft just ahead on the same orbit, at its distance", () => {

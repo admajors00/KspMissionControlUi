@@ -116,6 +116,10 @@ GUIDO's attitude indicator works like KSP's navball: a gimbal ball that turns in
 
 The node being drawn up is kept while you switch tabs.
 
+## Target
+
+**TARGET** picks another craft (needs kRPC) or a body, and shows its range and relative velocity. When the target goes round the same body as the craft, the relative velocity is also split into **X RADIAL**, **Y NORMAL** and **Z PROGRADE**: the craft's velocity relative to the target, along the same axes as a maneuver node, so a node with the opposite numbers burned now would cancel it. When both are in orbit it adds the **closest approach**, the **time to it** and the **relative inclination** of the two orbits. The approach follows the planned nodes, as on the 3D map. These are worked out in the browser from both orbits.
+
 ## 3D orbit map
 
 Add **3D ORBIT MAP** from the palette (**LAYOUT → + PANEL → TRAJECTORY**). It draws orbits, tilted as they really are, round a wireframe globe. Drag to turn it, scroll or **+ / −** to zoom. **FIT ALL** takes in every orbit shown; **RESET VIEW** goes back to the craft.

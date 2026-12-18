@@ -1,7 +1,7 @@
 /** Meeting another craft: where the planned path comes closest to the target's orbit. */
 import type { OrbitState } from "../../../shared/domain/kepler";
 import type { Vec3 } from "../../ui/navballMath";
-import { type NodeLeg, norm, stateOf, sub, muOfState } from "./maneuver";
+import { type BurnVector, type NodeLeg, cross, dot, muOfState, norm, stateOf, sub, unit } from "./maneuver";
 import { elementsAt } from "./orbit3d";
 
 /** Where an orbit puts its craft at `ut`, and how fast it goes. */
@@ -12,6 +12,17 @@ export function orbitAtTime(o: OrbitState, legs: readonly NodeLeg[], ut: number)
   let cur = o;
   for (const l of legs) if (l.ut <= ut) cur = l.after;
   return cur;
+}
+
+/**
+ * The craft's velocity relative to the target, in the craft's own axes as a maneuver node has them: X radial out,
+ * Y normal, Z prograde (m/s). A node with the opposite Δv, burned now, would cancel it.
+ */
+export function relativeVelocity(craft: OrbitState, target: OrbitState, ut: number): BurnVector {
+  const c = stateAtTime(craft, ut), t = stateAtTime(target, ut);
+  const rel = sub(c.v, t.v);
+  const P = unit(c.v), N = unit(cross(c.r, c.v));
+  return [dot(rel, cross(P, N)), dot(rel, N), dot(rel, P)];
 }
 
 export interface Approach {
