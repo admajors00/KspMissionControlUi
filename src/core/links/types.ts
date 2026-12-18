@@ -7,6 +7,7 @@
  * inversion); each interface covers one concern, so a link implements only what it supports (interface
  * segregation).
  */
+import type { OrbitState } from "../../../shared/domain/kepler";
 import type { PartsDirectory } from "../../../shared/parts/types";
 import type { TelemetryValue } from "../api/protocol";
 
@@ -104,6 +105,28 @@ export interface TargetDirectory {
   setTarget(id: string): Promise<void>;
 }
 
+/** A celestial body, as the 3D map draws it. */
+export interface BodyInfo {
+  name: string;
+  /** Metres. */
+  radius: number;
+  /** Atmosphere height, metres; undefined with none. */
+  atmosphere?: number;
+  /** Sidereal rotation period, seconds. */
+  rotation?: number;
+  /** How far it had turned (degrees, in the frame the orbits' ascending nodes are measured in) at `ut`. */
+  spin?: { ut: number; angle: number };
+  /** Null for the star. */
+  orbit: OrbitState | null;
+}
+
+/** The orbits of everything, not only the followed craft. */
+export interface OrbitDirectory {
+  listBodies(): Promise<BodyInfo[]>;
+  /** Orbits of craft from the CraftDirectory, by id. Absent: the link only knows about bodies. */
+  craftOrbits?(ids: readonly string[]): Promise<Record<string, OrbitState>>;
+}
+
 /** Telemetry and commands from one source, with a lifecycle. Both game links satisfy this. */
 export interface GameLink extends TelemetrySource, CommandSink, LinkStatus {
   setRate(ms: number): void;
@@ -140,6 +163,7 @@ export interface RoutableLink extends GameLink {
   /** Absent: the link always reports on, and commands, KSP's active craft. */
   readonly craft?: CraftDirectory;
   readonly targets?: TargetDirectory;
+  readonly orbits?: OrbitDirectory;
   /** The followed craft's parts; null while there are none to read. */
   parts?(): PartsDirectory | null;
   onDiagnostics?(listener: (d: LinkDiagnostics) => void): () => void;

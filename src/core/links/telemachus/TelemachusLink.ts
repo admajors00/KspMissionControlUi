@@ -1,8 +1,9 @@
 import { TelemachusClient, endpoints } from "../../api/TelemachusClient";
 import type { ServerPush, TelemetryValue } from "../../api/protocol";
 import { TELEMACHUS } from "../ids";
+import { TelemachusBodies } from "./TelemachusBodies";
 import { TelemachusTargets } from "./TelemachusTargets";
-import type { CommandResult, LinkDiagnostics, LinkState, RoutableLink, TargetDirectory, TelemetryValues } from "../types";
+import type { CommandResult, LinkDiagnostics, LinkState, OrbitDirectory, RoutableLink, TargetDirectory, TelemetryValues } from "../types";
 
 /**
  * Adapts the Telemachus WebSocket client to the RoutableLink contract. Telemachus always reports on, and
@@ -13,6 +14,7 @@ export class TelemachusLink implements RoutableLink {
   readonly name = "TELEMACHUS";
   readonly lastError = null;
   readonly targets: TargetDirectory = new TelemachusTargets(this);
+  readonly orbits: OrbitDirectory = new TelemachusBodies(this);
   private readonly client: TelemachusClient;
   private readonly valueListeners = new Set<(v: TelemetryValues) => void>();
   private readonly diagListeners = new Set<(d: LinkDiagnostics) => void>();

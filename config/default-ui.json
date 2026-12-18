@@ -154,6 +154,7 @@
         {
           "id": "FIDO TV — CAMERA 1",
           "span": 4,
+          "height": 620,
           "kind": "panel",
           "type": "camera",
           "title": "FIDO TV — CAMERA 1",
@@ -248,28 +249,60 @@
       "sub": "GUIDANCE",
       "items": [
         {
+          "id": "smxnuqeeb3q08",
+          "span": 2,
+          "height": 100,
+          "kind": "spacer"
+        },
+        {
           "id": "FLIGHT DIRECTOR / ATTITUDE INDICATOR",
-          "span": 5,
+          "span": 3,
+          "height": 520,
           "kind": "panel",
           "type": "navball"
         },
         {
           "id": "STABILITY AUGMENTATION",
-          "span": 4,
+          "span": 2,
+          "height": 520,
           "kind": "panel",
           "type": "sas"
         },
         {
-          "id": "MECHJEB SMART A.S.S.",
-          "span": 3,
-          "kind": "panel",
-          "type": "mechjeb"
+          "id": "kmxo4536k0zmf",
+          "span": 2,
+          "kind": "group",
+          "frame": false,
+          "layout": "stack",
+          "items": [
+            {
+              "id": "pmxnuptlt2gby",
+              "span": 2,
+              "height": 340,
+              "kind": "panel",
+              "type": "throttle"
+            },
+            {
+              "id": "pmxnujj79059t",
+              "span": 2,
+              "height": 220,
+              "kind": "panel",
+              "type": "stage-abort"
+            }
+          ]
         },
         {
           "id": "MANUAL CONTROL — KEYBOARD / FLY-BY-WIRE",
-          "span": 12,
+          "span": 8,
+          "height": 240,
           "kind": "panel",
           "type": "manual-control"
+        },
+        {
+          "id": "smxnv5x075rdz",
+          "span": 1,
+          "height": 110,
+          "kind": "spacer"
         }
       ]
     },
@@ -281,14 +314,18 @@
         {
           "id": "ORBITAL ELEMENTS",
           "span": 4,
+          "height": 440,
           "kind": "panel",
           "type": "orbital-elements"
         },
         {
-          "id": "GROUND TRACK — ORBIT PLOT",
+          "id": "pmxqyku0h0zvk",
           "span": 5,
           "kind": "panel",
-          "type": "orbit-plot"
+          "type": "orbit-map-3d",
+          "config": {
+            "trackOrbits": 2
+          }
         },
         {
           "id": "TARGET",
@@ -387,12 +424,14 @@
         {
           "id": "THERMAL",
           "span": 4,
+          "height": 390,
           "kind": "panel",
           "type": "thermal"
         },
         {
           "id": "ELECTRICAL / CREW",
           "span": 4,
+          "height": 390,
           "kind": "panel",
           "type": "electrical-crew"
         },
@@ -543,12 +582,13 @@
         {
           "id": "ATTITUDE — SLOPE / TILT",
           "span": 4,
+          "height": 460,
           "kind": "panel",
           "type": "rover-attitude"
         },
         {
           "id": "DRIVE CAMERA",
-          "span": 5,
+          "span": 3,
           "kind": "panel",
           "type": "camera",
           "title": "DRIVE CAMERA",
@@ -731,6 +771,31 @@
           "span": 12,
           "kind": "panel",
           "type": "simsup-debrief"
+        }
+      ]
+    },
+    {
+      "id": "video",
+      "name": "VIDEO",
+      "sub": "",
+      "items": [
+        {
+          "id": "pmxqyp1lw1y64",
+          "span": 4,
+          "kind": "panel",
+          "type": "camera"
+        },
+        {
+          "id": "imxqyp3ri49b3",
+          "span": 4,
+          "kind": "panel",
+          "type": "camera"
+        },
+        {
+          "id": "imxqyp3e932ao",
+          "span": 4,
+          "kind": "panel",
+          "type": "camera"
         }
       ]
     }

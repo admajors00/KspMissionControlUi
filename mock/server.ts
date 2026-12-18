@@ -14,6 +14,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { MOCK_BODIES, type MockTarget, startKrpcMock } from "./krpc";
+import { mockBody, mockBodyOrbit } from "./bodies";
 import { createMockWorld } from "./krpcWorld";
 import { startJrtiMock } from "./jrti";
 
@@ -95,11 +96,10 @@ function orbit() {
   const ex = (s.vy * h) / MU - s.x / rr;
   const ey = (-s.vx * h) / MU - s.y / rr;
   const ecc = Math.hypot(ex, ey);
-  const argPe = ((Math.atan2(ey, ex) * 180) / Math.PI + 360) % 360;
-  const posAng = Math.atan2(s.y, s.x);
-  let ta = ((posAng - Math.atan2(ey, ex)) * 180) / Math.PI;
-  ta = ((ta % 360) + 360) % 360;
-  if (h < 0) ta = 360 - ta;
+  // Angles in KSP's orbit frame, which swaps the mock's axes (see o.pos), so that eastward is prograde
+  const peAng = Math.atan2(ex, ey);
+  const argPe = ((peAng * 180) / Math.PI + 360) % 360;
+  const ta = ((((Math.atan2(s.x, s.y) - peAng) * 180) / Math.PI) % 360 + 360) % 360;
   const ApR = sma * (1 + ecc);
   const PeR = sma * (1 - ecc);
   const period = ecc < 1 ? 2 * Math.PI * Math.sqrt(sma ** 3 / MU) : Infinity;
@@ -344,6 +344,20 @@ function read(key: string, args: string[]): unknown {
     case "tar.type": return s.target ? (s.target.kind === "body" ? "CelestialBody" : "Vessel") : "";
     case "tar.distance": return targetDistance();
     case "tar.o.relativeVelocity": return s.target ? (s.target.kind === "vessel" ? 3.2 : 2200) : NaN;
+  }
+  const ofBody = /^b\.(.+)$/.exec(key) && MOCK_BODIES[Number(args[0])];
+  if (ofBody) {
+    const b = mockBody(ofBody);
+    const o = mockBodyOrbit(ofBody, s.ut);
+    switch (key) {
+      case "b.radius": return b.radius;
+      case "b.maxAtmosphere": return b.atmo ?? 0;
+      case "b.rotationPeriod": return b.rotation;
+      case "b.rotationAngle": return krpcWorld.rotationAngle(ofBody);
+      case "b.referenceBody": return o?.parent ?? ofBody;
+    }
+    const orbital: Record<string, number | undefined> = { "b.o.sma": o?.sma, "b.o.eccentricity": o?.ecc, "b.o.inclination": o?.inc, "b.o.lan": o?.lan, "b.o.argumentOfPeriapsis": o?.argPe, "b.o.timeToPe": o?.timeToPe, "b.o.period": o?.period };
+    if (orbital[key] !== undefined) return orbital[key];
   }
   const ag = /^v\.ag(\d+)Value$/.exec(key);
   if (ag) return fGate(s.ag[Number(ag[1])]);

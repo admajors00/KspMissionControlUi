@@ -41,7 +41,7 @@ Other scripts:
 | CAPCOM | Command | SAS, RCS, gear, brakes, lights, AG1–10, uplink/downlink log, raw command line, critical commands (quicksave/quickload/revert) |
 | BOOSTER | Propulsion | Throttle lever, ΔV and per-stage table, mass, consumables gauges |
 | GUIDO | Guidance | KSP-style navball with prograde/normal/radial markers, SAS mode rotary switch, MechJeb SmartASS, keyboard/fly-by-wire manual control |
-| FIDO | Flight dynamics | Orbital elements, orbit plot, target (pick another craft, listed with its situation, or a body; craft need kRPC), maneuver node uplink and delete |
+| FIDO | Flight dynamics | Orbital elements, orbit plot (the **3D ORBIT MAP** is in the palette), target (pick another craft, listed with its situation, or a body; craft need kRPC), maneuver node uplink and delete |
 | EECOM | Environment | Pressures, temperatures, thermal margins, EC, crew |
 | RETRO | Time and landing | MET/UT clocks, time-warp rotary switch, pause, impact prediction |
 | INCO | Comms and API | Link state, downlink rate, CommNet, `a.mods`, live `a.api` catalog with a click-to-watch list, comms switchboard |
@@ -105,6 +105,17 @@ GUIDO's attitude indicator works like KSP's navball: a gimbal ball that turns in
 - **Speed mode:** **AUTO** uses surface mode on the ground and low in the atmosphere (below half the atmosphere height) and orbit mode above, like KSP. **SURFACE** / **ORBIT** force one. In surface mode prograde follows velocity relative to the ground (the body's rotation is removed using its sidereal period from `shared/domain/bodies.ts`).
 - **Roll convention:** Telemachus's `n.roll` is Unity's `eulerAngles.z`, positive = left wing down. A VAB rocket on the pad reports about -90°, so the ball shows east on the right, as KSP does.
 - **Control gauges:** while keyboard control is armed, the pointers around the ball show the pitch / yaw / roll being sent.
+
+## 3D orbit map
+
+Add **3D ORBIT MAP** from the palette (**LAYOUT → + PANEL → TRAJECTORY**). It draws orbits, tilted as they really are, round a wireframe globe. Drag to turn it, scroll or **+ / −** to zoom. **FIT ALL** takes in every orbit shown; **RESET VIEW** goes back to the craft.
+
+- **Current craft:** green, dashed where the orbit passes behind or under the surface, with Ap, Pe and the ascending / descending nodes (AN, DN). Escape trajectories are drawn as an open curve. On the ground only its position is shown.
+- **Other craft:** **CRAFT ▾** lists every craft in flight; tick the ones to show (needs kRPC). Each has its own colour. The list refreshes every 15 seconds.
+- **Planets and moons:** **BODIES** shows or hides them. The menu beside it picks the body at the **centre**: it follows the craft's body unless you choose another, and the map shows everything that goes round it. Pick **SUN** for the whole system. Bodies work with Telemachus alone.
+- **Ground track:** amber, the current craft's path over the turning surface if it just coasts, fainter for each later orbit. ⚙ sets how many orbits ahead (default 2, or off). It stops at **IMPACT** if the orbit meets the surface; that point is at sea level and ignores drag.
+
+Each map panel keeps its own centre and craft in this browser, so one can follow the craft while another shows the whole system.
 
 ## Driving rovers (ROVER station)
 
@@ -196,7 +207,7 @@ Click **LAYOUT** in the top bar. Every tab, panel and role can be changed; nothi
 
 **Tabs.** **+ TAB** (end of the tab bar) adds one. Drag tabs to reorder them. **✎** (or a double-click) opens a tab's settings: name, subtitle, which roles see it (SIMSUP is visible only to SIMSUP by default), duplicate, delete.
 
-**Panels.** **+ PANEL** opens the palette of every panel, by category. That includes the navball, map (orbit plot), keyboard flying, maneuver planner, switchboards, rover drive and mission ops panels, which can now go on any tab. Click a panel to add it, or drag it onto the console. On each panel:
+**Panels.** **+ PANEL** opens the palette of every panel, by category. That includes the navball, map (orbit plot), 3D orbit map, keyboard flying, maneuver planner, switchboards, rover drive and mission ops panels, which can now go on any tab. Click a panel to add it, or drag it onto the console. On each panel:
 - drag the nameplate to move it: onto another panel's **left or right side** to put it beside that panel, its **top or bottom edge** to put it **above or below**, into a group, or onto a **tab** to send it there. Hold Ctrl to copy instead of move.
 - panels placed above or below each other form a **stack**: a column as wide as the panel you dropped on, so several short panels can sit beside a tall one. Drag the stack's right edge (or **⠿ STACK**) to resize or move the whole column. A stack with one panel left disappears on its own. A group's ⚙ can also switch it between side by side and stacked.
 - drag the **right edge** for width (1–12 columns) and the **bottom edge** for height. Double-click the bottom edge to go back to automatic height.
@@ -337,7 +348,7 @@ Routing rules: kRPC answers every key and command it maps, for the followed craf
 
 To emulate signal states, type `0`–`5` and Enter in its terminal, or call `GET /mock/paused/<code>`.
 
-It also runs a **mock kRPC server** on `ws://localhost:50001` (`mock/krpc.ts`, protobuf over WebSockets, protocol 2), sharing the same simulation. Craft 1–3 have **parts** (batteries, tanks, panels, wheels, antennas, drain valves, a fuel cell, a crewed cabin with a Kerbalism-style scrubber) with a simple power and resource simulation (`mock/parts.ts`), so switchboards and faults can be tried without KSP. It has four craft: the simulated rocket (active), a second rocket **Kerbal X-2** on a pad 300 m away, **Relay Sat 1** in a 100 km orbit (on rails unless you raise its physics range or make it active), and **Rover R-1**, a drivable rover on rolling hills 190 m from the pad. Open two browser windows, enable kRPC in each, and follow a different craft in each. `src/core/links/krpc/krpc.integration.test.ts` runs the real kRPC client against it.
+It also runs a **mock kRPC server** on `ws://localhost:50001` (`mock/krpc.ts`, protobuf over WebSockets, protocol 2), sharing the same simulation. Craft 1–3 have **parts** (batteries, tanks, panels, wheels, antennas, drain valves, a fuel cell, a crewed cabin with a Kerbalism-style scrubber) with a simple power and resource simulation (`mock/parts.ts`), so switchboards and faults can be tried without KSP. It has four craft: the simulated rocket (active), a second rocket **Kerbal X-2** on a pad 300 m away, **Relay Sat 1** in a 100 km orbit tilted 51.6° (on rails unless you raise its physics range or make it active), and **Rover R-1**, a drivable rover on rolling hills 190 m from the pad. Open two browser windows, enable kRPC in each, and follow a different craft in each. `src/core/links/krpc/krpc.integration.test.ts` runs the real kRPC client against it.
 
 A **mock JRTI** runs on `http://localhost:8080` (`mock/jrti.ts`). It has two cameras, the rover's NavCam and a pad camera looking east. Each renders a live view from its craft's real position and attitude, with the other craft drawn at their true bearings. Enable it with LINK → JRTI.
 

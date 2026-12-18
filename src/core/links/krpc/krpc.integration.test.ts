@@ -120,4 +120,20 @@ describe("kRPC integration", () => {
     expect(world.target).toMatchObject({ kind: "vessel", name: "Relay Sat 1" });
     await expect(link.setTarget("body:Nowhere")).rejects.toThrow();
   });
+
+  it("reads the orbits of bodies and of other craft, in degrees", async () => {
+    const bodies = await link.orbits.listBodies();
+    const body = (name: string) => bodies.find((b) => b.name === name)!;
+    expect(body("Sun").orbit).toBeNull();
+    expect(body("Minmus").orbit).toMatchObject({ body: "Kerbin", sma: 47000000 });
+    expect(body("Minmus").orbit!.inc).toBeCloseTo(6, 6);
+    expect(body("Kerbin")).toMatchObject({ radius: 600000, atmosphere: 70000 });
+
+    const relay = (await link.listCraft()).find((c) => c.name === "Relay Sat 1")!;
+    const orbits = await link.orbits.craftOrbits!([relay.id, "999999"]);
+    expect(Object.keys(orbits)).toEqual([relay.id]);
+    expect(orbits[relay.id]).toMatchObject({ body: "Kerbin" });
+    expect(orbits[relay.id].inc).toBeCloseTo(51.6, 6);
+    expect(360 / orbits[relay.id].motion).toBeCloseTo(1958, 0);
+  });
 });

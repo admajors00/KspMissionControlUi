@@ -8,6 +8,8 @@
 import { create, fromBinary, toBinary } from "@bufbuild/protobuf";
 import { BinaryReader, BinaryWriter } from "@bufbuild/protobuf/wire";
 import { WebSocketServer, type WebSocket } from "ws";
+import { meanAnomaly } from "../shared/domain/kepler";
+import { mockBody, mockBodyOrbit, mockGM } from "./bodies";
 import type { MockPart, MockPartsSim } from "./parts";
 
 // The client's generated schema (not exported by the package's entry point, so import the file directly).
@@ -71,6 +73,8 @@ export interface MockWorld {
   warpIndex: number;
   /** Craft is beyond its physics range from the active craft: on rails. */
   packed(i: number): boolean;
+  /** How far a body has turned, degrees. */
+  rotationAngle(body: string): number;
   /** KSP's target (the active craft's), shared with the Telemachus mock. */
   target: MockTarget | null;
 }
@@ -254,11 +258,33 @@ function procedures(world: MockWorld, objects: Objects): Proc[] {
   vec("velocity");
 
   // Orbit and body
-  prop("Orbit", "Body", t.cls("CelestialBody"), (c) => objects.id({ cls: "CelestialBody", body: c.body }));
+  const RAD = Math.PI / 180;
+  /** An orbit's data, whether it's a craft's or a body's. */
+  const orbitOf = (id: unknown): { around: string; data: Partial<OrbitData> } => {
+    const o = objects.get(id as bigint, "Orbit");
+    if (o.body === undefined) return { around: world.crafts[o.craft!].body, data: world.crafts[o.craft!].orbit() };
+    const b = mockBodyOrbit(o.body, world.ut())!;
+    return {
+      around: b.parent,
+      data: { semiMajorAxis: b.sma, eccentricity: b.ecc, inclination: b.inc * RAD, argumentOfPeriapsis: b.argPe * RAD, longitudeOfAscendingNode: b.lan * RAD, period: b.period, trueAnomaly: b.trueAnomaly * RAD },
+    };
+  };
+  const orbitProp = (name: string, ret: T, get: (o: ReturnType<typeof orbitOf>) => unknown) => sc(`Orbit_get_${name}`, [t.cls("Orbit")], ret, ([self]) => get(orbitOf(self)));
+  orbitProp("Body", t.cls("CelestialBody"), (o) => bodyId(o.around));
+  orbitProp("Epoch", t.double, () => world.ut());
+  orbitProp("MeanAnomalyAtEpoch", t.double, ({ data }) => meanAnomaly(data.eccentricity!, data.trueAnomaly! / RAD) * RAD);
   for (const k of ["speed", "apoapsisAltitude", "periapsisAltitude", "timeToApoapsis", "timeToPeriapsis", "inclination", "eccentricity", "semiMajorAxis", "period", "argumentOfPeriapsis", "longitudeOfAscendingNode", "trueAnomaly"] as const) {
-    prop("Orbit", pascal(k), t.double, (c) => c.orbit()[k]);
+    orbitProp(pascal(k), t.double, (o) => o.data[k]);
   }
   sc("CelestialBody_get_Name", [t.cls("CelestialBody")], t.string, ([self]) => objects.get(self as bigint, "CelestialBody").body);
+  const bodyProp = (name: string, ret: T, get: (body: string) => unknown) =>
+    sc(`CelestialBody_get_${name}`, [t.cls("CelestialBody")], ret, ([self]) => get(objects.get(self as bigint, "CelestialBody").body!));
+  bodyProp("EquatorialRadius", t.double, (b) => mockBody(b).radius);
+  bodyProp("AtmosphereDepth", t.float, (b) => mockBody(b).atmo ?? 0);
+  bodyProp("RotationalPeriod", t.float, (b) => mockBody(b).rotation);
+  bodyProp("InitialRotation", t.float, (b) => (((world.rotationAngle(b) - (360 * world.ut()) / mockBody(b).rotation) % 360) + 360) * RAD);
+  bodyProp("GravitationalParameter", t.float, (b) => mockGM(b));
+  bodyProp("Orbit", t.ncls("Orbit"), (b) => (mockBodyOrbit(b, world.ut()) ? objects.id({ cls: "Orbit", body: b }) : null));
   for (const [name, frame] of [["ReferenceFrame", "bodyRotating"], ["NonRotatingReferenceFrame", "bodyNonRotating"]] as const) {
     sc(`CelestialBody_get_${name}`, [t.cls("CelestialBody")], t.cls("ReferenceFrame"), ([self]) =>
       objects.id({ cls: "ReferenceFrame", body: objects.get(self as bigint, "CelestialBody").body, frame }),
