@@ -8,7 +8,8 @@
  * Emulate signal states (p.paused codes) while it runs:
  *   type 0..5 + Enter on stdin, or GET http://localhost:8085/mock/paused/2
  * Skip the ascent: GET http://localhost:8085/mock/orbit (or /mock/orbit/150000 for another altitude) puts the craft
- * in a circular orbit.
+ * in a circular orbit. /mock/orbit?rendezvous puts it on Relay Sat 1's height, a few km from meeting it where the
+ * orbits cross.
  */
 import http from "node:http";
 import { WebSocketServer, WebSocket } from "ws";
@@ -514,8 +515,11 @@ const server = http.createServer((req, res) => {
   const up = /^\/mock\/orbit(?:\/(\d+))?$/.exec(url.pathname);
   if (up) {
     const alt = Number(up[1] ?? 100000);
-    // keep the craft where it is round Kerbin, at the new height, moving east at circular speed
-    const ang = Math.atan2(s.x, s.y), rr = R + alt, v = Math.sqrt(MU / rr);
+    // keep the craft where it is round Kerbin (or, for a rendezvous, where it reaches the relay's line of nodes just
+    // after it), at the new height, moving east at circular speed
+    const relay = krpcWorld.crafts[2].orbit();
+    const ang = url.searchParams.has("rendezvous") ? relay.longitudeOfAscendingNode + relay.trueAnomaly - 0.001 : Math.atan2(s.x, s.y);
+    const rr = url.searchParams.has("rendezvous") ? relay.semiMajorAxis : R + alt, v = Math.sqrt(MU / rr);
     Object.assign(s, { x: rr * Math.sin(ang), y: rr * Math.cos(ang), vx: v * Math.cos(ang), vy: -v * Math.sin(ang), launched: true, throttle: 0, stage: Math.min(s.stage, 1), manual: true });
     if (s.launchUT === s.ut) s.launchUT = s.ut - 600;
     console.log(`  ◆ circular orbit at ${alt} m`);

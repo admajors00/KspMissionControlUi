@@ -5,12 +5,17 @@ import { useLinkState, useNamedTelemetry, useNumbers, useService, useServices, u
 import { K } from "../../core/api/keys";
 import { KRPC } from "../../core/links/ids";
 import { readJson, writeJson } from "../../core/lib/storage";
+import { fmtDist, fmtDuration } from "../../ui/format";
 import type { Vec3 } from "../../ui/navballMath";
 import { MapControls, craftColor } from "./MapControls";
 import { type MapItem, OrbitMapCanvas, type OrbitScene } from "./OrbitMapCanvas";
-import { groundTrack, meanMotion, orbitMarks, orbitOf, orbitPath, positionAt, radiusAt, spinOf, surfacePoint, viewExtent } from "./orbit3d";
+import { planLegs, relativeInclination, relativeNodes } from "./maneuver";
+import { maneuverDraft, withDraft } from "./maneuverDraft";
+import { elementsAt, groundTrack, meanMotion, orbitMarks, orbitOf, orbitPath, positionAt, radiusAt, spinOf, surfacePoint, viewExtent } from "./orbit3d";
 import { orbitTracker } from "./OrbitTracker";
+import { closestApproach } from "./rendezvous";
 import { type MapPrefs, bodyPositions, chosenCraft, onGround, parseMapPrefs, placeOrbit, spinAt } from "./systemMap";
+import { useFlightPlan } from "./useFlightPlan";
 import { useOrbit } from "./useOrbit";
 
 export interface OrbitMapConfig {
@@ -23,6 +28,9 @@ export const parseOrbitMap = (raw: Record<string, unknown>): OrbitMapConfig => (
 });
 
 const KSC = { label: "KSC", lat: -0.0972, lon: -74.5577 };
+const TARGET_COLOR = "#ff6fd8";
+/** The closest approach is marked when it's nearer than this (m). */
+const APPROACH_SHOWN = 50_000;
 
 /** This map's centre and craft, kept in this browser under the panel's id. */
 function useMapPrefs(id: string) {
@@ -47,6 +55,8 @@ export function OrbitMapPanel({ config, item }: PanelProps<OrbitMapConfig>) {
   const { bodies, craft: allCraft, orbits } = useStore(tracker.store);
   const followed = useSession((s) => s.craft.resolvedId);
   const canList = useLinkState(KRPC) === "open";
+  const plan = useFlightPlan();
+  const draft = useStore(useService(maneuverDraft).store);
 
   const others = allCraft.filter((c) => c.id !== followed);
   const chosen = chosenCraft(prefs.craft, others);
@@ -92,17 +102,39 @@ export function OrbitMapPanel({ config, item }: PanelProps<OrbitMapConfig>) {
     items.push({ ...p, kind: "craft", label: c.name, color: craftColor(others, c), path: onGround(c.situation) ? [] : p.path });
   }
 
+  // --- the target, and the nodes planned (with the one being drawn up)
+  const target = plan.target;
+  const tOrbit = orbit && target?.orbit;
+  if (tOrbit && !items.some((i) => i.label === target.name)) {
+    const p = placeOrbit(tOrbit, ut, at, radiusOf);
+    if (p) items.push({ ...p, kind: "craft", label: target.name, color: TARGET_COLOR });
+  }
+  const planned = withDraft(plan.nodes, draft);
+  const legs = orbit && plan.orbit && plan.now !== undefined ? planLegs(plan.orbit, planned.nodes, plan.now) : [];
+  const isDraft = (l: { ut: number }) => planned.draft?.ut === l.ut;
+  const approach = tOrbit && plan.inOrbit && target.inOrbit && plan.orbit && plan.now !== undefined ? closestApproach(plan.orbit, legs, tOrbit, plan.now) : undefined;
+  const crossing = orbit && tOrbit ? relativeNodes(orbit, elementsAt(tOrbit, ut)) : undefined;
+
   const mine = orbit ? positionAt(orbit, orbit.ta) : prefs.mine && located ? surfacePoint(lat, lon, homeSpin, homeRadius) : undefined;
   const path = orbit && from && orbitPath(orbit, homeRadius).map(shift);
+  const plans = from ? legs.map((l) => ({ path: orbitPath(elementsAt(l.after, l.ut), homeRadius).map(shift), draft: isDraft(l) })) : [];
   const reach = (p: Vec3) => Math.hypot(...p);
-  const everything = Math.max(bodyRadius * 1.25, ...items.flatMap((i) => [i.pos, ...i.path]).map(reach), ...(path ?? []).map(reach));
+  const everything = Math.max(bodyRadius * 1.25, ...items.flatMap((i) => [i.pos, ...i.path]).map(reach), ...(path ?? []).map(reach), ...plans.flatMap((p) => p.path).map(reach));
+  const marks = orbit && centred ? orbitMarks(orbit).filter((m) => !crossing || (m.label !== "AN" && m.label !== "DN")) : [];
+  if (orbit && centred && crossing) marks.push({ label: "AN", pos: positionAt(orbit, crossing.an) }, { label: "DN", pos: positionAt(orbit, crossing.dn) });
   const scene: OrbitScene = {
     bodyName: centre,
     bodyRadius,
     atmosphere: mid?.atmosphere ?? (centred ? b?.atmo : undefined),
     spin,
     orbit: path,
-    marks: orbit && centred ? orbitMarks(orbit).filter((m) => reach(m.pos) > bodyRadius) : [],
+    marks: marks.filter((m) => reach(m.pos) > bodyRadius),
+    plans,
+    nodes: from ? legs.map((l) => ({ pos: shift(l.pos), label: isDraft(l) ? "DRAFT" : "NODE", draft: isDraft(l) })) : [],
+    approach:
+      approach && from && approach.distance < APPROACH_SHOWN
+        ? { craft: shift(approach.craft), target: shift(approach.target), label: `CA ${fmtDist(approach.distance).join(" ")}` }
+        : undefined,
     craft: mine && from && { pos: shift(mine), label: typeof name === "string" ? name : "" },
     track:
       orbit && centred && located && motion && rotation && config.trackOrbits > 0
@@ -110,7 +142,7 @@ export function OrbitMapPanel({ config, item }: PanelProps<OrbitMapConfig>) {
         : undefined,
     landmarks: centre === "Kerbin" ? [KSC] : [],
     items,
-    extent: centred && prefs.mine && (orbit || located) ? viewExtent(orbit, bodyRadius) : everything,
+    extent: centred && prefs.mine && (orbit || located) ? Math.max(viewExtent(orbit, bodyRadius), ...plans.flatMap((p) => p.path).map(reach)) : everything,
     everything,
   };
 
@@ -129,6 +161,9 @@ export function OrbitMapPanel({ config, item }: PanelProps<OrbitMapConfig>) {
     where,
     prefs.mine && !from && body !== undefined ? `CRAFT IS AT ${body.toUpperCase()}` : "",
     chosen.length > onMap ? `${chosen.length - onMap} CRAFT NOT ON THIS MAP` : "",
+    target && orbit && !target.sameBody ? `TARGET ${target.name.toUpperCase()} GOES ROUND ANOTHER BODY` : "",
+    tOrbit ? `REL INC ${relativeInclination(orbit, tOrbit).toFixed(1)}°` : "",
+    approach && plan.now !== undefined ? `CLOSEST ${fmtDist(approach.distance).join(" ")} IN ${fmtDuration(approach.ut - plan.now)}` : "",
     orbit && centred && !rotation && config.trackOrbits > 0 ? "NO GROUND TRACK: ROTATION UNKNOWN" : "",
   ].filter(Boolean);
   return (

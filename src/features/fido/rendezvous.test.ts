@@ -1,0 +1,43 @@
+import { describe, expect, it } from "vitest";
+import type { Elements } from "./orbit3d";
+import { planLegs, stateAtUT } from "./maneuver";
+import { closestApproach, orbitAtTime } from "./rendezvous";
+
+const MU = 3.5316e12;
+const orbit = (o: Partial<Elements> = {}): Elements => ({ sma: 700000, ecc: 0, inc: 0, lan: 0, argPe: 0, ta: 0, ...o });
+const at = (o: Partial<Elements>) => stateAtUT(orbit(o), 0, MU, "Kerbin");
+
+describe("closest approach", () => {
+  it("finds a craft just ahead on the same orbit, at its distance", () => {
+    const a = closestApproach(at({}), [], at({ ta: 1 }), 0)!;
+    expect(a.distance).toBeCloseTo(2 * 700000 * Math.sin(Math.PI / 360), 0);
+    // their velocities point 1° apart
+    expect(a.speed).toBeCloseTo(2 * Math.sqrt(MU / 700000) * Math.sin(Math.PI / 360), 6);
+  });
+
+  it("meets a target where the orbits cross", () => {
+    // crossing planes, timed to arrive at the line of nodes (90° on) together
+    const a = closestApproach(at({ ta: 0 }), [], at({ inc: 30, lan: 90, ta: -90 }), 0)!;
+    const lap = 2 * Math.PI * Math.sqrt(700000 ** 3 / MU);
+    expect(a.distance).toBeLessThan(1);
+    // both reach the line of nodes a quarter lap on
+    expect(a.ut / lap).toBeCloseTo(0.25, 3);
+    expect(a.speed).toBeCloseTo(2 * Math.sqrt(MU / 700000) * Math.sin((15 * Math.PI) / 180), 0);
+  });
+
+  it("follows the planned nodes", () => {
+    const craft = at({});
+    const target = at({ sma: 800000, ta: 60 });
+    const without = closestApproach(craft, [], target, 0)!;
+    // a Hohmann-ish raise to the target's height brings them together
+    const legs = planLegs(craft, [{ ut: 100, dv: [0, 0, 300] }], 0);
+    expect(orbitAtTime(craft, legs, 50)).toBe(craft);
+    expect(orbitAtTime(craft, legs, 150)).toBe(legs[0].after);
+    const withNode = closestApproach(craft, legs, target, 0)!;
+    expect(withNode.distance).not.toBeCloseTo(without.distance, -3);
+  });
+
+  it("has nothing to say on an escape", () => {
+    expect(closestApproach(at({ sma: -1e6, ecc: 2 }), [], at({ sma: -1e6, ecc: 2 }), 0)).toBeUndefined();
+  });
+});

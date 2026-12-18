@@ -4,6 +4,9 @@ import { type GroundTrack, type OrbitMark, cameraBasis, isHidden, surfacePoint }
 
 const GREEN = "#33ff66";
 const AMBER = "#ffb000";
+const NODE = "#ff8c1a";
+const DRAFT = "#ffffff";
+const TARGET = "#ff6fd8";
 const HEIGHT = 360;
 const ELEVATION = 25;
 
@@ -29,6 +32,11 @@ export interface OrbitScene {
   spin: number;
   orbit?: Vec3[];
   marks: OrbitMark[];
+  /** The orbits planned maneuver nodes make; `draft` is the one being drawn up, not yet sent. */
+  plans: { path: Vec3[]; draft: boolean }[];
+  nodes: { pos: Vec3; label: string; draft: boolean }[];
+  /** Where the craft and its target are when closest. */
+  approach?: { craft: Vec3; target: Vec3; label: string };
   craft?: { pos: Vec3; label: string };
   track?: GroundTrack;
   landmarks: { label: string; lat: number; lon: number }[];
@@ -191,6 +199,16 @@ function drawScene(g: CanvasRenderingContext2D, w: number, h: number, s: OrbitSc
     }
     g.globalAlpha = 1;
   };
+  const diamond = (p: Seen, r: number, color: string) => {
+    g.fillStyle = color;
+    g.beginPath();
+    g.moveTo(sx(p), sy(p) - r);
+    g.lineTo(sx(p) + r, sy(p));
+    g.lineTo(sx(p), sy(p) + r);
+    g.lineTo(sx(p) - r, sy(p));
+    g.closePath();
+    g.fill();
+  };
   const disc = (radius: number) => {
     g.beginPath();
     g.arc(w / 2, h / 2, radius * scale, 0, Math.PI * 2);
@@ -238,9 +256,9 @@ function drawScene(g: CanvasRenderingContext2D, w: number, h: number, s: OrbitSc
   }
 
   // --- orbits
-  const ring = (path: Vec3[], color: string, strength: number) => {
-    const near: Pen = { color, width: 1.8 * strength, alpha: strength };
-    const beyond: Pen = { color, width: 1.3 * strength, alpha: 0.6 * strength };
+  const ring = (path: Vec3[], color: string, strength: number, dash?: number[]) => {
+    const near: Pen = { color, width: 1.8 * strength, alpha: strength, dash };
+    const beyond: Pen = { color, width: 1.3 * strength, alpha: 0.6 * strength, dash };
     const hidden: Pen = { color, width: 1, alpha: 0.3 * strength, dash: [3, 4] };
     line(path.map(see), (mid) => (isHidden(mid, R) ? hidden : mid.z < 0 ? beyond : near));
   };
@@ -249,6 +267,7 @@ function drawScene(g: CanvasRenderingContext2D, w: number, h: number, s: OrbitSc
   const items = s.items.filter((i) => i.kind === "craft" || apart(i) > 8);
   for (const i of items) if (apart(i) > 8) ring(i.path, i.color, i.kind === "body" ? 0.6 : 0.85);
   if (s.orbit) ring(s.orbit, GREEN, 1);
+  for (const p of s.plans) ring(p.path, p.draft ? DRAFT : NODE, 0.9, p.draft ? [6, 4] : undefined);
   for (const i of items) {
     const p = see(i.pos);
     g.globalAlpha = isHidden(p, R) ? 0.4 : 1;
@@ -259,6 +278,24 @@ function drawScene(g: CanvasRenderingContext2D, w: number, h: number, s: OrbitSc
     const p = see(m.pos);
     g.globalAlpha = isHidden(p, R) ? 0.35 : 1;
     dot(p, 3, m.label === "AN" || m.label === "DN" ? "#7fd0ff" : AMBER, m.label, 1);
+  }
+  for (const n of s.nodes) {
+    const p = see(n.pos);
+    g.globalAlpha = isHidden(p, R) ? 0.45 : 1;
+    diamond(p, 5, n.draft ? DRAFT : NODE);
+    labels.push({ text: n.label, color: n.draft ? DRAFT : NODE, x: sx(p), y: sy(p), gap: 5, alpha: g.globalAlpha, priority: 4.5 });
+  }
+  if (s.approach) {
+    const a = see(s.approach.craft), t = see(s.approach.target);
+    g.globalAlpha = isHidden(a, R) ? 0.45 : 1;
+    line([a, t], () => ({ color: TARGET, width: 1.2, alpha: g.globalAlpha, dash: [2, 3] }));
+    g.globalAlpha = isHidden(a, R) ? 0.45 : 1;
+    g.strokeStyle = DRAFT;
+    g.lineWidth = 1.5;
+    g.beginPath();
+    g.arc(sx(a), sy(a), 5, 0, Math.PI * 2);
+    g.stroke();
+    dot(t, 3, TARGET, s.approach.label, 4.8);
   }
   if (s.craft) {
     const p = see(s.craft.pos);
