@@ -6,7 +6,7 @@ import { action } from "../../core/api/protocol";
 import { PushButton } from "../../ui/components";
 import { fmtDist, fmtDuration, fmtNum, fmtUT } from "../../ui/format";
 import { type BurnVector, apsides, planLegs, relativeInclination } from "./maneuver";
-import { type Anchor, type AnchorContext, DV_RANGE, SLIDER_STEPS, TIME_RANGE, afterDelete, anchorTime, draftUT, expStep, fmtStep, hasRelativeNodes, maneuverDraft, nudge, periodAt, stepPosition, withDraft } from "./maneuverDraft";
+import { type Anchor, type AnchorContext, DV_RANGE, SLIDER_STEPS, TIME_RANGE, anchorTime, draftUT, expStep, fmtStep, hasRelativeNodes, maneuverDraft, nudge, periodAt, stepPosition, withDraft } from "./maneuverDraft";
 import { useFlightPlan } from "./useFlightPlan";
 
 const AXES: { label: string; i: 0 | 1 | 2 }[] = [
@@ -20,7 +20,7 @@ const small = { minHeight: 0, padding: "2px 10px", flex: "0 0 auto" } as const;
 const DV_MARKS = [0, 0.1, 1, 10, 100, 1000].map((v) => ({ pos: stepPosition(v, DV_RANGE), label: v >= 1000 ? "1k" : String(v) }));
 const TIME_MARKS = [1, 10, 60, 600, 3600].map((v) => ({ pos: stepPosition(v, TIME_RANGE), label: fmtStep(v) }));
 
-/** Draw up a maneuver node (new, or a change to one already uplinked), then list, edit and delete them. */
+/** Draw up a maneuver node: a new one, or a change to one already uplinked (EDIT in MANEUVER NODES loads it). */
 export function ManeuverPanel() {
   const send = useSend();
   const { canCommand } = useSignal();
@@ -68,159 +68,97 @@ export function ManeuverPanel() {
       if (await send(action(CMD.addNode, ut.toFixed(2), rad, nrm, pro))) drafts.reset();
     } else await send(action(CMD.updateNode, d.editing, ut.toFixed(2), rad, nrm, pro));
   };
-  const remove = async (index: number) => {
-    if (await send(action(CMD.removeNode, index))) drafts.set(afterDelete(d, index));
-  };
 
   const anchors: Anchor[] = ["ap", "pe", ...(crossing || d.anchor === "an" || d.anchor === "dn" ? (["an", "dn"] as const) : []), "t", ...(d.editing !== null ? (["node"] as const) : [])];
   return (
-    <div className="row" style={{ alignItems: "flex-start" }}>
-      <div className="panel-body" style={{ flex: "1 1 360px" }}>
-        <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-          <span className={d.editing === null ? "dim" : "warn"} style={{ flex: 1 }}>
-            {d.editing === null ? "NEW NODE" : gone ? `NODE #${d.editing} IS GONE` : `EDITING NODE #${d.editing}`}
-          </span>
-          {d.editing !== null && (
-            <button type="button" className="chip" onClick={() => drafts.reset()}>
-              NEW NODE INSTEAD
-            </button>
-          )}
-        </div>
-
-        <div className="row">
-          <label className="field">
-            EXECUTE AT
-            <select value={d.anchor} onChange={(e) => choose(e.target.value as Anchor)}>
-              {anchors.map((a) => (
-                <option key={a} value={a}>
-                  {ANCHORS[a]}
-                </option>
-              ))}
-            </select>
-          </label>
-          {d.anchor === "t" && (
-            <label className="field">
-              T + (S)
-              <NumberInput value={d.tPlus} onChange={(v) => choose("t", v)} />
-            </label>
-          )}
-        </div>
-        <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-          <button type="button" className="pb" style={small} aria-label="Earlier" disabled={ut === undefined} onClick={() => drafts.set({ shift: d.shift - tStep })}>
-            − {fmtStep(tStep)}
+    <div className="panel-body">
+      <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+        <span className={d.editing === null ? "dim" : "warn"} style={{ flex: 1 }}>
+          {d.editing === null ? "NEW NODE" : gone ? `NODE #${d.editing} IS GONE` : `EDITING NODE #${d.editing}`}
+        </span>
+        {d.editing !== null && (
+          <button type="button" className="chip" onClick={() => drafts.reset()}>
+            NEW NODE INSTEAD
           </button>
-          <button type="button" className="pb" style={small} aria-label="Later" disabled={ut === undefined} onClick={() => drafts.set({ shift: d.shift + tStep })}>
-            + {fmtStep(tStep)}
-          </button>
-          <StepSlider label="TIME STEP" pos={tPos} onChange={setTPos} text={fmtStep(tStep)} marks={TIME_MARKS} />
-        </div>
-        <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-          <button type="button" className="pb" style={small} aria-label="Orbit earlier" title="The same point, one orbit earlier" disabled={!period || ut === undefined || now === undefined || ut - period < now} onClick={() => lap(-1)}>
-            − ORBIT
-          </button>
-          <button type="button" className="pb" style={small} aria-label="Orbit later" title="The same point, one orbit later" disabled={!period} onClick={() => lap(1)}>
-            + ORBIT
-          </button>
-          <span className="dim">{orbitNo === undefined ? (period ? "" : "NO WHOLE ORBITS (ESCAPE)") : orbitNo === 1 ? "ON THIS ORBIT" : `ON ORBIT ${orbitNo} FROM NOW`}</span>
-        </div>
-        <div className={ut !== undefined && now !== undefined && ut < now ? "warn" : "dim"}>
-          {ut === undefined
-            ? `NO TIME FOR ${ANCHORS[d.anchor]} YET`
-            : `${fmtUT(ut)} · T− ${fmtDuration(now === undefined ? undefined : ut - now)}${d.shift || d.laps ? ` · ${d.anchor.toUpperCase()}${d.laps ? ` ${d.laps > 0 ? "+" : "−"}${Math.abs(d.laps)} ORBIT${Math.abs(d.laps) > 1 ? "S" : ""}` : ""}${d.shift ? ` ${d.shift > 0 ? "+" : "−"}${fmtStep(Math.abs(d.shift))}` : ""}` : ""}${now !== undefined && ut < now ? " · IN THE PAST" : ""}`}
-        </div>
-
-        {AXES.map(({ label, i }) => (
-          <div key={label} style={{ display: "flex", gap: 6, alignItems: "flex-end" }}>
-            <label className="field" style={{ flex: 1 }}>
-              {label} m/s
-              <NumberInput value={d.dv[i]} onChange={(v) => setDv(i, v)} />
-            </label>
-            <button type="button" className="pb" style={small} aria-label={`${label} minus`} disabled={dvStep === 0} onClick={() => setDv(i, nudge(d.dv[i], -dvStep))}>
-              −
-            </button>
-            <button type="button" className="pb" style={small} aria-label={`${label} plus`} disabled={dvStep === 0} onClick={() => setDv(i, nudge(d.dv[i], dvStep))}>
-              +
-            </button>
-          </div>
-        ))}
-        <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-          <StepSlider label="Δv STEP" pos={dvPos} onChange={setDvPos} text={`${dvStep} m/s`} marks={DV_MARKS} />
-          <button type="button" className="chip" onClick={() => drafts.set({ dv: [0, 0, 0] })}>
-            ZERO
-          </button>
-        </div>
-        <div className="dim">
-          Δv {fmtNum(total, 2)} m/s
-          {result ? ` · RESULT AP ${result.ap === Infinity ? "ESCAPE" : fmtDist(result.ap).join(" ")} / PE ${fmtDist(result.pe).join(" ")}` : ""}
-          {plane}
-        </div>
-        <PushButton
-          label={d.editing === null ? "UPLINK NODE" : `UPDATE NODE #${d.editing}`}
-          face="amber"
-          onPress={uplink}
-          disabled={!canCommand || ut === undefined || gone || (d.editing === null && total === 0)}
-        />
-      </div>
-      <div className="screen" style={{ flex: "2 1 500px", minHeight: 150 }}>
-        {nodes.length === 0 ? (
-          <div className="dim">NO MANEUVER NODES</div>
-        ) : (
-          <NodeTable plan={plan} editing={d.editing} canCommand={canCommand} onEdit={(n) => drafts.edit(n.index, n)} onDelete={remove} />
         )}
       </div>
+
+      <div className="row">
+        <label className="field">
+          EXECUTE AT
+          <select value={d.anchor} onChange={(e) => choose(e.target.value as Anchor)}>
+            {anchors.map((a) => (
+              <option key={a} value={a}>
+                {ANCHORS[a]}
+              </option>
+            ))}
+          </select>
+        </label>
+        {d.anchor === "t" && (
+          <label className="field">
+            T + (S)
+            <NumberInput value={d.tPlus} onChange={(v) => choose("t", v)} />
+          </label>
+        )}
+      </div>
+      <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+        <button type="button" className="pb" style={small} aria-label="Earlier" disabled={ut === undefined} onClick={() => drafts.set({ shift: d.shift - tStep })}>
+          − {fmtStep(tStep)}
+        </button>
+        <button type="button" className="pb" style={small} aria-label="Later" disabled={ut === undefined} onClick={() => drafts.set({ shift: d.shift + tStep })}>
+          + {fmtStep(tStep)}
+        </button>
+        <StepSlider label="TIME STEP" pos={tPos} onChange={setTPos} text={fmtStep(tStep)} marks={TIME_MARKS} />
+      </div>
+      <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+        <button type="button" className="pb" style={small} aria-label="Orbit earlier" title="The same point, one orbit earlier" disabled={!period || ut === undefined || now === undefined || ut - period < now} onClick={() => lap(-1)}>
+          − ORBIT
+        </button>
+        <button type="button" className="pb" style={small} aria-label="Orbit later" title="The same point, one orbit later" disabled={!period} onClick={() => lap(1)}>
+          + ORBIT
+        </button>
+        <span className="dim">{orbitNo === undefined ? (period ? "" : "NO WHOLE ORBITS (ESCAPE)") : orbitNo === 1 ? "ON THIS ORBIT" : `ON ORBIT ${orbitNo} FROM NOW`}</span>
+      </div>
+      <div className={ut !== undefined && now !== undefined && ut < now ? "warn" : "dim"}>
+        {ut === undefined
+          ? `NO TIME FOR ${ANCHORS[d.anchor]} YET`
+          : `${fmtUT(ut)} · T− ${fmtDuration(now === undefined ? undefined : ut - now)}${d.shift || d.laps ? ` · ${d.anchor.toUpperCase()}${d.laps ? ` ${d.laps > 0 ? "+" : "−"}${Math.abs(d.laps)} ORBIT${Math.abs(d.laps) > 1 ? "S" : ""}` : ""}${d.shift ? ` ${d.shift > 0 ? "+" : "−"}${fmtStep(Math.abs(d.shift))}` : ""}` : ""}${now !== undefined && ut < now ? " · IN THE PAST" : ""}`}
+      </div>
+
+      {AXES.map(({ label, i }) => (
+        <div key={label} style={{ display: "flex", gap: 6, alignItems: "flex-end" }}>
+          <label className="field" style={{ flex: 1 }}>
+            {label} m/s
+            <NumberInput value={d.dv[i]} onChange={(v) => setDv(i, v)} />
+          </label>
+          <button type="button" className="pb" style={small} aria-label={`${label} minus`} disabled={dvStep === 0} onClick={() => setDv(i, nudge(d.dv[i], -dvStep))}>
+            −
+          </button>
+          <button type="button" className="pb" style={small} aria-label={`${label} plus`} disabled={dvStep === 0} onClick={() => setDv(i, nudge(d.dv[i], dvStep))}>
+            +
+          </button>
+        </div>
+      ))}
+      <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+        <StepSlider label="Δv STEP" pos={dvPos} onChange={setDvPos} text={`${dvStep} m/s`} marks={DV_MARKS} />
+        <button type="button" className="chip" onClick={() => drafts.set({ dv: [0, 0, 0] })}>
+          ZERO
+        </button>
+      </div>
+      <div className="dim">
+        Δv {fmtNum(total, 2)} m/s
+        {result ? ` · RESULT AP ${result.ap === Infinity ? "ESCAPE" : fmtDist(result.ap).join(" ")} / PE ${fmtDist(result.pe).join(" ")}` : ""}
+        {plane}
+      </div>
+      <PushButton
+        label={d.editing === null ? "UPLINK NODE" : `UPDATE NODE #${d.editing}`}
+        face="amber"
+        onPress={uplink}
+        disabled={!canCommand || ut === undefined || gone || (d.editing === null && total === 0)}
+      />
     </div>
   );
 }
-
-function NodeTable(props: {
-  plan: ReturnType<typeof useFlightPlan>;
-  editing: number | null;
-  canCommand: boolean;
-  onEdit: (n: ReturnType<typeof useFlightPlan>["nodes"][number]) => void;
-  onDelete: (index: number) => void;
-}) {
-  const { now, nodes, orbit, radius } = props.plan;
-  const legs = orbit && now !== undefined ? planLegs(orbit, nodes, now) : [];
-  const btn = { minHeight: 0, padding: "2px 8px" };
-  return (
-    <table className="table">
-      <thead>
-        <tr>
-          <th>#</th>
-          <th>EXEC UT</th>
-          <th>T-</th>
-          <th>ΔV</th>
-          <th>RESULT AP / PE</th>
-          <th />
-        </tr>
-      </thead>
-      <tbody>
-        {nodes.map((n) => {
-          const leg = legs.find((l) => l.ut === n.ut);
-          const r = leg && radius !== undefined ? apsides(leg.after, radius) : undefined;
-          return (
-            <tr key={n.index} className={n.index === props.editing ? "warn" : undefined}>
-              <td>{n.index}</td>
-              <td>{fmtUT(n.ut)}</td>
-              <td>{fmtDuration(now !== undefined ? n.ut - now : undefined)}</td>
-              <td>{fmtNum(Math.hypot(...n.dv), 1)}</td>
-              <td>{r ? `${r.ap === Infinity ? "ESC" : fmtDist(r.ap).join("")} / ${fmtDist(r.pe).join("")}` : "----"}</td>
-              <td style={{ whiteSpace: "nowrap" }}>
-                <button type="button" className="pb" style={btn} onClick={() => props.onEdit(n)}>
-                  EDIT
-                </button>{" "}
-                <button type="button" className="pb red-face" style={btn} disabled={!props.canCommand} onClick={() => props.onDelete(n.index)}>
-                  DEL
-                </button>
-              </td>
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
-  );
-}
-
 
 /** A step slider, its value growing exponentially along it (see expStep): a fader in a slot over an engraved scale. */
 function StepSlider(props: { label: string; pos: number; onChange: (pos: number) => void; text: string; marks: { pos: number; label: string }[] }) {

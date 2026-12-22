@@ -41,7 +41,7 @@ Other scripts:
 | CAPCOM | Command | SAS, RCS, gear, brakes, lights, AG1–10, uplink/downlink log, raw command line, critical commands (quicksave/quickload/revert) |
 | BOOSTER | Propulsion | Throttle lever, ΔV and per-stage table, mass, consumables gauges |
 | GUIDO | Guidance | KSP-style navball with prograde/normal/radial markers, SAS mode rotary switch, MechJeb SmartASS, keyboard/fly-by-wire manual control |
-| FIDO | Flight dynamics | Orbital elements, orbit plot (the **3D ORBIT MAP** is in the palette), target (pick another craft, listed with its situation, or a body; craft need kRPC), maneuver planning (draw up, edit and delete nodes) |
+| FIDO | Flight dynamics | Orbital elements, orbit plot (the **3D ORBIT MAP** is in the palette), target (pick another craft, listed with its situation, or a body; craft need kRPC), maneuver planning (draw up and edit nodes) and the maneuver node list |
 | EECOM | Environment | Pressures, temperatures, thermal margins, EC, crew |
 | RETRO | Time and landing | MET/UT clocks, time-warp rotary switch, pause, impact prediction |
 | INCO | Comms and API | Link state, downlink rate, CommNet, `a.mods`, live `a.api` catalog with a click-to-watch list, comms switchboard |
@@ -108,7 +108,7 @@ GUIDO's attitude indicator works like KSP's navball: a gimbal ball that turns in
 
 ## Maneuver planning
 
-**MANEUVER PLANNING** draws up a node, then uplinks it. **EDIT** on a node in the list loads it back to change it (**UPDATE NODE #n**), and **DEL** deletes it.
+**MANEUVER PLANNING** draws up a node, then uplinks it. The uplinked nodes are listed in their own panel, **MANEUVER NODES**, with when each burns, its Δv and the Ap / Pe it leads to. **EDIT** there loads a node into MANEUVER PLANNING to change it (**UPDATE NODE #n**), and **DEL** deletes it.
 
 - **Execute at:** apoapsis, periapsis, T + seconds, or (with a target round the same body) the **ascending / descending node** relative to the target's orbit. The time is worked out when you choose it; **− / +** then move it earlier or later, by the **TIME STEP** slider (1 s to 1 h). **− ORBIT / + ORBIT** move it a whole orbit (of the orbit the burn is on, after any earlier nodes), so it stays at the same point, say apoapsis, one lap earlier or later. The line below says which orbit from now it's on.
 - **Δv:** prograde, normal and radial, typed or nudged with **− / +** by the **Δv STEP** slider (0 to 1000 m/s; at 0 the buttons rest). **ZERO** clears them.

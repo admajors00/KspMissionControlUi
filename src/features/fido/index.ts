@@ -1,5 +1,6 @@
 import type { FeatureModule } from "../../app/feature";
 import { definePanel } from "../../app/panel";
+import { ManeuverNodesPanel } from "./ManeuverNodesPanel";
 import { ManeuverPanel } from "./ManeuverPanel";
 import { OrbitalElementsPanel } from "./OrbitalElementsPanel";
 import { type OrbitMapConfig, OrbitMapPanel, OrbitMapSettings, parseOrbitMap } from "./OrbitMapPanel";
@@ -23,6 +24,7 @@ export const fido: FeatureModule = {
       Settings: OrbitMapSettings,
     }),
     definePanel({ type: "target", title: "TARGET", category: "TRAJECTORY", description: "Target, range, relative velocity (X / Y / Z), closest approach and relative inclination.", span: 3, Panel: TargetPanel }),
-    definePanel({ type: "maneuver", title: "MANEUVER PLANNING", category: "TRAJECTORY", description: "Draw up, edit and delete maneuver nodes, timed from Ap, Pe or the target's orbit plane.", span: 12, Panel: ManeuverPanel }),
+    definePanel({ type: "maneuver", title: "MANEUVER PLANNING", category: "TRAJECTORY", description: "Draw up a maneuver node, or change one, timed from Ap, Pe or the target's orbit plane.", span: 5, Panel: ManeuverPanel }),
+    definePanel({ type: "maneuver-nodes", title: "MANEUVER NODES", category: "TRAJECTORY", description: "The uplinked nodes and the orbit each makes; edit or delete them.", span: 7, Panel: ManeuverNodesPanel }),
   ],
 };

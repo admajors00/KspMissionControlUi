@@ -312,11 +312,26 @@
       "sub": "FLT DYNAMICS",
       "items": [
         {
-          "id": "ORBITAL ELEMENTS",
-          "span": 4,
-          "height": 440,
-          "kind": "panel",
-          "type": "orbital-elements"
+          "id": "kmxsifyw60woy",
+          "span": 3,
+          "kind": "group",
+          "frame": false,
+          "layout": "stack",
+          "items": [
+            {
+              "id": "ORBITAL ELEMENTS",
+              "span": 3,
+              "height": 440,
+              "kind": "panel",
+              "type": "orbital-elements"
+            },
+            {
+              "id": "TARGET",
+              "span": 3,
+              "kind": "panel",
+              "type": "target"
+            }
+          ]
         },
         {
           "id": "pmxqyku0h0zvk",
@@ -328,16 +343,16 @@
           }
         },
         {
-          "id": "TARGET",
+          "id": "MANEUVER PLANNING",
           "span": 3,
           "kind": "panel",
-          "type": "target"
+          "type": "maneuver"
         },
         {
-          "id": "MANEUVER PLANNING",
+          "id": "MANEUVER NODES",
           "span": 12,
           "kind": "panel",
-          "type": "maneuver"
+          "type": "maneuver-nodes"
         }
       ]
     },
