@@ -4,7 +4,7 @@ import type { EventBus } from "../lib/events";
 import type { KeyValueStore } from "../lib/storage";
 import { defaultHostPort } from "../links/host";
 import { LinkRouter } from "../links/LinkRouter";
-import type { CommandResult, CommandSink, CraftDirectory, LinkProvider, LinkState, RoutableLink, TargetDirectory } from "../links/types";
+import type { CommandResult, CommandSink, CraftDirectory, LinkProvider, LinkState, OrbitDirectory, RoutableLink, TargetDirectory } from "../links/types";
 import type { PartsDirectory } from "../../../shared/parts/types";
 import type { CommandLog } from "./CommandLog";
 import type { AppEvents } from "./events";
@@ -228,5 +228,9 @@ export class GameSession implements CommandSink {
   targets(): TargetDirectory | null {
     const able = this.links.filter((l) => l.targets);
     return (able.find((l) => l.getState() === "open") ?? able.at(-1))?.targets ?? null;
+  }
+  /** Orbits of bodies (and craft, through kRPC) from the preferred connected link; null while none is. */
+  orbits(): OrbitDirectory | null {
+    return this.links.find((l) => l.orbits && l.getState() === "open")?.orbits ?? null;
   }
 }

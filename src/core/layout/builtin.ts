@@ -88,7 +88,8 @@ export const BUILTIN_TABS: TabDef[] = [
       P("ORBITAL ELEMENTS", "orbital-elements", 4),
       P("GROUND TRACK — ORBIT PLOT", "orbit-plot", 5),
       P("TARGET", "target", 3),
-      P("MANEUVER PLANNING", "maneuver", 12),
+      P("MANEUVER PLANNING", "maneuver", 5),
+      P("MANEUVER NODES", "maneuver-nodes", 7),
     ],
   },
   {

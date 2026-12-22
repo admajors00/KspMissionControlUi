@@ -113,6 +113,15 @@ export const K = {
   tarName: "tar.name",
   tarDistance: "tar.distance",
   tarRelVel: "tar.o.relativeVelocity",
+  tarType: "tar.type",
+  /** The body the target goes round. */
+  tarBody: "tar.o.orbitingBody",
+  tarSma: "tar.o.sma",
+  tarEcc: "tar.o.eccentricity",
+  tarInc: "tar.o.inclination",
+  tarLan: "tar.o.lan",
+  tarArgPe: "tar.o.argumentOfPeriapsis",
+  tarTrueAnomaly: "tar.o.trueAnomaly",
 } as const;
 
 export const resource = (name: string) => `r.resource[${name}]`;
@@ -158,6 +167,8 @@ export const CMD = {
   setWheel: "v.setWheelThrottleSteer",
   addNode: "o.addManeuverNode",
   removeNode: "o.removeManeuverNode",
+  /** [index, UT, radial, normal, prograde] */
+  updateNode: "o.updateManeuverNode",
   clearTarget: "tar.clearTarget",
 } as const;
 

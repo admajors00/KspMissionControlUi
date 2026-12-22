@@ -413,6 +413,55 @@ button { font: inherit; color: inherit; }
 .craft-range select { background: #000; color: var(--amber); border: 2px solid #000; box-shadow: 0 0 0 1px var(--bezel); font-family: var(--mono); font-size: 15px; }
 .field.check-row { flex-direction: row; align-items: center; gap: 8px; }
 .field.check-row input { width: auto; }
+
+/* ---------- Sliders: every horizontal one is a metal fader in a recessed slot ---------- */
+/* (:not() lifts these above the generic .field input box) */
+input[type="range"]:not([orient="vertical"]) { -webkit-appearance: none; appearance: none; width: 100%; height: 30px; margin: 0; padding: 0; border: none; box-shadow: none; background: transparent; cursor: pointer; }
+input[type="range"]:not([orient="vertical"]):focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+input[type="range"]:not([orient="vertical"])::-webkit-slider-runnable-track {
+  height: 10px; border: 1px solid #000; border-radius: 2px;
+  background: repeating-linear-gradient(90deg, transparent 0 9px, rgba(255,255,255,0.05) 9px 10px), linear-gradient(#000, #1b2023);
+  box-shadow: inset 0 2px 4px #000, 0 1px 0 rgba(255,255,255,0.12);
+}
+input[type="range"]:not([orient="vertical"])::-moz-range-track {
+  height: 10px; border: 1px solid #000; border-radius: 2px;
+  background: repeating-linear-gradient(90deg, transparent 0 9px, rgba(255,255,255,0.05) 9px 10px), linear-gradient(#000, #1b2023);
+  box-shadow: inset 0 2px 4px #000, 0 1px 0 rgba(255,255,255,0.12);
+}
+/* the fader cap: brushed metal with grip ridges and an amber index line */
+input[type="range"]:not([orient="vertical"])::-webkit-slider-thumb {
+  -webkit-appearance: none; appearance: none; width: 18px; height: 28px; margin-top: -10px;
+  border: 2px solid #000; border-radius: 3px;
+  background:
+    linear-gradient(90deg, transparent 6px, var(--amber) 6px 8px, transparent 8px),
+    repeating-linear-gradient(0deg, rgba(0,0,0,0.35) 0 1px, transparent 1px 4px),
+    linear-gradient(90deg, #5d656a, #c9cfd2 45%, #8a9296 60%, #3a4044);
+  box-shadow: 0 3px 0 #000, 0 0 8px rgba(0,0,0,0.7);
+}
+input[type="range"]:not([orient="vertical"])::-moz-range-thumb {
+  width: 14px; height: 24px; border: 2px solid #000; border-radius: 3px;
+  background:
+    linear-gradient(90deg, transparent 6px, var(--amber) 6px 8px, transparent 8px),
+    repeating-linear-gradient(0deg, rgba(0,0,0,0.35) 0 1px, transparent 1px 4px),
+    linear-gradient(90deg, #5d656a, #c9cfd2 45%, #8a9296 60%, #3a4044);
+  box-shadow: 0 3px 0 #000, 0 0 8px rgba(0,0,0,0.7);
+}
+input[type="range"]:not([orient="vertical"]):active::-webkit-slider-thumb { box-shadow: 0 1px 0 #000, 0 0 10px rgba(255,176,0,0.35); }
+input[type="range"]:not([orient="vertical"]):disabled { cursor: not-allowed; opacity: 0.45; }
+input[type="range"]:not([orient="vertical"]):disabled::-webkit-slider-thumb { background: linear-gradient(90deg, transparent 6px, #6b5a2a 6px 8px, transparent 8px), repeating-linear-gradient(0deg, rgba(0,0,0,0.35) 0 1px, transparent 1px 4px), linear-gradient(90deg, #3e4447, #6b7276 50%, #33393c); }
+input[type="range"]:not([orient="vertical"]):disabled::-moz-range-thumb { background: linear-gradient(90deg, transparent 6px, #6b5a2a 6px 8px, transparent 8px), repeating-linear-gradient(0deg, rgba(0,0,0,0.35) 0 1px, transparent 1px 4px), linear-gradient(90deg, #3e4447, #6b7276 50%, #33393c); }
+
+/* Step sliders (maneuver planning): a readout window and an engraved scale of tenfold steps */
+.step-slider { gap: 2px; }
+.step-slider .step-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.step-slider .step-readout {
+  font-family: var(--mono); font-size: 18px; line-height: 1.1; letter-spacing: 1px; text-align: right;
+  min-width: 72px; padding: 0 6px; background: #000; color: var(--amber); text-shadow: 0 0 6px rgba(255,176,0,0.6);
+  box-shadow: inset 0 0 4px #000, 0 0 0 1px var(--bezel);
+}
+.step-slider .step-scale { position: relative; height: 15px; font-family: var(--tech); font-size: 9px; letter-spacing: 0; color: #9aa39e; }
+.step-slider .step-scale span { position: absolute; top: 5px; transform: translateX(-50%); white-space: nowrap; }
+.step-slider .step-scale span::before { content: ""; position: absolute; left: 50%; top: -5px; width: 1px; height: 4px; background: #9aa39e; }
 .cam-remote { position: absolute; top: 6px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.75); color: var(--amber); font-family: var(--tech); font-size: 11px; letter-spacing: 1px; padding: 2px 8px; border: 1px solid var(--amber-dim); border-radius: 3px; pointer-events: none; white-space: nowrap; }
 
 /* ---------- Camera switcher ---------- */

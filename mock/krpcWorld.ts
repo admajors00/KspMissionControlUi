@@ -4,12 +4,27 @@
  * each follow and fly a different one.
  */
 import type { ControlData, FlightData, MockCraft, MockWorld, OrbitData, Vec3 } from "./krpc";
+import { mockBody } from "./bodies";
 import { MockPartsSim, kerbalX2Parts, relayParts, roverParts } from "./parts";
 
 const R = 600000;
 const MU = 3.5316e12;
 const SIDEREAL = 21549.425;
 const RAD = Math.PI / 180;
+/** Longitude of the launch pad, which is at angle 0 of the zup frame until the rocket launches. */
+const PAD_LON = -74.5577;
+/** The relay's orbit is tilted, so the 3D map has something to show. */
+const RELAY_INC = 51.6 * RAD;
+const RELAY_LAN = 40 * RAD;
+
+/** The "orbit" of something sitting on the ground, as KSP reports it: at the top of an ellipse through the planet. */
+function groundOrbit(r: number, angle: number): OrbitData {
+  const ecc = 0.9948, omega = (2 * Math.PI) / SIDEREAL;
+  return {
+    speed: omega * r, apoapsisAltitude: r - R, periapsisAltitude: (r * (1 - ecc)) / (1 + ecc) - R, timeToApoapsis: 0, timeToPeriapsis: 275, inclination: 0,
+    eccentricity: ecc, semiMajorAxis: r / (1 + ecc), period: 551, argumentOfPeriapsis: 0, longitudeOfAscendingNode: angle + Math.PI, trueAnomaly: Math.PI,
+  };
+}
 
 /** What the Telemachus mock lends the kRPC mock. */
 export interface SimAccess {
@@ -181,6 +196,13 @@ class SimpleCraft implements MockCraft {
   /** Position and velocity in KSP's zup frame. */
   zup(): { position: Vec3; velocity: Vec3 } {
     const r = this.radius(), th = this.theta(), v = this.omega() * r;
+    if (this.kind === "orbit") {
+      const at = (u: number, k: number): Vec3 => {
+        const x = k * Math.cos(u), y = k * Math.sin(u) * Math.cos(RELAY_INC);
+        return [x * Math.cos(RELAY_LAN) - y * Math.sin(RELAY_LAN), x * Math.sin(RELAY_LAN) + y * Math.cos(RELAY_LAN), k * Math.sin(u) * Math.sin(RELAY_INC)];
+      };
+      return { position: at(th, r), velocity: at(th + Math.PI / 2, v) };
+    }
     return { position: [r * Math.cos(th), r * Math.sin(th), 0], velocity: [-v * Math.sin(th), v * Math.cos(th), 0] };
   }
   situation() {
@@ -191,8 +213,15 @@ class SimpleCraft implements MockCraft {
     const v = this.omega() * this.radius();
     const srf = this.kind === "pad" ? 0 : v - ((2 * Math.PI) / SIDEREAL) * this.radius();
     void frame;
+    let latitude = -0.097, longitude = -74.55;
+    if (this.kind === "orbit") {
+      const [x, y, z] = this.zup().position;
+      const lon = Math.atan2(y, x) / RAD - (360 / SIDEREAL) * this.padTime() + PAD_LON;
+      latitude = Math.asin(z / this.radius()) / RAD;
+      longitude = ((((lon + 180) % 360) + 360) % 360) - 180;
+    }
     return {
-      meanAltitude: alt, surfaceAltitude: this.kind === "pad" ? 5 : alt, latitude: -0.097, longitude: -74.55,
+      meanAltitude: alt, surfaceAltitude: this.kind === "pad" ? 5 : alt, latitude, longitude,
       speed: srf, verticalSpeed: 0, gForce: this.kind === "pad" ? 1 : 0, mach: 0, dynamicPressure: 0,
       staticPressure: this.kind === "pad" ? 101325 : 0, atmosphereDensity: this.kind === "pad" ? 1.2 : 0,
       staticAirTemperature: this.kind === "pad" ? 290 : 4, totalAirTemperature: this.kind === "pad" ? 290 : 4,
@@ -201,11 +230,9 @@ class SimpleCraft implements MockCraft {
   }
   orbit(): OrbitData {
     const r = this.radius(), v = this.omega() * r, period = (2 * Math.PI) / this.omega();
-    if (this.kind === "pad") {
-      return { speed: v, apoapsisAltitude: 75, periapsisAltitude: -R + 1, timeToApoapsis: 0, timeToPeriapsis: 0, inclination: 0, eccentricity: 1, semiMajorAxis: R / 2, period: 0, argumentOfPeriapsis: 0, longitudeOfAscendingNode: 0, trueAnomaly: Math.PI };
-    }
+    if (this.kind === "pad") return groundOrbit(r, this.theta());
     const ta = ((this.theta() % (2 * Math.PI)) + 2 * Math.PI) % (2 * Math.PI);
-    return { speed: v, apoapsisAltitude: r - R, periapsisAltitude: r - R, timeToApoapsis: period / 2, timeToPeriapsis: period / 2, inclination: 0, eccentricity: 0, semiMajorAxis: r, period, argumentOfPeriapsis: 0, longitudeOfAscendingNode: 0, trueAnomaly: ta };
+    return { speed: v, apoapsisAltitude: r - R, periapsisAltitude: r - R, timeToApoapsis: period / 2, timeToPeriapsis: period / 2, inclination: RELAY_INC, eccentricity: 0, semiMajorAxis: r, period, argumentOfPeriapsis: 0, longitudeOfAscendingNode: RELAY_LAN, trueAnomaly: ta };
   }
   stateVectors() {
     const z = this.zup();
@@ -351,7 +378,7 @@ export class RoverCraft implements MockCraft {
     };
   }
   orbit(): OrbitData {
-    return { speed: 175, apoapsisAltitude: this.alt(), periapsisAltitude: -R + 1, timeToApoapsis: 0, timeToPeriapsis: 0, inclination: 0, eccentricity: 1, semiMajorAxis: R / 2, period: 0, argumentOfPeriapsis: 0, longitudeOfAscendingNode: 0, trueAnomaly: Math.PI };
+    return groundOrbit(R + this.alt(), this.east / R + ((2 * Math.PI) / SIDEREAL) * this.padTime());
   }
   /** KSP's zup frame, like the other mock craft: equatorial, east = + angle, north = +z. */
   zup(): { position: Vec3; velocity: Vec3 } {
@@ -420,6 +447,8 @@ export function createMockWorld(sim: SimAccess): MockWorldX {
     set target(v) { s.target = v; },
     get warpIndex() { return Number(s.warpIndex) || 0; },
     set warpIndex(v: number) { s.warpIndex = v; },
+    // Kerbin starts turning at launch, like the pads
+    rotationAngle: (body) => (body === "Kerbin" ? -PAD_LON + (360 / SIDEREAL) * pad2.padTime() : ((360 * Number(s.ut)) / mockBody(body).rotation) % 360),
     zupOf: (j) => {
       const c = world.crafts[j];
       if (c instanceof SimpleCraft || c instanceof RoverCraft) return c.zup().position;
@@ -440,8 +469,9 @@ export function createMockWorld(sim: SimAccess): MockWorldX {
   // Second rocket: on a pad about 300 m east of craft 0's, turning with Kerbin.
   const pad2 = new SimpleCraft("Kerbal X-2", "pad", () => Number(s.ut), 300 / (R + 75), () => world.packed(1));
   pad2.padTime = () => (s.launched ? Number(s.ut) - Number(s.launchUT) : 0);
-  // Relay satellite: 100 km circular orbit, starting a little ahead of the launch site.
+  // Relay satellite: 100 km circular orbit at 51.6°, starting a little ahead of the launch site.
   const relay = new SimpleCraft("Relay Sat 1", "orbit", () => Number(s.ut), 0.02 - orbitRate * startUT, () => world.packed(2));
+  relay.padTime = pad2.padTime;
   // Rover on the grass 190 m west of the pad.
   const rover = new RoverCraft("Rover R-1", () => world.packed(3), () => (s.launched ? Number(s.ut) - Number(s.launchUT) : 0));
   pad2.partsSim = new MockPartsSim(kerbalX2Parts());
