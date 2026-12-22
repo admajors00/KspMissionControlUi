@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { stateAtUT } from "./maneuver";
-import { type Draft, ManeuverDraft, NEW_DRAFT, afterDelete, anchorTime, draftUT, hasRelativeNodes, nudge, withDraft } from "./maneuverDraft";
+import { type Draft, DV_RANGE, ManeuverDraft, NEW_DRAFT, SLIDER_STEPS, TIME_RANGE, afterDelete, anchorTime, draftUT, expStep, fmtStep, hasRelativeNodes, nudge, periodAt, stepPosition, withDraft } from "./maneuverDraft";
 import { parseNodes } from "./useFlightPlan";
 
 const MU = 3.5316e12;
@@ -29,9 +29,48 @@ describe("maneuver draft", () => {
     expect((anchorTime("an", NEW_DRAFT, withTarget)! - 100) / period).toBeCloseTo(0.75, 6);
   });
 
-  it("counts the time buttons on from the anchor", () => {
+  it("counts the time and orbit buttons on from the anchor", () => {
     expect(draftUT(draft({ anchorUT: 1000, shift: -60 }))).toBe(940);
+    expect(draftUT(draft({ anchorUT: 1000, shift: 5, laps: 2, lapTime: 4000 }))).toBe(5005);
     expect(draftUT(draft({ shift: 60 }))).toBeUndefined();
+  });
+
+  it("moves a whole orbit of the orbit the burn is on", () => {
+    // before any node, the current orbit's period
+    expect(periodAt(craft, [], draft({ anchorUT: 500 }), 100)).toBeCloseTo(period, 6);
+    // after a raising burn, the longer orbit's; the node being edited doesn't count
+    const raise = { index: 0, ut: 200, dv: [0, 0, 200] as [number, number, number] };
+    expect(periodAt(craft, [raise], draft({ anchorUT: 500 }), 100)).toBeGreaterThan(period * 1.2);
+    expect(periodAt(craft, [raise], draft({ editing: 0, anchorUT: 500 }), 100)).toBeCloseTo(period, 6);
+    // a burn that leaves on an escape has no orbit to repeat
+    const escape = { index: 0, ut: 200, dv: [0, 0, 2000] as [number, number, number] };
+    expect(periodAt(craft, [escape], draft({ anchorUT: 500 }), 100)).toBeUndefined();
+    expect(periodAt(craft, [], NEW_DRAFT, 100)).toBeUndefined();
+  });
+
+  it("grows the steps exponentially along the slider", () => {
+    // Δv: from exactly 0 to 1000 m/s, rising tenfold every fifth of the slider once clear of 0
+    expect(expStep(0, DV_RANGE)).toBe(0);
+    expect(expStep(SLIDER_STEPS, DV_RANGE)).toBe(1000);
+    expect(expStep(SLIDER_STEPS * 0.8, DV_RANGE) / expStep(SLIDER_STEPS * 0.6, DV_RANGE)).toBeCloseTo(10, 0);
+    expect(expStep(stepPosition(1, DV_RANGE), DV_RANGE)).toBe(1);
+    expect(expStep(stepPosition(0.01, DV_RANGE), DV_RANGE)).toBe(0.01);
+    expect(stepPosition(0, DV_RANGE)).toBe(0);
+    // time: 1 s to 1 h, halfway is a minute
+    expect(expStep(SLIDER_STEPS / 2, TIME_RANGE)).toBe(60);
+    // each equal move multiplies the step by the same factor
+    const r = (a: number, b: number) => expStep(b, TIME_RANGE) / expStep(a, TIME_RANGE);
+    expect(r(200, 500) / r(500, 800)).toBeCloseTo(1, 1); // to within the rounding
+    expect(expStep(stepPosition(10, TIME_RANGE), TIME_RANGE)).toBe(10);
+    expect(expStep(-5, TIME_RANGE)).toBe(1);
+  });
+
+  it("writes steps and shifts in seconds readably", () => {
+    expect(fmtStep(1.3)).toBe("1.3s");
+    expect(fmtStep(45)).toBe("45s");
+    expect(fmtStep(800)).toBe("13m 20s");
+    expect(fmtStep(3600)).toBe("1h");
+    expect(fmtStep(1958.13)).toBe("32m 38s");
   });
 
   it("puts the draft in place of the node it edits, or adds it", () => {
@@ -59,6 +98,7 @@ describe("maneuver draft", () => {
     for (let i = 0; i < 3; i++) v = nudge(v, 0.1);
     expect(v).toBe(0.3);
     expect(nudge(1, -0.01)).toBe(0.99);
+    expect(nudge(0, 0.0003)).toBe(0.0003);
   });
 
   it("loads a node for editing and starts over", () => {

@@ -110,8 +110,9 @@ GUIDO's attitude indicator works like KSP's navball: a gimbal ball that turns in
 
 **MANEUVER PLANNING** draws up a node, then uplinks it. **EDIT** on a node in the list loads it back to change it (**UPDATE NODE #n**), and **DEL** deletes it.
 
-- **Execute at:** apoapsis, periapsis, T + seconds, or (with a target round the same body) the **ascending / descending node** relative to the target's orbit. The time is worked out when you choose it; **− / +** then move it earlier or later, by the **TIME STEP** slider (1 s to 1 h).
-- **Δv:** prograde, normal and radial, typed or nudged with **− / +** by the **Δv STEP** slider (0.01 to 100 m/s). **ZERO** clears them.
+- **Execute at:** apoapsis, periapsis, T + seconds, or (with a target round the same body) the **ascending / descending node** relative to the target's orbit. The time is worked out when you choose it; **− / +** then move it earlier or later, by the **TIME STEP** slider (1 s to 1 h). **− ORBIT / + ORBIT** move it a whole orbit (of the orbit the burn is on, after any earlier nodes), so it stays at the same point, say apoapsis, one lap earlier or later. The line below says which orbit from now it's on.
+- **Δv:** prograde, normal and radial, typed or nudged with **− / +** by the **Δv STEP** slider (0 to 1000 m/s; at 0 the buttons rest). **ZERO** clears them.
+- **Step sliders** grow exponentially: each equal move multiplies the step by the same amount (tenfold every fifth of the Δv slider), so fine steps and large ones are both easy to reach. The Δv one is shifted to start at exactly 0. The scale under each slider marks its tenfold steps.
 - **Result:** the Ap and Pe after the burn (and after any earlier nodes), and with a target the relative inclination before → after. They're worked out in the browser from the current orbit, as if the burn were instant.
 
 The node being drawn up is kept while you switch tabs.

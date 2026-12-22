@@ -6,7 +6,7 @@ import { action } from "../../core/api/protocol";
 import { PushButton } from "../../ui/components";
 import { fmtDist, fmtDuration, fmtNum, fmtUT } from "../../ui/format";
 import { type BurnVector, apsides, planLegs, relativeInclination } from "./maneuver";
-import { type Anchor, type AnchorContext, DV_STEPS, TIME_STEPS, afterDelete, anchorTime, draftUT, hasRelativeNodes, maneuverDraft, nudge, withDraft } from "./maneuverDraft";
+import { type Anchor, type AnchorContext, DV_RANGE, SLIDER_STEPS, TIME_RANGE, afterDelete, anchorTime, draftUT, expStep, fmtStep, hasRelativeNodes, maneuverDraft, nudge, periodAt, stepPosition, withDraft } from "./maneuverDraft";
 import { useFlightPlan } from "./useFlightPlan";
 
 const AXES: { label: string; i: 0 | 1 | 2 }[] = [
@@ -16,6 +16,9 @@ const AXES: { label: string; i: 0 | 1 | 2 }[] = [
 ];
 const ANCHORS: Record<Anchor, string> = { ap: "APOAPSIS", pe: "PERIAPSIS", an: "ASCENDING NODE (TGT)", dn: "DESCENDING NODE (TGT)", t: "T + SECONDS", node: "NODE'S OWN TIME" };
 const small = { minHeight: 0, padding: "2px 10px", flex: "0 0 auto" } as const;
+/** Engraved under each step slider: its tenfold steps. */
+const DV_MARKS = [0, 0.1, 1, 10, 100, 1000].map((v) => ({ pos: stepPosition(v, DV_RANGE), label: v >= 1000 ? "1k" : String(v) }));
+const TIME_MARKS = [1, 10, 60, 600, 3600].map((v) => ({ pos: stepPosition(v, TIME_RANGE), label: fmtStep(v) }));
 
 /** Draw up a maneuver node (new, or a change to one already uplinked), then list, edit and delete them. */
 export function ManeuverPanel() {
@@ -24,13 +27,15 @@ export function ManeuverPanel() {
   const plan = useFlightPlan();
   const drafts = useService(maneuverDraft);
   const d = useStore(drafts.store);
-  const [dvStep, setDvStep] = useState(3);
-  const [tStep, setTStep] = useState(2);
+  const [dvPos, setDvPos] = useState(() => stepPosition(1, DV_RANGE));
+  const [tPos, setTPos] = useState(() => stepPosition(10, TIME_RANGE));
+  const dvStep = expStep(dvPos, DV_RANGE);
+  const tStep = expStep(tPos, TIME_RANGE);
   const { now, nodes } = plan;
 
   const ctx: AnchorContext | undefined = now === undefined ? undefined : { now, tAp: plan.tAp, tPe: plan.tPe, orbit: plan.orbit, target: plan.target?.orbit };
   const crossing = !!ctx && hasRelativeNodes(ctx);
-  const choose = (anchor: Anchor, tPlus = d.tPlus) => drafts.set({ anchor, tPlus, shift: 0, anchorUT: ctx && anchorTime(anchor, { tPlus, anchorUT: d.anchorUT }, ctx) });
+  const choose = (anchor: Anchor, tPlus = d.tPlus) => drafts.set({ anchor, tPlus, shift: 0, laps: 0, lapTime: 0, anchorUT: ctx && anchorTime(anchor, { tPlus, anchorUT: d.anchorUT }, ctx) });
   // Until there's telemetry to place it, the chosen anchor has no time: work it out once there is
   useEffect(() => {
     if (d.anchorUT === undefined && ctx) {
@@ -42,6 +47,10 @@ export function ManeuverPanel() {
   const ut = draftUT(d);
   const editing = d.editing === null ? undefined : nodes.find((n) => n.index === d.editing);
   const gone = d.editing !== null && !editing;
+  // A whole orbit on (or back) keeps the burn at the same point of the orbit it's on
+  const period = plan.orbit && now !== undefined ? periodAt(plan.orbit, nodes, d, now) : undefined;
+  const lap = (by: 1 | -1) => period && drafts.set({ laps: d.laps + by, lapTime: d.lapTime + by * period });
+  const orbitNo = period && ut !== undefined && now !== undefined && ut >= now ? 1 + Math.floor((ut - now) / period) : undefined;
   const setDv = (i: 0 | 1 | 2, v: number) => drafts.set({ dv: d.dv.map((x, j) => (j === i ? v : x)) as BurnVector });
 
   // What the burn would make of the orbit, after any earlier nodes
@@ -97,18 +106,27 @@ export function ManeuverPanel() {
           )}
         </div>
         <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-          <button type="button" className="pb" style={small} aria-label="Earlier" disabled={ut === undefined} onClick={() => drafts.set({ shift: d.shift - TIME_STEPS[tStep] })}>
-            − {fmtStep(TIME_STEPS[tStep])}
+          <button type="button" className="pb" style={small} aria-label="Earlier" disabled={ut === undefined} onClick={() => drafts.set({ shift: d.shift - tStep })}>
+            − {fmtStep(tStep)}
           </button>
-          <button type="button" className="pb" style={small} aria-label="Later" disabled={ut === undefined} onClick={() => drafts.set({ shift: d.shift + TIME_STEPS[tStep] })}>
-            + {fmtStep(TIME_STEPS[tStep])}
+          <button type="button" className="pb" style={small} aria-label="Later" disabled={ut === undefined} onClick={() => drafts.set({ shift: d.shift + tStep })}>
+            + {fmtStep(tStep)}
           </button>
-          <StepSlider label="TIME STEP" steps={TIME_STEPS} index={tStep} onChange={setTStep} format={fmtStep} />
+          <StepSlider label="TIME STEP" pos={tPos} onChange={setTPos} text={fmtStep(tStep)} marks={TIME_MARKS} />
+        </div>
+        <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+          <button type="button" className="pb" style={small} aria-label="Orbit earlier" title="The same point, one orbit earlier" disabled={!period || ut === undefined || now === undefined || ut - period < now} onClick={() => lap(-1)}>
+            − ORBIT
+          </button>
+          <button type="button" className="pb" style={small} aria-label="Orbit later" title="The same point, one orbit later" disabled={!period} onClick={() => lap(1)}>
+            + ORBIT
+          </button>
+          <span className="dim">{orbitNo === undefined ? (period ? "" : "NO WHOLE ORBITS (ESCAPE)") : orbitNo === 1 ? "ON THIS ORBIT" : `ON ORBIT ${orbitNo} FROM NOW`}</span>
         </div>
         <div className={ut !== undefined && now !== undefined && ut < now ? "warn" : "dim"}>
           {ut === undefined
             ? `NO TIME FOR ${ANCHORS[d.anchor]} YET`
-            : `${fmtUT(ut)} · T− ${fmtDuration(now === undefined ? undefined : ut - now)}${d.shift ? ` · ${d.anchor.toUpperCase()} ${d.shift > 0 ? "+" : "−"}${fmtStep(Math.abs(d.shift))}` : ""}${now !== undefined && ut < now ? " · IN THE PAST" : ""}`}
+            : `${fmtUT(ut)} · T− ${fmtDuration(now === undefined ? undefined : ut - now)}${d.shift || d.laps ? ` · ${d.anchor.toUpperCase()}${d.laps ? ` ${d.laps > 0 ? "+" : "−"}${Math.abs(d.laps)} ORBIT${Math.abs(d.laps) > 1 ? "S" : ""}` : ""}${d.shift ? ` ${d.shift > 0 ? "+" : "−"}${fmtStep(Math.abs(d.shift))}` : ""}` : ""}${now !== undefined && ut < now ? " · IN THE PAST" : ""}`}
         </div>
 
         {AXES.map(({ label, i }) => (
@@ -117,16 +135,16 @@ export function ManeuverPanel() {
               {label} m/s
               <NumberInput value={d.dv[i]} onChange={(v) => setDv(i, v)} />
             </label>
-            <button type="button" className="pb" style={small} aria-label={`${label} minus`} onClick={() => setDv(i, nudge(d.dv[i], -DV_STEPS[dvStep]))}>
+            <button type="button" className="pb" style={small} aria-label={`${label} minus`} disabled={dvStep === 0} onClick={() => setDv(i, nudge(d.dv[i], -dvStep))}>
               −
             </button>
-            <button type="button" className="pb" style={small} aria-label={`${label} plus`} onClick={() => setDv(i, nudge(d.dv[i], DV_STEPS[dvStep]))}>
+            <button type="button" className="pb" style={small} aria-label={`${label} plus`} disabled={dvStep === 0} onClick={() => setDv(i, nudge(d.dv[i], dvStep))}>
               +
             </button>
           </div>
         ))}
         <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
-          <StepSlider label="Δv STEP" steps={DV_STEPS} index={dvStep} onChange={setDvStep} format={(v) => `${v} m/s`} />
+          <StepSlider label="Δv STEP" pos={dvPos} onChange={setDvPos} text={`${dvStep} m/s`} marks={DV_MARKS} />
           <button type="button" className="chip" onClick={() => drafts.set({ dv: [0, 0, 0] })}>
             ZERO
           </button>
@@ -203,12 +221,21 @@ function NodeTable(props: {
   );
 }
 
-/** A slider over a fixed list of steps. */
-function StepSlider(props: { label: string; steps: number[]; index: number; onChange: (i: number) => void; format: (v: number) => string }) {
+
+/** A step slider, its value growing exponentially along it (see expStep): a fader in a slot over an engraved scale. */
+function StepSlider(props: { label: string; pos: number; onChange: (pos: number) => void; text: string; marks: { pos: number; label: string }[] }) {
   return (
-    <label className="field" style={{ flex: 1 }}>
-      {props.label}: {props.format(props.steps[props.index])}
-      <input type="range" min={0} max={props.steps.length - 1} step={1} value={props.index} onChange={(e) => props.onChange(Number(e.target.value))} />
+    <label className="field step-slider" style={{ flex: 1 }}>
+      <span className="step-head">
+        {props.label}
+        <span className="step-readout">{props.text}</span>
+      </span>
+      <input type="range" min={0} max={SLIDER_STEPS} step={1} value={props.pos} onChange={(e) => props.onChange(Number(e.target.value))} />
+      <span className="step-scale" aria-hidden="true">
+        {props.marks.map((m) => (
+          <span key={m.label} style={{ left: `calc(9px + (100% - 18px) * ${m.pos / SLIDER_STEPS})` }}>{m.label}</span>
+        ))}
+      </span>
     </label>
   );
 }
@@ -232,5 +259,3 @@ function NumberInput({ value, onChange }: { value: number; onChange: (v: number)
     />
   );
 }
-
-const fmtStep = (s: number) => (s >= 3600 ? `${s / 3600}h` : s >= 60 ? `${s / 60}m` : `${s}s`);
