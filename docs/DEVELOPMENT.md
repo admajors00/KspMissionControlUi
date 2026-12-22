@@ -96,11 +96,11 @@ A **mock JRTI** runs on `http://localhost:8080` (`mock/jrti.ts`). It has two cam
 ```
 shared/         used by the browser and the server: ops protocol and roles, parts model, kRPC session, bodies, resources, layout model
 src/core/       no React: API keys and protocol, game links (links/krpc, links/telemachus), camera sources, layout store, services
-src/app/        composition root (services.ts), wiring between services, hooks, definePanel and the FeatureModule contract
+src/app/        composition root (services.ts), wiring between services, hooks, definePreset, defineModule, defineSource and the FeatureModule contract
 src/ui/         plain components: seven-segment, lamps, guarded switch, throttle, charts, navball, orbit plot, theme.css
 src/widgets/    components that read telemetry themselves (strip chart, system toggles, event log)
-src/features/   one folder per feature (booster, guido, rover, switchboard, simsup…), one file per panel
-src/layout/     panel registry, the tab grid and the layout editor
+src/features/   one folder per feature (instruments, booster, guido, rover, switchboard, simsup…): its modules, presets and sources
+src/layout/     panel, module and source registries, the tab grid, module stack and the layout editor
 src/shell/      top bar, tab bar, status bar and the LINK, craft and join dialogs
 config/         default-ui.json: the project default layout and roles (written by SAVE AS DEFAULT and role edits)
 server/ops/     ops hub (WebSocket /__ops in the dev server), its message handlers and pure mission state
@@ -108,11 +108,22 @@ server/http/    relays, config endpoints and game gateway for the dev server
 server/config/  reading/writing config/default-ui.json, game-PC detection
 server/fault/   fault engine, scenario registry and scenarios, kRPC GameActions adapter
 mock/           Node mock of the Telemachus datalink, plus mock kRPC (krpc.ts, krpcWorld.ts) and JRTI (jrti.ts) servers
-test/           layer rules, a render test of every panel, and tests of the services together
+test/           layer rules, a render test of every preset and module, and tests of the services together
 ```
 
-To add a panel, write it with `definePanel` in a feature folder and list it in that folder's `index.ts`. A new feature is a folder
-plus one line in `src/features/index.ts`.
+Every panel is a list of **modules** (`src/core/layout/modules.ts`), and a panel type is a **preset**: the modules a new panel of
+that type starts with. In a feature's `index.ts`:
+- a **module** is `defineModule({ kind, title, category, description, Render, parseConfig?, Settings?, requires? })`. Never rename a
+  saved `kind`. Widgets with no settings just pass their component as `Render`.
+- a **preset** is `definePreset({ type, title, category, span, modules })`. Describe instrument modules with the builders in
+  `src/core/layout/instruments.ts` (`readouts`, `list`, `chart`, `gauges`, `lamps`, `toggles`, `buttons`, `text`, `widget(kind)`…),
+  so features don't import the instruments feature. `modules(saved)` gets the panel's saved config when it has no module list of
+  its own, which is how settings from before modules (a camera's feed, a board's kind) carry over. Never rename a saved `type`.
+- a **source** is `defineSource({ id, fields, useValues })`: values the feature works out, which any module reads as
+  `@<id>.<field>` (`src/features/fido/sources.ts` has the target's closest approach).
+
+A new feature is a folder plus one line in `src/features/index.ts`. The design record is
+[MODULAR_PANELS_PLAN.md](MODULAR_PANELS_PLAN.md).
 
 Fonts: DSEG7/DSEG14 (SIL OFL), VT323, Share Tech Mono and Stardos Stencil (all via npm, all self-hosted in the build).
 

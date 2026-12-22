@@ -2,6 +2,12 @@
 
 *Planned 2026-12-22 on branch `Ui-editor-updates`.*
 
+> **Status: implemented** (stages 1–7). Done slightly differently from the plan:
+> - The caution panel's SIG line is a small `signal-line` widget in the flight feature (it colours the code amber), not a text module.
+> - A `signed1` format (+1.2) was added for the target's relative velocity axes, and `utseg` for the digits-only universal time.
+> - `copyKey(ctx)` (app/module.tsx) keeps a module's per-copy state (map view, camera feed) under the panel's id for the first module.
+> - Dropping a new panel opens its settings when it is empty or is one module with settings.
+
 ## Why
 
 The layout editor is inconsistent. A data panel (ATMOSPHERE on EECOM) has **EDIT FIELDS…** in its settings, but most
