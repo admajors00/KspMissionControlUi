@@ -37,15 +37,15 @@ describe("panel registry", () => {
   });
 
   it.each([...PANEL_TYPES.values()].map((d) => [d.type, d] as const))("draws %s", (type, def) => {
-    const configs = [def.defaultConfig?.(), undefined, { fields: "nonsense", board: 7, feed: null, switches: {}, text: 3 }];
+    const configs = [undefined, { fields: "nonsense", board: 7, feed: null, switches: {}, text: 3, kind: 4 }, { modules: "nonsense" }, { modules: [{ kind: "list" }] }];
     for (const config of configs) {
       const item: PanelItem = { kind: "panel", id: "x", type, span: def.span, config };
-      const { Settings } = def;
       const panel = <PanelContents item={item} />;
       const solo = draw(panel);
       const joined = draw(panel, joinHub);
-      if (def.requires) expect(solo).not.toBe(joined);
-      if (Settings) expect(draw(<Settings item={item} setConfig={() => {}} />, joinHub)).not.toBe("");
+      expect(solo).not.toContain("FAILED");
+      // a panel of ops-hub or SimSup modules shows why it's missing until the page joins the hub
+      if (def.modulesOf(item).some((m) => MODULE_TYPES.get(m.kind)?.requires)) expect(solo).not.toBe(joined);
       expect(titleOf(item)).not.toBe("");
     }
   });
