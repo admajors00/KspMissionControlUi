@@ -1,5 +1,6 @@
 import { type ReactNode, useMemo } from "react";
 import type { PanelItem } from "../../shared/config/model";
+import { type ModuleInit, type ModuleSpec, modulesOf } from "../core/layout/modules";
 
 /** What a panel type is to the layout: how it's listed, sized, drawn and configured. */
 
@@ -61,7 +62,9 @@ export interface PanelSpec<C> extends PanelInfo {
 export interface PanelTypeDef extends PanelInfo {
   defaultConfig?: () => Config;
   titleOf?: (item: PanelItem) => string;
-  Render: (p: { item: PanelItem }) => ReactNode;
+  /** A preset's modules for this item (see definePreset). */
+  modulesOf?: (item: PanelItem) => ModuleSpec[];
+  Render?: (p: { item: PanelItem }) => ReactNode;
   Settings?: (p: { item: PanelItem; setConfig: (patch: Config) => void }) => ReactNode;
   editor?: { label: string; Dialog: (p: { item: PanelItem; title: string; onSave: (next: { title: string; config: Config }) => void; onCancel: () => void }) => ReactNode };
 }
@@ -90,5 +93,26 @@ export function definePanel<C extends object = Config>(spec: PanelSpec<C>): Pane
         return <Dialog title={title} config={useConfig(item)} onSave={({ title, config }) => onSave({ title, config: config as Config })} onCancel={onCancel} />;
       },
     },
+  };
+}
+
+/**
+ * A panel type made of modules: what the palette lists and what a new panel of the type starts with. The modules can
+ * then be changed in the panel's settings. Saved panels without their own module list are drawn from `modules`, given
+ * the rest of their saved config, so settings from before modules existed carry over.
+ */
+export interface PresetSpec extends PanelInfo {
+  modules: (saved: Config, item: PanelItem) => readonly ModuleInit[];
+  /** The title, when it depends on the modules (a switchboard's kind). */
+  titleOf?: (modules: ModuleSpec[]) => string | undefined;
+}
+
+export function definePreset(spec: PresetSpec): PanelTypeDef {
+  const { modules, titleOf, ...info } = spec;
+  const of = (item: PanelItem) => modulesOf(item.config, (saved) => modules(saved, item));
+  return {
+    ...info,
+    modulesOf: of,
+    titleOf: titleOf && ((item) => titleOf(of(item)) ?? info.title),
   };
 }

@@ -4,9 +4,9 @@ import { useLayout, useServices } from "../app/hooks";
 import { PanelFrame } from "../ui/components";
 import { dragging, dropAt, type DropPos, dropVertical, dropZone, endDrag, isPanelDrag, startItemDrag } from "./drag";
 import { openPalette } from "./editorState";
-import { Gates } from "./gates";
 import { ItemTools } from "./ItemTools";
-import { hazardOf, panelType, titleOf } from "./registry";
+import { PanelContents } from "./PanelContents";
+import { hazardOf, titleOf } from "./registry";
 import { ResizeHandles } from "./ResizeHandles";
 
 /**
@@ -145,7 +145,6 @@ interface ViewProps {
 
 function PanelView({ ref, item, style, cls, edit, tools, handles }: ViewProps & { item: PanelItem }) {
   const editing = useLayout((s) => s.editing);
-  const def = panelType(item.type);
   const title = titleOf(item);
   return (
     <PanelFrame ref={ref} hazard={hazardOf(item)} className={`${item.height ? "fixed-height" : ""} ${cls}`} style={style} aria-label={title} data-item={item.id} {...edit}>
@@ -155,13 +154,7 @@ function PanelView({ ref, item, style, cls, edit, tools, handles }: ViewProps & 
       </h2>
       {tools}
       <div className="panel-body">
-        {def ? (
-          <Gates requires={def.requires}>
-            <def.Render item={item} />
-          </Gates>
-        ) : (
-          <div className="screen amber">UNKNOWN PANEL TYPE "{item.type}" (FROM A NEWER VERSION?)</div>
-        )}
+        <PanelContents item={item} />
       </div>
       {handles}
     </PanelFrame>

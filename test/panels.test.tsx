@@ -6,7 +6,8 @@ import type { Item, PanelItem } from "../shared/config/model";
 import { ServicesProvider } from "../src/app/ServicesProvider";
 import type { Services } from "../src/app/services";
 import { DEFAULT_CONFIG } from "../src/core/layout/defaults";
-import { Gates } from "../src/layout/gates";
+import { ModuleStack } from "../src/layout/modules/ModuleStack";
+import { PanelContents } from "../src/layout/PanelContents";
 import { PANEL_TYPES, titleOf } from "../src/layout/registry";
 import { TabView } from "../src/layout/TabView";
 import { fakeServices, joinHub } from "./fakes";
@@ -38,18 +39,20 @@ describe("panel registry", () => {
     const configs = [def.defaultConfig?.(), undefined, { fields: "nonsense", board: 7, feed: null, switches: {}, text: 3 }];
     for (const config of configs) {
       const item: PanelItem = { kind: "panel", id: "x", type, span: def.span, config };
-      const { Render, Settings } = def;
-      const panel = (
-        <Gates requires={def.requires}>
-          <Render item={item} />
-        </Gates>
-      );
+      const { Settings } = def;
+      const panel = <PanelContents item={item} />;
       const solo = draw(panel);
       const joined = draw(panel, joinHub);
       if (def.requires) expect(solo).not.toBe(joined);
       if (Settings) expect(draw(<Settings item={item} setConfig={() => {}} />, joinHub)).not.toBe("");
       expect(titleOf(item)).not.toBe("");
     }
+  });
+
+  it("draws a panel of no modules, and one of a module type it doesn't know", () => {
+    expect(draw(<ModuleStack modules={[]} itemId="x" />)).toContain("EMPTY PANEL");
+    expect(draw(<ModuleStack modules={[{ id: "m0", kind: "from-the-future" }]} itemId="x" />)).toContain("UNKNOWN MODULE");
+    expect(draw(<PanelContents item={{ kind: "panel", id: "x", type: "from-the-future", span: 4 }} />)).toContain("UNKNOWN PANEL TYPE");
   });
 
   it.each(DEFAULT_CONFIG.tabs.map((t) => [t.name, t] as const))("draws the %s tab", (_name, tab) => {

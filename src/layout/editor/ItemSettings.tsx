@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { clampHeight, clampSpan, findItem, type Item, type ItemPatch, type PanelItem, updateItem } from "../../../shared/config/model";
+import { type ModuleSpec, sameModules, withModules, withoutModules } from "../../core/layout/modules";
 import { useServices, useTabs } from "../../app/hooks";
 import { PushButton } from "../../ui/components";
 import { closeDialog } from "../editorState";
+import { ModuleListEditor } from "../modules/ModuleListEditor";
 import { panelType, titleOf } from "../registry";
 import { EditorDialog } from "./EditorDialog";
 
@@ -13,14 +15,27 @@ export function ItemSettings({ id }: { id: string }) {
   const found = findItem(tabs, id);
   const [draft, setDraft] = useState<Item | null>(() => (found ? structuredClone(found.item) : null));
   const [fields, setFields] = useState(false);
+  const def = draft?.kind === "panel" ? panelType(draft.type) : undefined;
+  // The module list as opened (or as RESET left it), so APPLY saves a list only when it was changed.
+  const [base, setBase] = useState<ModuleSpec[] | null>(() => (draft?.kind === "panel" ? (def?.modulesOf?.(draft) ?? null) : null));
+  const [mods, setMods] = useState(base);
   if (!found || !draft) return null;
   const set = (p: ItemPatch) => setDraft((d) => ({ ...d!, ...p }) as Item);
   const apply = () => {
-    const { span, height, title, hazard, frame, layout: arrange, config } = draft as Item & ItemPatch;
+    const { span, height, title, hazard, frame, layout: arrange } = draft as Item & ItemPatch;
+    let config = (draft as Item & ItemPatch).config;
+    if (mods && base && !sameModules(mods, base)) config = withModules(config, mods);
     layout.edit((t) => updateItem(t, id, { span, height, title, hazard, frame, layout: arrange, config }));
     closeDialog();
   };
-  const def = draft.kind === "panel" ? panelType(draft.type) : undefined;
+  const resetModules = () => {
+    if (draft.kind !== "panel" || !def?.modulesOf) return;
+    const next = { ...draft, config: withoutModules(draft.config) };
+    const preset = def.modulesOf(next);
+    setDraft(next);
+    setBase(preset);
+    setMods(preset);
+  };
 
   if (fields && draft.kind === "panel" && def?.editor)
     return (
@@ -37,7 +52,7 @@ export function ItemSettings({ id }: { id: string }) {
 
   const kindName = draft.kind === "panel" ? (def?.title ?? draft.type) : draft.kind === "group" && draft.layout === "stack" ? "STACK" : draft.kind.toUpperCase();
   return (
-    <EditorDialog title={`SETTINGS — ${kindName}`} wide={draft.kind === "panel" && !!def?.Settings}>
+    <EditorDialog title={`SETTINGS — ${kindName}`} wide={draft.kind === "panel" && !!(def?.Settings || mods)}>
       <form
         className="settings-form"
         onSubmit={(e) => {
@@ -90,6 +105,15 @@ export function ItemSettings({ id }: { id: string }) {
             <input type="checkbox" checked={draft.frame !== false} onChange={(e) => set({ frame: e.target.checked })} />
             DRAW A FRAME AND TITLE AROUND THE GROUP
           </label>
+        )}
+        {mods && (
+          <fieldset className="mod-fieldset">
+            <legend>MODULES</legend>
+            <ModuleListEditor modules={mods} itemId={draft.id} onChange={setMods} />
+            <div className="row mod-reset">
+              <PushButton label="RESET MODULES TO PRESET" onPress={resetModules} disabled={!(draft.kind === "panel" && Array.isArray(draft.config?.modules)) && sameModules(mods, base ?? [])} />
+            </div>
+          </fieldset>
         )}
         {def?.editor && <PushButton label={def.editor.label} face="amber" onPress={() => setFields(true)} />}
         {draft.kind === "panel" && def?.Settings && <def.Settings item={draft} setConfig={(p) => setDraft((d) => ({ ...(d as PanelItem), config: { ...(d as PanelItem).config, ...p } }))} />}

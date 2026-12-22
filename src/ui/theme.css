@@ -832,3 +832,22 @@ input[type="range"]:not([orient="vertical"]):disabled::-moz-range-thumb { backgr
 .ls-cell .name { color: var(--amber); font-size: 12px; letter-spacing: 1px; }
 .ls-cell .big { font-size: 20px; }
 .ls-cell.low { border-color: var(--red); color: var(--red); }
+
+/* ---------- panel modules (layout/modules) ---------- */
+/* A module adds no box of its own: its parts sit in the panel body exactly as a hand-written panel's would. */
+.module { display: contents; }
+.module-title { margin: 6px 0 0; font-family: var(--stencil); letter-spacing: 2px; color: var(--plate); text-shadow: none; }
+.mod-fieldset { border: 1px solid #000; border-radius: 4px; padding: 6px 8px 8px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.mod-fieldset > legend { font-family: var(--stencil); letter-spacing: 2px; color: var(--plate); padding: 0 4px; }
+.mod-list { display: flex; flex-direction: column; gap: 4px; }
+.mod-row { background: rgba(0,0,0,0.25); border: 1px solid #000; border-radius: 4px; padding: 4px; }
+.mod-main { display: grid; grid-template-columns: 44px minmax(120px, 1fr) 1.4fr 58px; gap: 6px; align-items: center; }
+.mod-kind { font-family: var(--tech); font-size: 11px; letter-spacing: 1px; color: var(--amber); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mod-main input, .mod-add select { background: #0a0c0b; border: 1px solid #000; color: var(--phosphor); font-family: var(--tech); padding: 3px 5px; min-width: 0; }
+.fe-actions button:disabled { opacity: 0.3; cursor: default; }
+.mod-settings { padding: 8px 4px 4px 50px; display: flex; flex-direction: column; gap: 8px; }
+.mod-add { display: flex; gap: 6px; align-items: stretch; flex-wrap: wrap; }
+.mod-add select { flex: 1 1 220px; }
+.mod-hint { font-size: 11px; margin: 0; }
+.mod-reset { justify-content: flex-end; }
+.mod-reset > * { flex: 0 0 auto; }

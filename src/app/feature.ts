@@ -1,8 +1,10 @@
 import type { ReactNode } from "react";
 import type { AutoLink } from "../core/links/autoLinks";
 import type { ControlScheme } from "../core/services/KeyboardControl";
+import type { ModuleTypeDef } from "./module";
 import type { PanelTypeDef } from "./panel";
 import type { Services } from "./services";
+import type { SourceDef } from "./sources";
 
 /**
  * A feature: a folder under src/features whose index.ts exports one of these, listed in features/index.ts. Everything
@@ -10,8 +12,12 @@ import type { Services } from "./services";
  */
 export interface FeatureModule {
   id: string;
-  /** Panel types for the layout. */
+  /** Panel types (presets) for the palette. */
   panels?: readonly PanelTypeDef[];
+  /** Module types any panel can hold. */
+  modules?: readonly ModuleTypeDef[];
+  /** Values the feature works out, that modules can read as "@<source>.<field>". */
+  sources?: readonly SourceDef[];
   /** Sections of the LINK dialog, for an optional link. */
   linkSettings?: readonly LinkSettingsSection[];
   /** Links that switch themselves on when the game answers on them. */
