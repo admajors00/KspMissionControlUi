@@ -37,32 +37,51 @@ export interface Approach {
 
 const period = (o: OrbitState) => (o.ecc < 1 && o.motion > 0 ? 360 / o.motion : undefined);
 
+/** How many orbits ahead to look for a pass, when the first holds none. */
+export const LOOKAHEAD_LAPS = 20;
+
 /**
  * The closest the craft (on its orbit, then along its planned nodes) comes to the target within one lap after the
  * last node, or after now when there are none. Both must go round the same body.
+ *
+ * It's a real pass (the distance falls, then rises), not the edge of the window: craft drifting apart are nearest
+ * "now", which says nothing. If that lap holds no pass, it looks a lap further each time, up to LOOKAHEAD_LAPS, and
+ * gives the first lap's nearest pass. Undefined if there's none in reach.
  */
 export function closestApproach(o: OrbitState, legs: readonly NodeLeg[], target: OrbitState, now: number): Approach | undefined {
   const after = legs.filter((l) => l.ut >= now);
   const last = after.at(-1);
   const lap = period(last?.after ?? o) ?? period(target);
   if (!lap) return undefined;
-  const end = (last?.ut ?? now) + lap;
   const gap = (ut: number) => norm(sub(stateAtTime(orbitAtTime(o, after, ut), ut).r, stateAtTime(target, ut).r));
 
-  // Sample, then narrow down round the nearest sample (golden-section search)
-  const STEPS = 720;
-  const dt = (end - now) / STEPS;
-  let best = 0, bestGap = Infinity;
-  for (let i = 0; i <= STEPS; i++) {
-    const g = gap(now + i * dt);
-    if (g < bestGap) [best, bestGap] = [i, g];
+  // Sample lap by lap; a sample nearer than both its neighbours is a pass
+  const STEPS = 720; // in the first window
+  const times: number[] = [now];
+  const gaps: number[] = [gap(now)];
+  let best = -1;
+  let from = now;
+  for (let w = 0; w <= LOOKAHEAD_LAPS && best < 0; w++) {
+    const to = w === 0 ? (last?.ut ?? now) + lap : from + lap;
+    const steps = w === 0 ? STEPS : STEPS / 2;
+    for (let i = 1; i <= steps; i++) {
+      times.push(from + ((to - from) * i) / steps);
+      gaps.push(gap(times.at(-1)!));
+      const k = gaps.length - 2;
+      // (a later pass must be clearly nearer to win: equal ones go to the sooner)
+      if (k > 0 && gaps[k] <= gaps[k - 1] && gaps[k] < gaps[k + 1] && (best < 0 || gaps[k] < gaps[best] * (1 - 1e-6))) best = k;
+    }
+    from = to;
   }
-  let lo = now + Math.max(0, best - 1) * dt, hi = now + Math.min(STEPS, best + 1) * dt;
+  if (best < 0) return undefined;
+
+  // Narrow it down between its neighbours (golden-section search)
+  let lo = times[best - 1], hi = times[best + 1];
   const PHI = (Math.sqrt(5) - 1) / 2;
   for (let i = 0; i < 60 && hi - lo > 1e-3; i++) {
-    const a = hi - PHI * (hi - lo), b = lo + PHI * (hi - lo);
-    if (gap(a) < gap(b)) hi = b;
-    else lo = a;
+    const x = hi - PHI * (hi - lo), y = lo + PHI * (hi - lo);
+    if (gap(x) < gap(y)) hi = y;
+    else lo = x;
   }
   const ut = (lo + hi) / 2;
   const c = stateAtTime(orbitAtTime(o, after, ut), ut), t = stateAtTime(target, ut);

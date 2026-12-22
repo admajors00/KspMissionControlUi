@@ -13,7 +13,7 @@ import { planLegs, relativeInclination, relativeNodes } from "./maneuver";
 import { maneuverDraft, withDraft } from "./maneuverDraft";
 import { elementsAt, groundTrack, meanMotion, orbitMarks, orbitOf, orbitPath, positionAt, radiusAt, spinOf, surfacePoint, viewExtent } from "./orbit3d";
 import { orbitTracker } from "./OrbitTracker";
-import { closestApproach } from "./rendezvous";
+import { LOOKAHEAD_LAPS, closestApproach } from "./rendezvous";
 import { type MapPrefs, bodyPositions, chosenCraft, onGround, parseMapPrefs, placeOrbit, spinAt } from "./systemMap";
 import { useFlightPlan } from "./useFlightPlan";
 import { useOrbit } from "./useOrbit";
@@ -29,8 +29,8 @@ export const parseOrbitMap = (raw: Record<string, unknown>): OrbitMapConfig => (
 
 const KSC = { label: "KSC", lat: -0.0972, lon: -74.5577 };
 const TARGET_COLOR = "#ff6fd8";
-/** The closest approach is marked when it's nearer than this (m). */
-const APPROACH_SHOWN = 50_000;
+/** A closest approach nearer than this (m) is marked brightly; farther ones are drawn dim. */
+const APPROACH_CLOSE = 50_000;
 
 /** This map's centre and craft, kept in this browser under the panel's id. */
 function useMapPrefs(id: string) {
@@ -132,8 +132,8 @@ export function OrbitMapPanel({ config, item }: PanelProps<OrbitMapConfig>) {
     plans,
     nodes: from ? legs.map((l) => ({ pos: shift(l.pos), label: isDraft(l) ? "DRAFT" : "NODE", draft: isDraft(l) })) : [],
     approach:
-      approach && from && approach.distance < APPROACH_SHOWN
-        ? { craft: shift(approach.craft), target: shift(approach.target), label: `CA ${fmtDist(approach.distance).join(" ")}` }
+      approach && from
+        ? { craft: shift(approach.craft), target: shift(approach.target), label: `CA ${fmtDist(approach.distance).join(" ")}`, close: approach.distance < APPROACH_CLOSE }
         : undefined,
     craft: mine && from && { pos: shift(mine), label: typeof name === "string" ? name : "" },
     track:
@@ -164,6 +164,8 @@ export function OrbitMapPanel({ config, item }: PanelProps<OrbitMapConfig>) {
     target && orbit && !target.sameBody ? `TARGET ${target.name.toUpperCase()} GOES ROUND ANOTHER BODY` : "",
     tOrbit ? `REL INC ${relativeInclination(orbit, tOrbit).toFixed(1)}°` : "",
     approach && plan.now !== undefined ? `CLOSEST ${fmtDist(approach.distance).join(" ")} IN ${fmtDuration(approach.ut - plan.now)}` : "",
+    tOrbit && plan.inOrbit && target.inOrbit && !approach ? `NO PASS WITHIN ${LOOKAHEAD_LAPS} ORBITS` : "",
+    tOrbit && !(plan.inOrbit && target.inOrbit) ? "CLOSEST APPROACH NEEDS BOTH IN ORBIT" : "",
     orbit && centred && !rotation && config.trackOrbits > 0 ? "NO GROUND TRACK: ROTATION UNKNOWN" : "",
   ].filter(Boolean);
   return (

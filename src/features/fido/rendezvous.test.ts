@@ -61,6 +61,23 @@ describe("closest approach", () => {
     expect(withNode.distance).not.toBeCloseTo(without.distance, -3);
   });
 
+  it("finds the next pass, not \"now\", when the craft are drifting apart", () => {
+    // same orbit size, planes 30° apart, the target 1° ahead: they part now and close again at the far node
+    const a = closestApproach(at({ ta: 0 }), [], at({ inc: 30, ta: 1 }), 0)!;
+    const lap = 2 * Math.PI * Math.sqrt(700000 ** 3 / MU);
+    expect(a.ut / lap).toBeCloseTo(0.5, 2);
+    expect(a.distance).toBeLessThan(13000);
+  });
+
+  it("looks further ahead when this orbit holds no pass, and gives up past the look-ahead", () => {
+    // slightly eccentric target: the gap breathes once a lap while the craft slowly laps it
+    const near = closestApproach(at({ ta: 0 }), [], at({ sma: 705000, ecc: 0.01, argPe: 180, ta: -2 }), 0)!;
+    expect(near).toBeDefined();
+    expect(near.ut).toBeGreaterThan(0);
+    // round, coplanar and drifting apart: the craft won't come back round for about 70 laps
+    expect(closestApproach(at({ ta: 0 }), [], at({ sma: 707000, ta: -1 }), 0)).toBeUndefined();
+  });
+
   it("has nothing to say on an escape", () => {
     expect(closestApproach(at({ sma: -1e6, ecc: 2 }), [], at({ sma: -1e6, ecc: 2 }), 0)).toBeUndefined();
   });

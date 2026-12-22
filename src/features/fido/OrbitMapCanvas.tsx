@@ -36,7 +36,7 @@ export interface OrbitScene {
   plans: { path: Vec3[]; draft: boolean }[];
   nodes: { pos: Vec3; label: string; draft: boolean }[];
   /** Where the craft and its target are when closest. */
-  approach?: { craft: Vec3; target: Vec3; label: string };
+  approach?: { craft: Vec3; target: Vec3; label: string; /** Near enough to matter: marked brightly. */ close: boolean };
   craft?: { pos: Vec3; label: string };
   track?: GroundTrack;
   landmarks: { label: string; lat: number; lon: number }[];
@@ -286,15 +286,22 @@ function drawScene(g: CanvasRenderingContext2D, w: number, h: number, s: OrbitSc
     labels.push({ text: n.label, color: n.draft ? DRAFT : NODE, x: sx(p), y: sy(p), gap: 5, alpha: g.globalAlpha, priority: 4.5 });
   }
   if (s.approach) {
+    // where the craft will be (ring) and the target (dot) at their closest, joined; dim when they stay far apart
     const a = see(s.approach.craft), t = see(s.approach.target);
-    g.globalAlpha = isHidden(a, R) ? 0.45 : 1;
-    line([a, t], () => ({ color: TARGET, width: 1.2, alpha: g.globalAlpha, dash: [2, 3] }));
-    g.globalAlpha = isHidden(a, R) ? 0.45 : 1;
-    g.strokeStyle = DRAFT;
-    g.lineWidth = 1.5;
+    const strength = (s.approach.close ? 1 : 0.8) * (isHidden(a, R) ? 0.5 : 1);
+    line([a, t], () => ({ color: TARGET, width: 1.2, alpha: strength, dash: [2, 3] }));
+    g.globalAlpha = strength;
+    g.strokeStyle = s.approach.close ? DRAFT : TARGET;
+    g.lineWidth = s.approach.close ? 2 : 1.5;
     g.beginPath();
-    g.arc(sx(a), sy(a), 5, 0, Math.PI * 2);
+    g.arc(sx(a), sy(a), s.approach.close ? 6 : 5, 0, Math.PI * 2);
     g.stroke();
+    if (s.approach.close) {
+      g.beginPath();
+      g.arc(sx(a), sy(a), 10, 0, Math.PI * 2);
+      g.stroke();
+    }
+    g.globalAlpha = strength;
     dot(t, 3, TARGET, s.approach.label, 4.8);
   }
   if (s.craft) {
