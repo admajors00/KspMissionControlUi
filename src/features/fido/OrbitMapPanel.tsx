@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useStore } from "zustand";
-import type { PanelProps, SettingsProps } from "../../app/panel";
+import { copyKey, type ModuleProps } from "../../app/module";
+import type { SettingsProps } from "../../app/panel";
 import { useLinkState, useNamedTelemetry, useNumbers, useService, useServices, useSession } from "../../app/hooks";
 import { K } from "../../core/api/keys";
 import { KRPC } from "../../core/links/ids";
@@ -46,11 +47,11 @@ function useMapPrefs(id: string) {
 }
 
 /** The craft in use, other craft and the bodies, on their orbits round a globe, with the craft's ground track. */
-export function OrbitMapPanel({ config, item }: PanelProps<OrbitMapConfig>) {
+export function OrbitMapPanel({ config, ctx }: ModuleProps<OrbitMapConfig>) {
   const { body, b, ...raw } = useOrbit();
   const { lat, lon, alt, speed, ut = 0 } = useNumbers({ lat: K.lat, lon: K.lon, alt: K.altitude, speed: K.orbitalVelocity, ut: K.ut });
   const { situation, name } = useNamedTelemetry({ situation: K.situation, name: K.name });
-  const [prefs, setPrefs] = useMapPrefs(item.id);
+  const [prefs, setPrefs] = useMapPrefs(copyKey(ctx));
   const tracker = useService(orbitTracker);
   const { bodies, craft: allCraft, orbits } = useStore(tracker.store);
   const followed = useSession((s) => s.craft.resolvedId);

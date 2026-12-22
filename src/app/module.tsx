@@ -68,3 +68,9 @@ export function defineModule<C extends object = Config>(spec: ModuleSpecOf<C>): 
       },
   };
 }
+
+/**
+ * A key for state a module keeps per copy (a map's view, a camera's feed). The first module of a panel keeps the
+ * panel's own id, so what was saved before panels were made of modules carries over.
+ */
+export const copyKey = (ctx: ModuleContext): string => (ctx.moduleId === "m0" ? ctx.itemId : `${ctx.itemId}:${ctx.moduleId}`);

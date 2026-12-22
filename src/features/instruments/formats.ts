@@ -32,6 +32,13 @@ export const FORMATS: Record<string, FormatDef> = {
   num3: n(3),
   num4: n(4),
   num5: n(5),
+  signed1: {
+    label: "SIGNED +0.0",
+    f: (v) => {
+      const x = asNumber(v);
+      return { value: x === undefined || !Number.isFinite(x) ? "----" : `${x >= 0 ? "+" : ""}${x.toFixed(1)}`, unit: "" };
+    },
+  },
   dist: {
     label: "DISTANCE (m / km / Mm)",
     f: (v) => {
