@@ -1,6 +1,6 @@
 # Mission Operations Plan — Roles, Subsystems and Failure Puzzles
 
-Status: **implemented** (phases 0–5). This was the design for multi-person missions in Mission Control; the README's "Mission operations" section is the user guide. Decisions taken on the open questions: the fault engine and shared state run in the dev/preview server; difficulty is a SimSup setting (EASY shows part levels, HARD only totals); SimSup can start faults now, at a MET, at a random time in a window, or on an event.
+Status: **implemented** (phases 0–5). This was the design for multi-person missions in Mission Control; docs/MISSION_OPS.md is the user guide. Decisions taken on the open questions: the fault engine and shared state run in the dev/preview server; difficulty is a SimSup setting (EASY shows part levels, HARD only totals); SimSup can start faults now, at a MET, at a random time in a window, or on an event.
 
 Still to confirm in a real KSP flight: whether the FTE-1 drain valve can drain ElectricCharge, Kerbalism's ProcessController field names (`running`, `title`), the crossfeed toggle's event names, and kRPC part-to-part transfers.
 
