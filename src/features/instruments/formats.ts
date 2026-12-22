@@ -1,6 +1,5 @@
 import { K } from "../../core/api/keys";
 import { asNumber, type TelemetryValue } from "../../core/api/protocol";
-import type { FieldSpec, FieldView } from "../../core/layout/fieldSpec";
 import { fmtClock, fmtDist, fmtDuration, fmtLatLon, fmtMET, fmtNum, fmtUT } from "../../ui/format";
 
 export interface Formatted {
@@ -62,6 +61,7 @@ export const FORMATS: Record<string, FormatDef> = {
   clock: { label: "CLOCK (MM:SS)", f: (v) => ({ value: fmtClock(asNumber(v)), unit: "" }) },
   met: { label: "MET (DDD:HH:MM:SS)", f: (v) => ({ value: fmtMET(asNumber(v)), unit: "" }) },
   ut: { label: "KERBIN DATE (Y D HH:MM:SS)", f: (v) => ({ value: fmtUT(asNumber(v)), unit: "" }) },
+  utseg: { label: "KERBIN DATE, DIGITS ONLY", f: (v) => ({ value: fmtUT(asNumber(v)).replace(/[YD]/g, ""), unit: "" }) },
   latlon: { label: "LAT / LON (2 KEYS)", f: (v, v2) => ({ value: fmtLatLon(asNumber(v), asNumber(v2)), unit: "" }) },
   text: {
     label: "TEXT",
@@ -86,60 +86,22 @@ export const FORMATS: Record<string, FormatDef> = {
   },
 };
 
-export const VIEWS: { id: FieldView; label: string }[] = [
-  { id: "big", label: "BIG READOUT" },
-  { id: "seg", label: "READOUT" },
-  { id: "row", label: "LIST ROW" },
-  { id: "chart", label: "STRIP CHART" },
-  { id: "gauge", label: "BAR GAUGE" },
-];
-
-export function formatField(f: FieldSpec, v: TelemetryValue | undefined, v2?: TelemetryValue | undefined): Formatted {
-  const def = FORMATS[f.format] ?? FORMATS.raw;
-  const out = def.f(v, v2);
-  return { value: out.value, unit: f.unit ?? out.unit };
+/** A value in a format, with the unit override (absent = the format's own unit). */
+export function formatValue(format: string, unit: string | undefined, v: TelemetryValue | undefined, v2?: TelemetryValue | undefined): Formatted {
+  const out = (FORMATS[format] ?? FORMATS.raw).f(v, v2);
+  return { value: out.value, unit: unit ?? out.unit };
 }
 
-/** Text for a list row: the value column, with the format's own unit folded in unless the field sets a unit. */
-export function rowText(f: FieldSpec, v: TelemetryValue | undefined, v2?: TelemetryValue | undefined): [string, string] {
-  const def = FORMATS[f.format] ?? FORMATS.raw;
-  const out = def.f(v, v2);
-  if (f.unit !== undefined) return [out.value, f.unit];
+/** Text for a list row: the value column, with the format's own unit folded in unless a unit is given. */
+export function rowText(format: string, unit: string | undefined, v: TelemetryValue | undefined, v2?: TelemetryValue | undefined): [string, string] {
+  const out = (FORMATS[format] ?? FORMATS.raw).f(v, v2);
+  if (unit !== undefined) return [out.value, unit];
   if (!out.unit) return [out.value, ""];
   return [out.unit === "°" ? `${out.value}°` : `${out.value} ${out.unit}`, ""];
 }
 
-/** Tone for a readout: red outside the limits, otherwise the field's base tone. */
-export function fieldTone(f: FieldSpec, v: TelemetryValue | undefined): "amber" | "green" | "red" | undefined {
-  const x = asNumber(v);
-  if (x !== undefined && Number.isFinite(x)) {
-    if (f.redBelow !== undefined && x < f.redBelow) return "red";
-    if (f.redAbove !== undefined && x > f.redAbove) return "red";
-  }
-  return f.tone;
-}
-
-/** Keys a field needs subscribed. */
-export function fieldKeys(f: FieldSpec): string[] {
-  const ks = [f.key];
-  if (f.key2) ks.push(f.key2);
-  if (f.max && !isNumeric(f.max)) ks.push(f.max);
-  return ks;
-}
-
 export function isNumeric(s: string): boolean {
   return s.trim() !== "" && !Number.isNaN(Number(s));
-}
-
-/** Split fields into display groups: consecutive fields with the same view share a row/screen. */
-export function groupFields(fields: FieldSpec[]): { view: FieldView; items: FieldSpec[] }[] {
-  const out: { view: FieldView; items: FieldSpec[] }[] = [];
-  for (const f of fields) {
-    const last = out[out.length - 1];
-    if (last && last.view === f.view && !f.newRow) last.items.push(f);
-    else out.push({ view: f.view, items: [f] });
-  }
-  return out;
 }
 
 // ---------- key catalog for the field picker ----------

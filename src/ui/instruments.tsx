@@ -82,3 +82,46 @@ export function OrbitPlot(props: {
 export function CRTOverlay(props: { enabled: boolean }) {
   return <div className={`crt-overlay ${props.enabled ? "" : "off"}`} aria-hidden />;
 }
+
+// ---------- Analog dial ----------
+
+const DIAL_SWEEP = 240;
+
+/** Where on the dial face a fraction of full scale sits (0 = the stop on the left). */
+function dialPoint(frac: number, r: number): [number, number] {
+  const a = ((-DIAL_SWEEP / 2 + frac * DIAL_SWEEP - 90) * Math.PI) / 180;
+  return [50 + r * Math.cos(a), 50 + r * Math.sin(a)];
+}
+
+function dialArc(from: number, to: number, r: number): string {
+  const [x1, y1] = dialPoint(from, r);
+  const [x2, y2] = dialPoint(to, r);
+  const large = (to - from) * DIAL_SWEEP > 180 ? 1 : 0;
+  return `M ${x1} ${y1} A ${r} ${r} 0 ${large} 1 ${x2} ${y2}`;
+}
+
+/** A round needle instrument: `frac` is the needle's place between zero and full scale (0–1); a red band marks the limits. */
+export function Dial(props: { label: string; frac: number | undefined; value: string; unit?: string; redFrom?: number; redTo?: number }) {
+  const ticks = Array.from({ length: 11 }, (_, i) => i / 10);
+  const [nx, ny] = dialPoint(props.frac ?? 0, 34);
+  return (
+    <div className="dial" role="meter" aria-label={`${props.label} ${props.value} ${props.unit ?? ""}`} aria-valuenow={props.frac ?? 0} aria-valuemin={0} aria-valuemax={1}>
+      <svg viewBox="0 0 100 84" aria-hidden>
+        <path className="dial-scale" d={dialArc(0, 1, 40)} />
+        {props.redFrom !== undefined && props.redTo !== undefined && props.redTo > props.redFrom && <path className="dial-red" d={dialArc(props.redFrom, props.redTo, 40)} />}
+        {ticks.map((t) => {
+          const [x1, y1] = dialPoint(t, 40);
+          const [x2, y2] = dialPoint(t, t % 0.5 === 0 ? 33 : 36);
+          return <line key={t} className="dial-tick" x1={x1} y1={y1} x2={x2} y2={y2} />;
+        })}
+        {props.frac !== undefined && <line className="dial-needle" x1={50} y1={50} x2={nx} y2={ny} />}
+        <circle className="dial-hub" cx={50} cy={50} r={3.5} />
+        <text className="dial-value" x={50} y={74}>
+          {props.value}
+          {props.unit ? ` ${props.unit}` : ""}
+        </text>
+      </svg>
+      <div className="dial-label">{props.label}</div>
+    </div>
+  );
+}
