@@ -73,7 +73,7 @@ export function createServices({ storage, providers }: ServiceOptions): Services
     session,
     commands: new CommandService(session, gate, log),
     parts: new PartsService(session, log, events),
-    cameras: new CameraService(session, storage),
+    cameras: new CameraService(session, storage, telemetry),
     catalog: new ApiCatalog(session),
     ops: new OpsClient(storage, events),
     keyboard: new KeyboardControl(gate, log),

@@ -83,7 +83,7 @@ Routing rules: kRPC answers every key and command it maps, for the followed craf
 
 ## Mock server
 
-`mock/server.ts` speaks the same protocol: `+`, `-`, `rate` and `run`, plus `unknown` for unrecognized keys. It flies a three-stage 2D ascent around Kerbin. It also serves three SVG "cameras" (`TelemachusFlightCamera` and two Hullcam-style `RPMCamera-ExtCam1`/`RPMCamera-ExtCam2`) for testing the switcher, and a mock `a.api` list.
+`mock/server.ts` speaks the same protocol: `+`, `-`, `rate` and `run`, plus `unknown` for unrecognized keys. It flies a three-stage 2D ascent around Kerbin. It also serves three SVG "cameras" (`TelemachusFlightCamera` and two Hullcam-style `RPMCamera-ExtCam1`/`RPMCamera-ExtCam2`) for testing the switcher, and a mock `a.api` list. Like Telemachus, it also lists a `vesselview` camera that answers 503 because VesselView isn't installed, and the UI hides it. Start the mock with `MOCK_VESSELVIEW=1` to play a game that has VesselView: `a.mods.vesselview` is then true and the camera draws.
 
 To emulate signal states, type `0`–`5` and Enter in its terminal, or call `GET /mock/paused/<code>`. To skip the ascent, `GET /mock/orbit` puts the rocket in a 100 km circular orbit (`/mock/orbit/<metres>` for another height); `/mock/orbit?rendezvous` puts it a few hundred metres from meeting Relay Sat 1 where their orbits cross.
 

@@ -1,7 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { mergeFeeds, jrtiHostPort, DEFAULT_JRTI } from "../services/CameraService";
 import { JrtiCameraSource } from "./jrtiSource";
-import { TelemachusCameraSource } from "./telemachusSource";
+import { TelemachusCameraSource, modInstalled } from "./telemachusSource";
 import { normaliseKey } from "./types";
 
 const LIST = [{ id: 10, name: "Rover.NavCam", videoUrl: "/api/v1/camera/10/stream", previewUrl: "/api/v1/camera/10/preview", snapshotUrl: "/api/v1/camera/10/snapshot", canPan: false }];
@@ -66,6 +66,24 @@ describe("camera list", () => {
     const telemachus = { cameras: [tm.camera("TelemachusFlightCamera", "FlightCamera"), tm.camera("RPMCamera-ExtCam1", "RasterPropMonitor")], ok: true };
     const keys = mergeFeeds({ jrti, telemachus }, ["RPMCamera-ExtCam1", "RPMCamera-ExtCam9"], tm).map((c) => c.key);
     expect(keys).toEqual(["jrti:10", "telemachus:TelemachusFlightCamera", "telemachus:RPMCamera-ExtCam1", "telemachus:RPMCamera-ExtCam9"]);
+  });
+  afterEach(() => vi.unstubAllGlobals());
+  const TM_LIST = [
+    { name: "TelemachusFlightCamera", type: "FlightCamera" },
+    { name: "vesselview", type: "VesselView" },
+  ];
+  it("hides Telemachus's VesselView camera unless a.mods says VesselView is installed", async () => {
+    vi.stubGlobal("fetch", async () => new Response(JSON.stringify(TM_LIST), { status: 200 }));
+    expect((await tm.list()).cameras.map((c) => c.key)).toEqual(["telemachus:TelemachusFlightCamera"]);
+    const withMod = new TelemachusCameraSource("http://ksp:8085", (mod) => mod === "vesselview");
+    expect((await withMod.list()).cameras.map((c) => c.key)).toEqual(["telemachus:TelemachusFlightCamera", "telemachus:vesselview"]);
+  });
+  it("reads mod flags from a.mods, treating a missing value as not installed", () => {
+    expect(modInstalled({ vesselview: true }, "vesselview")).toBe(true);
+    expect(modInstalled({ vesselview: "True" }, "vesselview")).toBe(true);
+    expect(modInstalled({ vesselview: false }, "vesselview")).toBe(false);
+    expect(modInstalled(undefined, "vesselview")).toBe(false);
+    expect(modInstalled([1, 2], "vesselview")).toBe(false);
   });
   it("offers Telemachus's flight camera when its list can't be read", () => {
     expect(mergeFeeds({}, [], tm).map((c) => c.key)).toEqual(["telemachus:TelemachusFlightCamera"]);

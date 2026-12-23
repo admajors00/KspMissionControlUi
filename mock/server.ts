@@ -250,7 +250,7 @@ function read(key: string, args: string[]): unknown {
   switch (key) {
     case "p.paused": return paused();
     case "a.version": return "1.12.0.0-mock";
-    case "a.mods": return { far: false, mechjeb: true, scansat: false, rpm: false, realchute: false, kos: false, vesselview: false, astrogator: false, principia: false, kerbalism: false };
+    case "a.mods": return { far: false, mechjeb: true, scansat: false, rpm: false, realchute: false, kos: false, vesselview: VESSELVIEW_INSTALLED, astrogator: false, principia: false, kerbalism: false };
     case "a.physicsMode": return "patched_conics";
     case "a.api": return API_LIST;
     case "t.universalTime": return s.ut;
@@ -548,6 +548,11 @@ const server = http.createServer((req, res) => {
   }
   if (url.pathname.startsWith("/telemachus/cameras/")) {
     const name = decodeURIComponent(url.pathname.slice("/telemachus/cameras/".length));
+    if (name === VESSELVIEW_CAM && !VESSELVIEW_INSTALLED) {
+      res.statusCode = 503; // like Telemachus without the VesselView mod
+      res.end();
+      return;
+    }
     if (!MOCK_CAMERAS.some(([n]) => n === name)) {
       res.statusCode = 404;
       res.end("unknown camera");
@@ -577,14 +582,19 @@ const server = http.createServer((req, res) => {
 
 /**
  * Mock cameras, named the way Telemachus names them: the flight camera, plus two Hullcam VDS parts, which
- * Telemachus exposes through RasterPropMonitor as "RPMCamera-<cameraIDPrefix><Camera ID>".
+ * Telemachus exposes through RasterPropMonitor as "RPMCamera-<cameraIDPrefix><Camera ID>". Telemachus also always
+ * lists "vesselview", whose snapshots fail (503) unless the VesselView mod is installed; the UI hides it unless
+ * a.mods.vesselview is true. MOCK_VESSELVIEW=1 plays a game with VesselView installed.
  */
 const NOSE_CAM = "RPMCamera-ExtCam1";
 const ENGINE_CAM = "RPMCamera-ExtCam2";
+const VESSELVIEW_CAM = "vesselview";
+const VESSELVIEW_INSTALLED = process.env.MOCK_VESSELVIEW === "1";
 const MOCK_CAMERAS: [string, string][] = [
   ["TelemachusFlightCamera", "FlightCamera"],
   [NOSE_CAM, "RasterPropMonitor"],
   [ENGINE_CAM, "RasterPropMonitor"],
+  [VESSELVIEW_CAM, "VesselView"],
 ];
 
 function cameraSvg(name: string) {

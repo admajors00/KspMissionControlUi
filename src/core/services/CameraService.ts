@@ -1,12 +1,14 @@
 import { createStore } from "zustand/vanilla";
 import { endpoints } from "../api/TelemachusClient";
+import { K } from "../api/keys";
 import { JrtiCameraSource } from "../cameras/jrtiSource";
-import { TelemachusCameraSource } from "../cameras/telemachusSource";
+import { TelemachusCameraSource, modInstalled } from "../cameras/telemachusSource";
 import type { CameraSource, CameraSourceId, FeedCamera } from "../cameras/types";
 import { PolledTask } from "../lib/polling";
 import { type KeyValueStore, type SavedSettings, readJson, savedSettings, writeJson } from "../lib/storage";
 import { gatewayUrl, usesGateway } from "../links/gateway";
 import type { GameSession } from "./GameSession";
+import type { TelemetryCache } from "./TelemetryCache";
 
 const CUSTOM_KEY = "mc.cameras.custom";
 const JRTI_KEY = "mc.jrti";
@@ -81,8 +83,10 @@ export class CameraService {
   private readonly poll = new PolledTask(() => this.read(), POLL_MS);
 
   constructor(
-    private readonly session: GameSession,
+    private readonly session: Pick<GameSession, "store" | "subscribe">,
     private readonly storage: KeyValueStore,
+    /** Reads `a.mods`, so cameras that need a missing mod (VesselView) stay out of the list. */
+    private readonly telemetry: Pick<TelemetryCache, "value">,
   ) {
     this.jrti = savedSettings(storage, JRTI_KEY, sanitizeJrti);
     this.store = createStore<CameraState>(() => ({
@@ -97,8 +101,14 @@ export class CameraService {
     void this.refresh();
   }
 
+  /** Poll while watched, with `a.mods` subscribed so the list knows which mods can draw their cameras. */
   watch(): () => void {
-    return this.poll.watch();
+    const unsubscribe = this.session.subscribe([K.mods]);
+    const stop = this.poll.watch();
+    return () => {
+      stop();
+      unsubscribe();
+    };
   }
   /** Re-read every source's camera list now. */
   refresh(): Promise<void> {
@@ -123,7 +133,7 @@ export class CameraService {
   private sources(): CameraSource[] {
     const { hostPort } = this.session.store.getState();
     const jrti = this.jrti.get();
-    return [...(jrti.enabled ? [jrtiSource(jrti, hostPort)] : []), telemachusCameras(hostPort)];
+    return [...(jrti.enabled ? [jrtiSource(jrti, hostPort)] : []), telemachusCameras(hostPort, (mod) => modInstalled(this.telemetry.value(K.mods), mod))];
   }
 
   private async read() {
@@ -132,4 +142,5 @@ export class CameraService {
   }
 }
 
-export const telemachusCameras = (hostPort: string) => new TelemachusCameraSource(endpoints(hostPort).http);
+export const telemachusCameras = (hostPort: string, installed?: (mod: string) => boolean) =>
+  new TelemachusCameraSource(endpoints(hostPort).http, installed);
