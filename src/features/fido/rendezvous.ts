@@ -2,7 +2,7 @@
 import type { OrbitState } from "../../../shared/domain/kepler";
 import type { Vec3 } from "../../ui/navballMath";
 import { type BurnVector, type NodeLeg, cross, dot, muOfState, norm, stateOf, sub, unit } from "./maneuver";
-import { elementsAt } from "./orbit3d";
+import { elementsAt } from "../../../shared/domain/orbit";
 
 /** Where an orbit puts its craft at `ut`, and how fast it goes. */
 export const stateAtTime = (o: OrbitState, ut: number) => stateOf(elementsAt(o, ut), muOfState(o));

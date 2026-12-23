@@ -6,7 +6,7 @@ import { planLegs, relativeInclination } from "./maneuver";
 import { maneuverDraft, withDraft } from "./maneuverDraft";
 import { closestApproach, relativeVelocity } from "./rendezvous";
 import { useFlightPlan } from "./useFlightPlan";
-import { useOrbit } from "./useOrbit";
+import { useOrbit } from "../../app/useOrbit";
 
 /** What we know of the body the craft goes round: "@orbit.atmo"… (the orbit itself is plain telemetry: o.ApA, o.PeA…). */
 export const orbitSource = defineSource({

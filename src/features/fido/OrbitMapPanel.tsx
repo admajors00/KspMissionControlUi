@@ -12,12 +12,14 @@ import { MapControls, craftColor } from "./MapControls";
 import { type MapItem, OrbitMapCanvas, type OrbitScene } from "./OrbitMapCanvas";
 import { planLegs, relativeInclination, relativeNodes } from "./maneuver";
 import { maneuverDraft, withDraft } from "./maneuverDraft";
-import { elementsAt, groundTrack, meanMotion, orbitMarks, orbitOf, orbitPath, positionAt, radiusAt, spinOf, surfacePoint, viewExtent } from "./orbit3d";
+import { elementsAt, groundTrack, meanMotion, onGround, orbitOf, orbitPath, positionAt, radiusAt, spinOf } from "../../../shared/domain/orbit";
+import { chosenCraft } from "../../core/links/craftChoice";
+import { orbitMarks, surfacePoint, viewExtent } from "./orbit3d";
 import { orbitTracker } from "./OrbitTracker";
 import { LOOKAHEAD_LAPS, closestApproach } from "./rendezvous";
-import { type MapPrefs, bodyPositions, chosenCraft, onGround, parseMapPrefs, placeOrbit, spinAt } from "./systemMap";
+import { type MapPrefs, bodyPositions, parseMapPrefs, placeOrbit, spinAt } from "./systemMap";
 import { useFlightPlan } from "./useFlightPlan";
-import { useOrbit } from "./useOrbit";
+import { useOrbit } from "../../app/useOrbit";
 
 export interface OrbitMapConfig {
   /** Laps of ground track to predict; 0 hides it. */

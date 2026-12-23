@@ -1,6 +1,6 @@
-import { BODIES } from "../../../shared/domain/bodies";
-import { useNamedTelemetry, useNumbers } from "../../app/hooks";
-import { K } from "../../core/api/keys";
+import { BODIES } from "../../shared/domain/bodies";
+import { useNamedTelemetry, useNumbers } from "./hooks";
+import { K } from "../core/api/keys";
 
 /** The followed craft's orbit, with what we know of the body it goes round. */
 export function useOrbit() {

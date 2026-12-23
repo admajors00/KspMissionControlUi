@@ -127,6 +127,38 @@ export interface OrbitDirectory {
   craftOrbits?(ids: readonly string[]): Promise<Record<string, OrbitState>>;
 }
 
+/** A place on a body's surface, in degrees: north and east positive, longitude -180..180. */
+export interface LatLon {
+  lat: number;
+  lon: number;
+}
+
+/** Where a craft is over the body it's at. */
+export interface SurfacePosition extends LatLon {
+  body: string;
+  /** Metres above sea level. */
+  altitude: number;
+}
+
+/** A waypoint on the game's map: a contract's target, or one the player placed. */
+export interface SurfaceWaypoint extends LatLon {
+  name: string;
+  body: string;
+}
+
+/** What is on the bodies' surfaces, for the ground track map. */
+export interface SurfaceDirectory {
+  /** Positions of craft from the CraftDirectory, by id. A craft that can't be read is left out. */
+  craftPositions(ids: readonly string[]): Promise<Record<string, SurfacePosition>>;
+  /** Terrain heights at the points, in order: metres above sea level, negative for the sea floor. */
+  terrain(body: string, points: readonly LatLon[]): Promise<number[]>;
+  /** The biome at each point, in order (the game's names: "Highlands", "Shores"…). */
+  biomes(body: string, points: readonly LatLon[]): Promise<string[]>;
+  /** The body has a sea (where the terrain is below 0, the surface is water). */
+  hasOcean(body: string): Promise<boolean>;
+  waypoints(): Promise<SurfaceWaypoint[]>;
+}
+
 /** Telemetry and commands from one source, with a lifecycle. Both game links satisfy this. */
 export interface GameLink extends TelemetrySource, CommandSink, LinkStatus {
   setRate(ms: number): void;
@@ -164,6 +196,7 @@ export interface RoutableLink extends GameLink {
   readonly craft?: CraftDirectory;
   readonly targets?: TargetDirectory;
   readonly orbits?: OrbitDirectory;
+  readonly surface?: SurfaceDirectory;
   /** The followed craft's parts; null while there are none to read. */
   parts?(): PartsDirectory | null;
   onDiagnostics?(listener: (d: LinkDiagnostics) => void): () => void;

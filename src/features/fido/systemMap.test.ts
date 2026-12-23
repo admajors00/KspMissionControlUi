@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { mockBodyOrbit } from "../../../mock/bodies";
 import type { OrbitState } from "../../../shared/domain/kepler";
-import type { BodyInfo, CraftInfo } from "../../core/links/types";
-import { bodyPositions, bodyTree, chosenCraft, onGround, parseMapPrefs, placeOrbit, spinAt, toggleCraft } from "./systemMap";
+import type { BodyInfo } from "../../core/links/types";
+import { bodyPositions, bodyTree, parseMapPrefs, placeOrbit, spinAt } from "./systemMap";
 
 const orbit = (body: string, sma: number, o: Partial<OrbitState> = {}): OrbitState => ({ body, sma, ecc: 0, inc: 0, lan: 0, argPe: 0, m0: 0, ut: 0, motion: 1, ...o });
 const bodies: BodyInfo[] = [
@@ -12,7 +12,6 @@ const bodies: BodyInfo[] = [
   { name: "Kerbin", radius: 600, rotation: 100, spin: { ut: 10, angle: 90 }, orbit: orbit("Sun", 1e6) },
   { name: "Duna", radius: 320, orbit: orbit("Sun", 2e6) },
 ];
-const craft = (id: string, name = id) => ({ id, name }) as CraftInfo;
 
 describe("body positions", () => {
   it("places what goes round the centre, moons of planets included", () => {
@@ -46,28 +45,7 @@ describe("body positions", () => {
   });
 });
 
-describe("craft on the ground", () => {
-  it("knows KSP's, kRPC's and the mock's wording", () => {
-    for (const s of ["Standing by to launch", "Landed", "Splashed down", "Pre-Launch", "preLaunch", "PRELAUNCH", "landed"]) expect(onGround(s)).toBe(true);
-    for (const s of ["Orbiting", "On sub-orbital trajectory", "Flying near the Launch Pad", "subOrbital"]) expect(onGround(s)).toBe(false);
-  });
-});
-
-describe("chosen craft", () => {
-  const list = [craft("1", "Relay"), craft("2", "Relay"), craft("3", "Station")];
-  it("finds choices by id, and by name once ids have changed", () => {
-    expect(chosenCraft([{ id: "2", name: "Relay" }], list)).toEqual([list[1]]);
-    expect(chosenCraft([{ id: "9", name: "Station" }], list)).toEqual([list[2]]);
-    expect(chosenCraft([{ id: "3", name: "Relay" }], list)).toEqual([list[0]]); // id now means another craft
-    expect(chosenCraft([{ id: "8", name: "Relay" }, { id: "9", name: "Relay" }], list)).toEqual([list[0], list[1]]);
-    expect(chosenCraft([{ id: "9", name: "Gone" }], list)).toEqual([]);
-  });
-  it("shows and hides one, remembering craft that aren't flying now", () => {
-    const gone = { id: "9", name: "Gone" };
-    const on = toggleCraft([gone], list, list[0]);
-    expect(on).toEqual([{ id: "1", name: "Relay" }, gone]);
-    expect(toggleCraft(on, list, list[0])).toEqual([gone]);
-  });
+describe("map choices", () => {
   it("cleans saved settings", () => {
     expect(parseMapPrefs(null)).toEqual({ centre: "", bodies: true, mine: true, craft: [] });
     expect(parseMapPrefs({ centre: 4, bodies: false, craft: [null, { id: "1", name: "A", x: 1 }, { id: 2 }] })).toEqual({ centre: "", bodies: false, mine: true, craft: [{ id: "1", name: "A" }] });

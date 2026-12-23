@@ -12,7 +12,7 @@ How to use each station and the layout editor. Setup is in the [README](../READM
 | GUIDO | Guidance | KSP-style navball with prograde/normal/radial markers, SAS mode rotary switch, MechJeb SmartASS, keyboard/fly-by-wire manual control |
 | FIDO | Flight dynamics | Orbital elements, orbit plot (the **3D ORBIT MAP** is in the palette), target (pick another craft, listed with its situation, or a body; craft need kRPC), maneuver planning (draw up and edit nodes) and the maneuver node list |
 | EECOM | Environment | Pressures, temperatures, thermal margins, EC, crew |
-| RETRO | Time and landing | MET/UT clocks, time-warp rotary switch, pause, impact prediction |
+| RETRO | Time and landing | MET/UT clocks, time-warp rotary switch, pause, impact prediction, the **ground track map** |
 | INCO | Comms and API | Link state, downlink rate, CommNet, `a.mods`, live `a.api` catalog with a click-to-watch list, comms switchboard |
 | ROVER | Surface drive | Wheel throttle/steering through kRPC, car-style attitude indicator, drive camera, cruise control, track |
 | SURGEON | Life support | Kerbalism supplies and wastes with time remaining, life-support switchboard |
@@ -82,6 +82,22 @@ Add **3D ORBIT MAP** from the palette (**LAYOUT → + PANEL → TRAJECTORY**). I
 - **Ground track:** amber, the current craft's path over the turning surface if it just coasts, fainter for each later orbit. ⚙ sets how many orbits ahead (default 2, or off). It stops at **IMPACT** if the orbit meets the surface; that point is at sea level and ignores drag.
 
 Each map panel keeps its own centre and craft in this browser, so one can follow the craft while another shows the whole system.
+
+## Ground track map
+
+**GROUND TRACK** on the RETRO tab (also in the palette under **TRAJECTORY**) is a flat map of the body the craft is at: longitude across, latitude up and down, a grid every 30°. The latitude and longitude under the pointer show at the top, with the biome and the height of the ground there once they are known.
+
+- **The body:** with kRPC connected, a shaded relief map of the terrain, lit from the north-west: green lowland to brown highland and snow on bodies with a sea, greys and tans on the others; deeper seas darker blue. It fills in a band at a time the first time a body is shown (about 7,200 height readings, then as many biome readings), then this browser keeps it. Without kRPC only the grid is drawn.
+- **BIOMES:** tints the map by biome, with each biome's border outlined.
+- **Close-up:** an inset in the corner shows about 6° of ground around the landing point (or around the craft when it is on the ground), read on a much finer grid, with a scale bar. The landing point is worked out on these finer heights where it falls inside. **–** on its title bar minimises it to a tab in the corner; click the tab to bring it back.
+- **Current craft:** a green ring. Behind it in green, the path it has flown while the map was open (**TRAIL** shows or hides it, **CLEAR TRAIL** forgets it). It starts again for another craft or body, or after a revert.
+- **Ground track:** amber, where the craft will pass over if it just coasts: solid for this orbit, dashed and fainter for later ones. ⚙ sets how many orbits ahead (default 2, or off). It ends where the orbit meets the terrain.
+- **Landing:** a red cross with the time to go. It uses Telemachus' own prediction while Telemachus gives a time to impact, and otherwise the end of the ground track. The line under the map says which. Neither allows for drag, so in an atmosphere the craft comes down short of it.
+- **Other craft and places:** **SURFACE ▾** lists the craft landed or splashed down on this body (needs kRPC), the stock launch sites, and the game's waypoints (contract targets and your own, needs kRPC). Tick the ones to mark. Craft are squares in their own colour, launch sites filled diamonds, waypoints hollow ones. **ALL** and **NONE** change only this body's list; choices for other bodies are kept.
+
+Each map panel keeps its own choices in this browser.
+
+The map works with planet packs such as Real Solar System: body sizes come from kRPC, each saved map is tied to the body's name and size (so a modded Kerbin doesn't reuse the stock one), and the stock launch sites only show on stock Kerbin.
 
 ## Driving rovers (ROVER station)
 

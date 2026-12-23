@@ -11,6 +11,7 @@ import { WebSocketServer, type WebSocket } from "ws";
 import { meanAnomaly } from "../shared/domain/kepler";
 import { mockBody, mockBodyOrbit, mockGM } from "./bodies";
 import type { MockPart, MockPartsSim } from "./parts";
+import { MOCK_WAYPOINTS, mockBiome, mockHasOcean, mockTerrain } from "./terrain";
 
 // The client's generated schema (not exported by the package's entry point, so import the file directly).
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -285,6 +286,25 @@ function procedures(world: MockWorld, objects: Objects): Proc[] {
   bodyProp("InitialRotation", t.float, (b) => (((world.rotationAngle(b) - (360 * world.ut()) / mockBody(b).rotation) % 360) + 360) * RAD);
   bodyProp("GravitationalParameter", t.float, (b) => mockGM(b));
   bodyProp("Orbit", t.ncls("Orbit"), (b) => (mockBodyOrbit(b, world.ut()) ? objects.id({ cls: "Orbit", body: b }) : null));
+  bodyProp("HasOcean", t.bool, (b) => mockHasOcean(b));
+  // Terrain, for the ground track map: the sea floor (bedrock) and the surface (water counts as 0)
+  const heightAt = (self: unknown, lat: unknown, lon: unknown) => mockTerrain(objects.get(self as bigint, "CelestialBody").body!, lat as number, lon as number);
+  sc("CelestialBody_BedrockHeight", [t.cls("CelestialBody"), t.double, t.double], t.double, ([self, lat, lon]) => heightAt(self, lat, lon));
+  sc("CelestialBody_SurfaceHeight", [t.cls("CelestialBody"), t.double, t.double], t.double, ([self, lat, lon]) => {
+    const h = heightAt(self, lat, lon);
+    return mockHasOcean(objects.get(self as bigint, "CelestialBody").body!) ? Math.max(0, h) : h;
+  });
+  sc("CelestialBody_BiomeAt", [t.cls("CelestialBody"), t.double, t.double], t.string, ([self, lat, lon]) =>
+    mockBiome(objects.get(self as bigint, "CelestialBody").body!, lat as number, lon as number),
+  );
+  // Waypoints
+  sc("get_WaypointManager", [], t.cls("WaypointManager"), () => objects.id({ cls: "WaypointManager" }));
+  sc("WaypointManager_get_Waypoints", [t.cls("WaypointManager")], t.list(t.cls("Waypoint")), () => MOCK_WAYPOINTS.map((_, i) => objects.id({ cls: "Waypoint", sub: i })));
+  const waypointOf = (self: unknown) => MOCK_WAYPOINTS[objects.get(self as bigint, "Waypoint").sub!];
+  sc("Waypoint_get_Name", [t.cls("Waypoint")], t.string, ([self]) => waypointOf(self).name);
+  sc("Waypoint_get_Body", [t.cls("Waypoint")], t.cls("CelestialBody"), ([self]) => bodyId(waypointOf(self).body));
+  sc("Waypoint_get_Latitude", [t.cls("Waypoint")], t.double, ([self]) => waypointOf(self).lat);
+  sc("Waypoint_get_Longitude", [t.cls("Waypoint")], t.double, ([self]) => waypointOf(self).lon);
   for (const [name, frame] of [["ReferenceFrame", "bodyRotating"], ["NonRotatingReferenceFrame", "bodyNonRotating"]] as const) {
     sc(`CelestialBody_get_${name}`, [t.cls("CelestialBody")], t.cls("ReferenceFrame"), ([self]) =>
       objects.id({ cls: "ReferenceFrame", body: objects.get(self as bigint, "CelestialBody").body, frame }),
@@ -515,7 +535,7 @@ function serviceDefinitions(procs: Proc[]) {
   const classes = [
     "Vessel", "Control", "Orbit", "CelestialBody", "Resources", "Comms", "Flight", "ReferenceFrame",
     "Parts", "Part", "Resource", "ReactionWheel", "Engine", "SolarPanel", "Antenna", "Radiator", "Light",
-    "ResourceConverter", "ResourceDrain", "ResourceTransfer", "Module", "PartField", "PartEvent",
+    "ResourceConverter", "ResourceDrain", "ResourceTransfer", "Module", "PartField", "PartEvent", "WaypointManager", "Waypoint",
   ];
   type TypeMsg = { code: number; service: string; name: string; types: TypeMsg[]; nullable: boolean };
   const toType = (x: T): TypeMsg => ({ code: x.code, service: x.service ?? "", name: x.name ?? "", types: (x.types ?? []).map(toType), nullable: !!x.nullable });

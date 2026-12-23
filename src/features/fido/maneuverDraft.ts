@@ -6,7 +6,7 @@ import { createStore } from "zustand/vanilla";
 import type { OrbitState } from "../../../shared/domain/kepler";
 import { defineService } from "../../app/services";
 import { type BurnVector, type PlannedNode, planLegs, relativeNodes, timeToAnomaly } from "./maneuver";
-import { elementsAt } from "./orbit3d";
+import { elementsAt } from "../../../shared/domain/orbit";
 import { orbitAtTime } from "./rendezvous";
 
 /** What the burn time is counted from. */

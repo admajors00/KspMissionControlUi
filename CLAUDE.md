@@ -34,13 +34,14 @@ Three independent links, all from the **browser** to the game PC:
 | JRTI MJPEG | JustReadTheInstructions | 8080 | live Hullcam video |
 
 - `src/core/links/`: `LinkRouter` routes each telemetry key and command to whichever link can serve it (kRPC maps in `krpc/*Map.ts`). `providers.ts` is the only file that names the concrete link classes; `GameSession` (`src/core/services/`) owns the links and reconnects.
+- Abilities beyond telemetry and commands are optional link interfaces in `core/links/types.ts` (`CraftDirectory`, `TargetDirectory`, `OrbitDirectory`, `SurfaceDirectory`), found through `GameSession` (`craftDirectory()`, `orbits()`, `surface()`…). kRPC offers them all.
 - kRPC and JRTI default to the same host as Telemachus. Opened from another PC, the defaults point at the PC that served the page (`defaultHostPort()` in `src/core/links/host.ts`).
 - Camera list and JRTI go through relays in `server/http/` (CORS). `ksp/GameData/TelemachusHullcamFix` holds ModuleManager patches for Telemachus + HullCameraVDS (camera list, backwards feeds).
 
 ## Architecture map
 
 ```
-shared/         used by browser and server: ops/ (protocol, roles), parts/ (model, kRPC reader), krpc/, domain/ (bodies, resources), config/model.ts (layout model)
+shared/         used by browser and server: ops/ (protocol, roles), parts/ (model, kRPC reader), krpc/, domain/ (bodies, resources, kepler, orbit: elements and ground track), config/model.ts (layout model)
 src/core/       no React: api/ (keys, protocol), links/, cameras/, layout/ (LayoutStore, factory layout builtin.ts, migration, modules.ts, instruments.ts), lib/ (storage, events, polling),
                 services/ (GameSession, CommandService, CommandGate, TelemetryCache, PartsService, OpsClient, KeyboardControl…)
 src/app/        services.ts (createServices: the composition root), wiring.ts (startApp, reactions between services), hooks.ts, panel.tsx (definePreset), module.tsx (defineModule), sources.tsx (defineSource, WithValues), feature.ts (FeatureModule)
@@ -93,6 +94,7 @@ Keep logic in pure, tested modules (`shared/config/model.ts`, `shared/ops/roles.
   - A part is identified by its label: the name tag, or the title numbered `#1`, `#2` when titles repeat.
   - Name tags need the **KSPCommunityPartModules** or **kOS** mod, and the user has neither. Without one, kRPC throws on `Part.tag`; the reader catches that once and stops asking.
   - Kerbalism titles contain hidden rich text (`<size=1><color=#00000000>07</color></size>…`), which `cleanTitle()` strips.
+- **Maps:** FIDO's 3D orbit map and RETRO's ground track map share the orbit geometry (`shared/domain/orbit.ts`), the craft choices (`core/links/craftChoice.ts`), the check list (`ui/CheckList.tsx`) and the label placer (`ui/canvasLabels.ts`). The ground track map reads terrain heights and biomes through `SurfaceDirectory` (`CelestialBody.bedrockHeight` and `biomeAt` on a 3° grid, plus a finer close-up around the landing point) and keeps each body's grids in localStorage (`mc.terrain.<body>@<radius>`, `mc.biomes.<body>@<radius>`), keyed by radius so planet packs that reuse a stock name don't share a map.
 - **Difficulty:** EASY shows per-part levels; HARD shows totals only and turns off level sorting.
 - **Fault engine**
   - Runs inside the dev server and connects to kRPC itself as "Mission Control Fault Engine".
@@ -115,8 +117,10 @@ Everything above was tested against the mock, not KSP. Check these in a real fli
 3. Decoupler crossfeed event names ("Enable Crossfeed" / "Disable Crossfeed").
 4. Part-to-part transfers (`ResourceTransfer.start`).
 5. Kerbalism radiation and stress aren't exposed to kRPC, so SURGEON can't show them.
+6. The ground track map: `Vessel.flight().latitude/longitude` for craft far from the active one, how long the first map of a body takes (7,200 `bedrockHeight` and 7,200 `biomeAt` calls), and whether `WaypointManager.waypoints` lists both contract and player waypoints.
 
 ## Housekeeping
 
 - `npx tsx scripts/make-default-config.ts` resets `config/default-ui.json` to the factory layout and roles.
 - `docs/MISSION_OPS_PLAN.md` is the design record for roles, polls and failures (now implemented).
+- `docs/GROUND_TRACK_PLAN.md` is the design record for the ground track map (now implemented).
