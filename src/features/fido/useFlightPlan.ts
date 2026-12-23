@@ -2,9 +2,8 @@ import { useNamedTelemetry, useNumbers } from "../../app/hooks";
 import { K } from "../../core/api/keys";
 import { asNumber, type TelemetryValue } from "../../core/api/protocol";
 import { type BurnVector, type PlannedNode, muOf, stateAtUT } from "./maneuver";
-import { orbitOf } from "./orbit3d";
-import { onGround } from "./systemMap";
-import { useOrbit } from "./useOrbit";
+import { onGround, orbitOf } from "../../../shared/domain/orbit";
+import { useOrbit } from "../../app/useOrbit";
 
 /** The maneuver nodes Telemachus reports, earliest first, with their place in its list. */
 export function parseNodes(raw: TelemetryValue | undefined): (PlannedNode & { index: number })[] {

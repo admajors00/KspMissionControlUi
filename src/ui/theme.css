@@ -506,6 +506,10 @@ input[type="range"]:not([orient="vertical"]):disabled::-moz-range-thumb { backgr
 .edit-sep { flex: 1; }
 .chip { background: #000; border: 1px solid var(--amber-dim); color: var(--amber); border-radius: 12px; padding: 2px 10px; cursor: pointer; font-family: var(--tech); font-size: 11px; }
 .chip:hover { border-color: var(--amber); }
+.chip-row { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.check-list { max-height: 180px; overflow-y: auto; font-size: 15px; text-shadow: none; }
+.check-list > .chip-row { margin-top: 4px; }
+.check-row { display: flex; gap: 8px; align-items: baseline; cursor: pointer; }
 .panel.editing, .group.editing, .spacer.editing { outline: 2px dashed rgba(255,176,0,0.55); outline-offset: 3px; }
 .editing.selected { outline: 3px solid var(--amber) !important; box-shadow: 0 0 0 6px rgba(255,176,0,0.18); }
 .plate.grab { cursor: grab; }

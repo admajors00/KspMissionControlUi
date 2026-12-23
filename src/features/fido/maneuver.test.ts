@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type Elements, elementsAt, positionAt } from "./orbit3d";
+import { type Elements, elementsAt, positionAt } from "../../../shared/domain/orbit";
 import { afterBurn, apsides, cross, dot, elementsOf, muOf, norm, planLegs, relativeInclination, relativeNodes, stateAtUT, stateOf, timeToAnomaly, unit } from "./maneuver";
 
 const MU = 3.5316e12;

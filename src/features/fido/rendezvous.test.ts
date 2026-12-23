@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import type { Elements } from "./orbit3d";
+import type { Elements } from "../../../shared/domain/orbit";
 import { planLegs, stateAtUT } from "./maneuver";
 import { closestApproach, orbitAtTime, relativeVelocity } from "./rendezvous";
 

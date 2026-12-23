@@ -1,8 +1,9 @@
 /** Where the bodies and craft of the map are, seen from whichever body is at its centre, and the map's saved choices. */
 import type { OrbitState } from "../../../shared/domain/kepler";
 import type { Vec3 } from "../../ui/navballMath";
-import type { BodyInfo, CraftInfo } from "../../core/links/types";
-import { elementsAt, orbitPath, positionAt } from "./orbit3d";
+import { elementsAt, orbitPath, positionAt } from "../../../shared/domain/orbit";
+import { type SavedCraft, parseSavedCraft } from "../../core/links/craftChoice";
+import type { BodyInfo } from "../../core/links/types";
 
 const add = (a: Vec3, b: Vec3): Vec3 => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
 
@@ -61,14 +62,8 @@ export function spinAt(b: BodyInfo | undefined, ut: number): number | undefined 
   return (b.spin.angle + (b.rotation ? ((ut - b.spin.ut) / b.rotation) * 360 : 0)) % 360;
 }
 
-export const onGround = (situation: string) => /^(pre-?launch|landed|splash|standing by)/i.test(situation);
-
 // ---------- the operator's choices ----------
 
-export interface SavedCraft {
-  id: string;
-  name: string;
-}
 export interface MapPrefs {
   /** Body at the centre; "" follows the craft in use. */
   centre: string;
@@ -80,34 +75,10 @@ export interface MapPrefs {
 
 export function parseMapPrefs(raw: unknown): MapPrefs {
   const v = (raw ?? {}) as Partial<MapPrefs>;
-  const isCraft = (c: unknown): c is SavedCraft => typeof (c as SavedCraft | null)?.id === "string" && typeof (c as SavedCraft).name === "string";
   return {
     centre: typeof v.centre === "string" ? v.centre : "",
     bodies: v.bodies !== false,
     mine: v.mine !== false,
-    craft: Array.isArray(v.craft) ? v.craft.filter(isCraft).map(({ id, name }) => ({ id, name })) : [],
+    craft: parseSavedCraft(v.craft),
   };
-}
-
-/**
- * The chosen craft among those that exist now. Ids last only as long as the game runs, so a choice whose id is gone
- * (or now means another craft) is found again by name.
- */
-export function chosenCraft<C extends SavedCraft>(saved: readonly SavedCraft[], list: readonly C[]): C[] {
-  const exact = (s: SavedCraft) => list.find((c) => c.id === s.id && c.name === s.name);
-  const taken = new Set(saved.map(exact).filter((c) => c !== undefined));
-  for (const s of saved) {
-    if (exact(s)) continue;
-    const again = list.find((c) => c.name === s.name && !taken.has(c));
-    if (again) taken.add(again);
-  }
-  return list.filter((c) => taken.has(c));
-}
-
-/** Show or hide one craft, keeping the choices that aren't flying at the moment. */
-export function toggleCraft(saved: readonly SavedCraft[], list: readonly CraftInfo[], craft: CraftInfo): SavedCraft[] {
-  const now = chosenCraft(saved, list);
-  const next = now.includes(craft) ? now.filter((c) => c !== craft) : [...now, craft];
-  const absent = saved.filter((s) => !list.some((c) => c.name === s.name));
-  return [...next.map(({ id, name }) => ({ id, name })), ...absent];
 }

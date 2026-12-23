@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { type Basis, type Vec3, project } from "../../ui/navballMath";
-import { type GroundTrack, type OrbitMark, cameraBasis, isHidden, surfacePoint } from "./orbit3d";
+import type { GroundTrack } from "../../../shared/domain/orbit";
+import { type OrbitMark, cameraBasis, isHidden, surfacePoint } from "./orbit3d";
 
 const GREEN = "#33ff66";
 const AMBER = "#ffb000";

@@ -5,7 +5,7 @@
  */
 import { type OrbitState, meanAnomaly } from "../../../shared/domain/kepler";
 import type { Vec3 } from "../../ui/navballMath";
-import { type Elements, elementsAt } from "./orbit3d";
+import { type Elements, elementsAt } from "../../../shared/domain/orbit";
 
 const RAD = Math.PI / 180;
 
