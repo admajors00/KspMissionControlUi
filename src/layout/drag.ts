@@ -2,8 +2,7 @@ import type { DragEvent } from "react";
 import { cloneItem, type Dest, findItem, insertItem, type Item, moveItem, moveVertically, placeVertically, type TabDef } from "../../shared/config/model";
 import type { LayoutStore } from "../core/layout/LayoutStore";
 import { openSettings } from "./editorState";
-import { makeItem } from "./makeItem";
-import { panelType } from "./registry";
+import { makeItem, wantsSetup } from "./makeItem";
 
 const MIME_ITEM = "application/x-mc-item";
 const MIME_NEW = "application/x-mc-new";
@@ -49,7 +48,7 @@ function drop(layout: LayoutStore, e: DragEvent, place: Placement) {
   if (type) {
     const item = makeItem(type);
     layout.edit((t) => place.insert(t, item));
-    if (item.kind === "panel" && panelType(item.type)?.Settings) openSettings(item.id);
+    if (wantsSetup(item)) openSettings(item.id);
   } else if (id && (e.ctrlKey || e.altKey || e.metaKey)) {
     const f = findItem(layout.tabs(), id);
     if (f) layout.edit((t) => place.insert(t, cloneItem(f.item)));

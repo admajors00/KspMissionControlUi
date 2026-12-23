@@ -27,13 +27,6 @@ export function SwitchesSettings({ config: { switches }, setConfig }: SettingsPr
           </option>
         ))}
       </datalist>
-      <datalist id="sw-state-keys">
-        {api.filter((a) => !a.isAction).map((a) => (
-          <option key={a.apistring} value={a.apistring}>
-            {a.name}
-          </option>
-        ))}
-      </datalist>
       {switches.length === 0 && <div className="dim" style={{ fontSize: 12 }}>NO SWITCHES. ADD ONE BELOW.</div>}
       {switches.map((s, i) => (
         <SwitchEditor key={s.id} sw={s} onChange={(p) => patch(i, p)} onUp={() => move(i, -1)} onDown={() => move(i, 1)} onDelete={() => save(switches.filter((_, j) => j !== i))} first={i === 0} last={i === switches.length - 1} />

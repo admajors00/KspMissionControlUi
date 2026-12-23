@@ -6,8 +6,10 @@ import type { Item, PanelItem } from "../shared/config/model";
 import { ServicesProvider } from "../src/app/ServicesProvider";
 import type { Services } from "../src/app/services";
 import { DEFAULT_CONFIG } from "../src/core/layout/defaults";
-import { Gates } from "../src/layout/gates";
-import { PANEL_TYPES, titleOf } from "../src/layout/registry";
+import { ModuleStack } from "../src/layout/modules/ModuleStack";
+import { PanelContents } from "../src/layout/PanelContents";
+import { ModuleListEditor } from "../src/layout/modules/ModuleListEditor";
+import { MODULE_TYPES, PANEL_TYPES, titleOf } from "../src/layout/registry";
 import { TabView } from "../src/layout/TabView";
 import { fakeServices, joinHub } from "./fakes";
 
@@ -35,25 +37,56 @@ describe("panel registry", () => {
   });
 
   it.each([...PANEL_TYPES.values()].map((d) => [d.type, d] as const))("draws %s", (type, def) => {
-    const configs = [def.defaultConfig?.(), undefined, { fields: "nonsense", board: 7, feed: null, switches: {}, text: 3 }];
+    const configs = [undefined, { fields: "nonsense", board: 7, feed: null, switches: {}, text: 3, kind: 4 }, { modules: "nonsense" }, { modules: [{ kind: "list" }] }];
     for (const config of configs) {
       const item: PanelItem = { kind: "panel", id: "x", type, span: def.span, config };
-      const { Render, Settings } = def;
-      const panel = (
-        <Gates requires={def.requires}>
-          <Render item={item} />
-        </Gates>
-      );
+      const panel = <PanelContents item={item} />;
       const solo = draw(panel);
       const joined = draw(panel, joinHub);
-      if (def.requires) expect(solo).not.toBe(joined);
-      if (Settings) expect(draw(<Settings item={item} setConfig={() => {}} />, joinHub)).not.toBe("");
+      expect(solo).not.toContain("FAILED");
+      // a panel of ops-hub or SimSup modules shows why it's missing until the page joins the hub
+      if (def.modulesOf(item).some((m) => MODULE_TYPES.get(m.kind)?.requires)) expect(solo).not.toBe(joined);
       expect(titleOf(item)).not.toBe("");
     }
+  });
+
+  it("draws a panel of no modules, and one of a module type it doesn't know", () => {
+    expect(draw(<ModuleStack modules={[]} itemId="x" />)).toContain("EMPTY PANEL");
+    expect(draw(<ModuleStack modules={[{ id: "m0", kind: "from-the-future" }]} itemId="x" />)).toContain("UNKNOWN MODULE");
+    expect(draw(<PanelContents item={{ kind: "panel", id: "x", type: "from-the-future", span: 4 }} />)).toContain("UNKNOWN PANEL TYPE");
   });
 
   it.each(DEFAULT_CONFIG.tabs.map((t) => [t.name, t] as const))("draws the %s tab", (_name, tab) => {
     expect(draw(<TabView tab={tab} />)).toContain(`data-tab="${tab.id}"`);
     expect(draw(<TabView tab={tab} />, joinHub)).toContain(`data-tab="${tab.id}"`);
+  });
+});
+
+describe("module registry", () => {
+  const odd = { items: "nonsense", options: 7, any: {}, when: "x", text: 3, feed: null, kind: 9, switches: {} };
+
+  it.each([...MODULE_TYPES.values()].map((d) => [d.kind, d] as const))("draws %s", (kind, def) => {
+    for (const config of [def.defaultConfig?.(), undefined, odd]) {
+      const module = { id: "m0", kind, ...(config ? { config } : {}) };
+      const stack = <ModuleStack modules={[module]} itemId="x" />;
+      const solo = draw(stack);
+      expect(solo).not.toContain("FAILED");
+      if (def.requires) expect(solo).not.toBe(draw(stack, joinHub));
+      if (def.Settings) expect(draw(<def.Settings module={module} itemId="x" setConfig={() => {}} />, joinHub)).not.toBe("");
+    }
+  });
+
+  it("lists a panel's modules in its settings, with every module type to add", () => {
+    const html = draw(<ModuleListEditor modules={[{ id: "m0", kind: "readouts", title: "HEAD" }]} itemId="x" onChange={() => {}} />);
+    expect(html).toContain("HEAD");
+    expect(html).toContain("ADD MODULE");
+    for (const d of MODULE_TYPES.values()) expect(html).toContain(`value="${d.kind}"`);
+  });
+
+  it("every preset uses only module types that exist", () => {
+    for (const def of PANEL_TYPES.values()) {
+      const mods = def.modulesOf?.({ kind: "panel", id: "x", type: def.type, span: 4 }) ?? [];
+      expect(mods.filter((m) => !MODULE_TYPES.has(m.kind)).map((m) => `${def.type}: ${m.kind}`)).toEqual([]);
+    }
   });
 });

@@ -509,9 +509,12 @@ input[type="range"]:not([orient="vertical"]):disabled::-moz-range-thumb { backgr
 .panel.editing, .group.editing, .spacer.editing { outline: 2px dashed rgba(255,176,0,0.55); outline-offset: 3px; }
 .editing.selected { outline: 3px solid var(--amber) !important; box-shadow: 0 0 0 6px rgba(255,176,0,0.18); }
 .plate.grab { cursor: grab; }
+/* in edit mode the nameplate moves left, clear of the tools on the right edge */
+.panel.editing > .plate, .group.framed.editing > .plate { left: 14px; transform: translateY(-50%); max-width: calc(100% - 200px); min-width: 60px; }
 .plate.grab:active { cursor: grabbing; }
+/* Edit tools lie over the frame edge (like the nameplate) and take no room, so items keep their size in edit mode. */
 .panel-tools {
-  position: absolute; top: 16px; right: 8px; z-index: 6; display: flex; gap: 3px; align-items: center;
+  position: absolute; top: 0; right: 10px; transform: translateY(-50%); z-index: 6; display: flex; gap: 3px; align-items: center;
   background: rgba(0,0,0,0.85); border: 1px solid var(--amber-dim); border-radius: 4px; padding: 2px 4px;
 }
 .panel-tools button { background: none; border: 1px solid transparent; color: var(--amber); cursor: pointer; font-size: 13px; padding: 0 5px; line-height: 20px; border-radius: 3px; }
@@ -519,7 +522,6 @@ input[type="range"]:not([orient="vertical"]):disabled::-moz-range-thumb { backgr
 .panel-tools button:disabled { opacity: 0.3; cursor: default; }
 .panel-tools button.x { color: var(--red); }
 .panel-tools .span-readout { font-family: var(--seg); font-size: 11px; color: var(--amber); min-width: 2ch; text-align: center; padding: 0 3px; }
-.grid-editing .panel.editing > .panel-body { padding-top: 30px; }
 
 /* fixed-height items scroll inside */
 .panel.fixed-height { display: flex; flex-direction: column; }
@@ -544,11 +546,15 @@ input[type="range"]:not([orient="vertical"]):disabled::-moz-range-thumb { backgr
 /* stacks: items one above the other, full width of the stack, same gap as the grid */
 .stack { position: relative; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .stack > * { min-width: 0; }
-.stack.editing { outline: 1px dashed rgba(120,200,255,0.55) !important; outline-offset: 5px; padding-top: 24px; }
+.stack.editing { outline: 1px dashed rgba(120,200,255,0.55) !important; outline-offset: 5px; }
 .stack.editing.selected { outline: 3px solid var(--amber) !important; }
-.stack > .panel-tools { top: -4px; right: 4px; }
-.stack.editing { padding-top: 30px; }
-.stack-label { position: absolute; top: 2px; left: 2px; font-family: var(--tech); font-size: 11px; letter-spacing: 1px; color: #8fc8ef; cursor: grab; }
+.stack-label {
+  font-family: var(--tech); font-size: 11px; letter-spacing: 1px; color: #8fc8ef; cursor: grab;
+  background: rgba(0,0,0,0.85); border: 1px solid rgba(120,200,255,0.55); border-radius: 4px; padding: 3px 6px; white-space: nowrap;
+}
+/* a stack's or unframed group's label and tools, inside its bottom-right corner (an edge would reach into the next row) */
+.container-bar { position: absolute; right: 22px; bottom: 4px; z-index: 6; display: flex; gap: 6px; align-items: center; }
+.container-bar > .panel-tools, .container-bar > .plate { position: static; transform: none; }
 .drop-tail {
   min-height: 64px; border: 2px dashed rgba(255,176,0,0.4); border-radius: 6px; background: rgba(255,176,0,0.03);
   color: var(--amber); font-family: var(--tech); font-size: 12px; letter-spacing: 1px; cursor: pointer;
@@ -564,7 +570,6 @@ input[type="range"]:not([orient="vertical"]):disabled::-moz-range-thumb { backgr
 /* groups: their own 12-column grid, optionally framed */
 .group { position: relative; min-height: 40px; }
 .group.framed { border: 2px solid #000; border-radius: 8px; padding: 26px 10px 10px; background: rgba(0,0,0,0.22); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.05); }
-.group.editing:not(.framed) { padding: 26px 10px 10px; }
 .group-plate { background: linear-gradient(#8f9a7a, #6c7558); }
 .group-grid { min-height: 30px; border-radius: 6px; }
 .group-grid.drop-into { outline: 3px solid var(--amber); outline-offset: 2px; background: rgba(255,176,0,0.06); }
@@ -832,3 +837,77 @@ input[type="range"]:not([orient="vertical"]):disabled::-moz-range-thumb { backgr
 .ls-cell .name { color: var(--amber); font-size: 12px; letter-spacing: 1px; }
 .ls-cell .big { font-size: 20px; }
 .ls-cell.low { border-color: var(--red); color: var(--red); }
+
+/* ---------- panel modules (layout/modules) ---------- */
+/* A module adds no box of its own: its parts sit in the panel body exactly as a hand-written panel's would. */
+.module { display: contents; }
+.module-title { margin: 6px 0 0; font-family: var(--stencil); letter-spacing: 2px; color: var(--plate); text-shadow: none; }
+.mod-fieldset { border: 1px solid #000; border-radius: 4px; padding: 6px 8px 8px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.mod-fieldset > legend { font-family: var(--stencil); letter-spacing: 2px; color: var(--plate); padding: 0 4px; }
+.mod-list { display: flex; flex-direction: column; gap: 4px; }
+.mod-row { background: rgba(0,0,0,0.25); border: 1px solid #000; border-radius: 4px; padding: 4px; }
+.mod-main { display: grid; grid-template-columns: 44px minmax(120px, 1fr) 1.4fr 58px; gap: 6px; align-items: center; }
+.mod-kind { font-family: var(--tech); font-size: 11px; letter-spacing: 1px; color: var(--amber); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mod-main input, .mod-add select { background: #0a0c0b; border: 1px solid #000; color: var(--phosphor); font-family: var(--tech); padding: 3px 5px; min-width: 0; }
+.fe-actions button:disabled { opacity: 0.3; cursor: default; }
+.mod-settings { padding: 8px 4px 4px 50px; display: flex; flex-direction: column; gap: 8px; }
+.mod-add { display: flex; gap: 6px; align-items: stretch; flex-wrap: wrap; }
+.mod-add select { flex: 1 1 220px; }
+.mod-hint { font-size: 11px; margin: 0; }
+.mod-reset { justify-content: flex-end; }
+.mod-reset > * { flex: 0 0 auto; }
+.dial { display: flex; flex-direction: column; align-items: center; min-width: 110px; }
+.dial svg { width: 100%; max-width: 180px; }
+.dial-scale { fill: none; stroke: var(--phosphor-dim); stroke-width: 2; }
+.dial-red { fill: none; stroke: var(--red); stroke-width: 4; }
+.dial-tick { stroke: var(--phosphor-dim); stroke-width: 1.2; }
+.dial-needle { stroke: var(--amber); stroke-width: 2.2; stroke-linecap: round; filter: drop-shadow(0 0 2px var(--amber)); }
+.dial-hub { fill: #1b1e20; stroke: var(--amber); stroke-width: 1; }
+.dial-value { fill: var(--phosphor); font-family: var(--mono); font-size: 11px; text-anchor: middle; }
+.dial-label { font-family: var(--tech); font-size: 10px; letter-spacing: 1px; color: #9aa39e; }
+/* instruments */
+.gauge-grid { display: grid; gap: 6px; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); column-gap: 32px; }
+.btn-grid.cols { grid-template-columns: repeat(var(--cols), 1fr); }
+.row.justify-center { justify-content: center; }
+.row.justify-around { justify-content: space-around; }
+.text-hint { margin: 0; font-size: 11px; }
+.text-center { text-align: center; }
+/* instrument settings (features/instruments/ItemTable) */
+.item-table { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.item-table .field-editor { max-height: 44vh; }
+.it-main { display: grid; grid-template-columns: 44px repeat(var(--cols), minmax(0, 1fr)) 58px; gap: 6px; align-items: center; }
+.it-head span { font-family: var(--tech); font-size: 10px; letter-spacing: 1px; color: #9aa39e; }
+.it-cell { min-width: 0; display: flex; }
+.it-cell > * { flex: 1; min-width: 0; }
+.it-cell > input[type="checkbox"] { flex: 0 0 auto; }
+.it-main input, .it-main select, .cond-row input, .cond-row select, .mod-settings textarea, .mod-opts input, .mod-opts select {
+  background: #0a0c0b; border: 1px solid #000; color: var(--phosphor); font-family: var(--tech); padding: 3px 5px; min-width: 0;
+}
+.it-main input.invalid { box-shadow: 0 0 0 1px var(--red); }
+.fe-more label.it-wide { flex: 1 1 100%; }
+.it-add { flex-wrap: wrap; }
+.it-add > * { flex: 0 0 auto; }
+.cond-list { display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.cond-row { display: grid; grid-template-columns: 1.4fr 0.8fr 1fr 24px; gap: 4px; width: 100%; }
+.cond-row button.x { background: #1b1e20; border: 1px solid #000; color: var(--red); cursor: pointer; border-radius: 3px; }
+.mod-opts { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: flex-end; }
+.mod-opts label { display: flex; flex-direction: column; gap: 2px; font-family: var(--tech); font-size: 10px; letter-spacing: 1px; color: #9aa39e; min-width: 120px; }
+.mod-opts label.check { flex-direction: row; align-items: center; gap: 6px; }
+.mod-opts label.wide { flex: 1 1 100%; }
+.signal-line { font-family: var(--mono); font-size: 16px; }
+.navball-wrap, .instrument-center { display: grid; place-items: center; }
+/* data-link picker (widgets/KeyPicker) */
+.key-picker { display: flex; min-width: 0; flex: 1; }
+.key-picker > input { flex: 1; min-width: 0; border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.kp-open { flex: 0 0 auto; background: #1b1e20; border: 1px solid #000; border-left: none; color: var(--amber); cursor: pointer; padding: 0 6px; font-size: 12px; }
+.kp-open[aria-expanded="true"] { background: #2a2e31; }
+.kp-menu { position: fixed; z-index: 1000; display: flex; flex-direction: column; min-height: 120px; background: #0d100f; border: 1px solid var(--amber); border-radius: 4px; box-shadow: 0 8px 24px rgba(0,0,0,0.8); }
+.kp-search { margin: 6px; background: #0a0c0b; border: 1px solid #000; color: var(--phosphor); font-family: var(--tech); padding: 4px 6px; }
+.kp-search:focus { outline: 1px solid var(--amber); }
+.kp-list { overflow: auto; padding: 0 4px 6px; }
+.kp-group { position: sticky; top: 0; background: #0d100f; font-family: var(--stencil); font-size: 10px; letter-spacing: 2px; color: var(--plate); padding: 6px 4px 2px; }
+.kp-item { display: flex; width: 100%; justify-content: space-between; gap: 12px; background: none; border: none; text-align: left; cursor: pointer; padding: 3px 6px; font-family: var(--tech); font-size: 11px; color: var(--phosphor); }
+.kp-item.active { background: rgba(255, 176, 0, 0.15); }
+.kp-item.current .kp-label::before { content: "● "; color: var(--amber); }
+.kp-key { color: var(--phosphor-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.kp-label { white-space: nowrap; }

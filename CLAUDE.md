@@ -41,12 +41,13 @@ Three independent links, all from the **browser** to the game PC:
 
 ```
 shared/         used by browser and server: ops/ (protocol, roles), parts/ (model, kRPC reader), krpc/, domain/ (bodies, resources), config/model.ts (layout model)
-src/core/       no React: api/ (keys, protocol), links/, cameras/, layout/ (LayoutStore, factory layout builtin.ts, migration), lib/ (storage, events, polling),
+src/core/       no React: api/ (keys, protocol), links/, cameras/, layout/ (LayoutStore, factory layout builtin.ts, migration, modules.ts, instruments.ts), lib/ (storage, events, polling),
                 services/ (GameSession, CommandService, CommandGate, TelemetryCache, PartsService, OpsClient, KeyboardControl…)
-src/app/        services.ts (createServices: the composition root), wiring.ts (startApp, reactions between services), hooks.ts, panel.tsx (definePanel), feature.ts (FeatureModule)
+src/app/        services.ts (createServices: the composition root), wiring.ts (startApp, reactions between services), hooks.ts, panel.tsx (definePreset), module.tsx (defineModule), sources.tsx (defineSource, WithValues), feature.ts (FeatureModule)
 src/ui/         plain components: props in, no services. src/widgets/: components that read services (charts, system toggles, event log)
-src/features/   one folder per feature: index.ts (its FeatureModule), one file per panel, its pure logic and tests. index.ts lists them all
-src/layout/     panel registry (from the features), TabView (drag/drop/resize), editor/ (edit bar + dialogs)
+src/features/   one folder per feature: index.ts (its FeatureModule: modules, presets, sources), a file per widget, its pure logic and tests. index.ts lists them all.
+                instruments/ holds the general-purpose modules (readouts, list, chart, gauges, dial, lamps, switches, buttons, rotary, fader, text) and their ItemTable editor
+src/layout/     panel / module / source registries (from the features), TabView (drag/drop/resize), PanelContents, modules/ (ModuleStack, ModuleListEditor), editor/ (edit bar + dialogs)
 src/shell/      App, top bar, tab bar, status bar, LINK / craft / join dialogs, shortcuts
 server/ops/     OpsHub (WebSocket /__ops: transport only), handlers/ (one entry per message, with its guard), GameConnection, Mission (pure state)
 server/fault/   fault engine: Scenario registry, scenarios/*, GameActions port, KrpcGame adapter (its own kRPC connection)
@@ -61,7 +62,9 @@ Imports only go down: `shared ← core ← app ← widgets ← features ← layo
 never import each other**, and `server` never imports `src`. `test/architecture.test.ts` enforces this; fix the import, don't add an exception.
 
 The owner asked for **SOLID** design, so extend by adding, not editing:
-- **Panel:** a file in `src/features/<x>/` with `definePanel`, listed in that feature's `index.ts`. Give it `parseConfig` if it has settings and `requires` if it needs the hub or SimSup. Never rename a saved panel `type`.
+- **Module:** `defineModule` in a feature's `index.ts` (its component in its own file). Give it `parseConfig` and `Settings` if it has settings and `requires` if it needs the hub or SimSup. Never rename a saved `kind`.
+- **Panel type (preset):** `definePreset` with the modules a new panel starts with, built with the helpers in `core/layout/instruments.ts` (never import the instruments feature). Never rename a saved panel `type`.
+- **Computed value for modules:** a `defineSource` in the feature, read as `@<source>.<field>` by any module.
 - **Feature:** a folder exporting a `FeatureModule`, plus a line in `src/features/index.ts`. It can add panels, a LINK dialog section, auto links, keyboard schemes and background work. State of its own goes in `defineService`.
 - **Keyboard scheme:** a `ControlScheme` class (see `rover/DriveControl.ts`). **Game link:** a `RoutableLink`, a provider in `providers.ts`, a line in `createServices`.
 - **Ops message:** its type in `shared/ops/protocol.ts` and an entry in `server/ops/handlers/`. **Fault scenario:** one `register(...)` in `server/fault/registry.ts`.
@@ -76,7 +79,12 @@ Keep logic in pure, tested modules (`shared/config/model.ts`, `shared/ops/roles.
   - **Only the game PC** may save the default (`PUT /__config/default` checks `isLocalAddress`). Vite doesn't watch `config/`, so saving doesn't reload everyone's page.
   - Above/below placement uses **stacks**: groups with `layout: "stack"` (unframed, one column). `editTabs` runs `normalizeStacks` after every edit, which dissolves 1-item stacks and flattens nested ones.
   - Item ids must be unique across tabs. Factory ids are the old panel titles; a second copy gets a `<tab>:` prefix.
-- **Panels inside the grid:** the layout draws the frame, plate and tools (`PanelFrame`). A feature's panel renders only its contents.
+- **Panels inside the grid:** the layout draws the frame, plate and tools (`PanelFrame`). A module renders only its contents, inside a `display: contents` wrapper, so presets look exactly like the old hand-written panels.
+- **Panels are lists of modules** (design record: `docs/MODULAR_PANELS_PLAN.md`)
+  - A panel draws `config.modules` when it has one; otherwise its preset builds the list from the rest of its saved config. So `default-ui.json` and old layouts need no migration, and old settings (data `fields`, camera `feed`, switchboard `kind`, note `text`, `switches`, 3D map settings) carry over.
+  - The settings dialog saves `config.modules` only when the list changed; RESET MODULES TO PRESET removes it again.
+  - Per-copy state (map view, camera feed) is keyed with `copyKey(ctx)`: the first module keeps the panel id, so saved state survives.
+  - Each module draws behind its own `Gates` and an error boundary.
 - **Roles are data**
   - The role table lives in `config/default-ui.json` and is owned by the hub. Edits are accepted only from the game PC (the `hello.local` flag).
   - Permissions: `command`, `lead`, `vote`, `simsup`, `hidden`, `boards[]`. Role **ids** never change; names do.

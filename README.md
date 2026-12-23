@@ -12,7 +12,7 @@ A web-based Mission Control for Kerbal Space Program. Each player sits at their 
 - **Several craft at once:** each browser can follow and fly its own craft, including driving rovers.
 - **Mission operations:** roles, Go/No-Go polls, flight rules, a shared mission log, per-part switchboards, and SimSup-injected failures for the team to diagnose.
 - **Live camera feeds** from Hullcam VDS cameras.
-- **Editable layout:** add, move, resize and group panels on any tab; build your own command switches.
+- **Editable layout:** add, move, resize and group panels on any tab. Every panel is built from modules (readouts, charts, gauges, dials, lamps, switches, maps, cameras…) whose labels and data you can change, or start from an empty panel.
 
 ## Screenshots
 

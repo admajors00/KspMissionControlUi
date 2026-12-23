@@ -102,11 +102,21 @@ Click **LAYOUT** in the top bar. Every tab, panel and role can be changed; nothi
 
 **Tabs.** **+ TAB** (end of the tab bar) adds one. Drag tabs to reorder them. **✎** (or a double-click) opens a tab's settings: name, subtitle, which roles see it (SIMSUP is visible only to SIMSUP by default), duplicate, delete.
 
-**Panels.** **+ PANEL** opens the palette of every panel, by category. That includes the navball, map (orbit plot), 3D orbit map, keyboard flying, maneuver planner, switchboards, rover drive and mission ops panels, which can now go on any tab. Click a panel to add it, or drag it onto the console. On each panel:
+**Panels.** **+ PANEL** opens the palette of every panel, by category. That includes the navball, map (orbit plot), 3D orbit map, keyboard flying, maneuver planner, switchboards, rover drive and mission ops panels, which can go on any tab, and **EMPTY PANEL**, to build your own. Click a panel to add it, or drag it onto the console. On each panel:
 - drag the nameplate to move it: onto another panel's **left or right side** to put it beside that panel, its **top or bottom edge** to put it **above or below**, into a group, or onto a **tab** to send it there. Hold Ctrl to copy instead of move.
 - panels placed above or below each other form a **stack**: a column as wide as the panel you dropped on, so several short panels can sit beside a tall one. Drag the stack's right edge (or **⠿ STACK**) to resize or move the whole column. A stack with one panel left disappears on its own. A group's ⚙ can also switch it between side by side and stacked.
 - drag the **right edge** for width (1–12 columns) and the **bottom edge** for height. Double-click the bottom edge to go back to automatic height.
-- **⚙** opens its settings: title, size, hazard stripe, and what's inside (data fields, switchboard kind, switches, note text). **⧉** duplicates it. **⇄** moves or copies it to another tab, or to a new one. **✕** deletes it.
+- **⚙** opens its settings: title, size, hazard stripe, and its **modules** (below). **⧉** duplicates it. **⇄** moves or copies it to another tab, or to a new one. **✕** deletes it.
+
+**Modules: what's inside a panel.** Every panel is a list of modules, one above the other, and the panels in the palette are presets: they start with the modules the station had, and look the same. In a panel's ⚙ settings, under **MODULES**:
+- **▲ ▼** reorder modules, **✕** removes one, and the text box gives it a heading (like ACTION GROUPS on VEHICLE SYSTEMS).
+- **⚙** on a module opens its settings: for readouts, list rows, gauges, dials, charts and lamps, a table of items, each with its **data link**, label, format and unit, and more under its own ⚙ (tone, red limits, chart colour, conditions). A panel of one module opens its settings straight away.
+- **+ ADD MODULE** adds any module: **readouts** (seven-segment), **list screen**, **strip chart**, **bar gauges**, **dials**, **warning lamps**, **master alarm**, **system switches**, **command buttons**, **guarded switches**, **rotary selector**, **fader**, **text** (note, hint, alert), and every station's own parts: camera, navball, 3D orbit map, orbit plot, maneuver planner, target picker, throttle lever, switchboard, command switches, mission ops and more.
+- **RESET MODULES TO PRESET** puts the preset's modules back.
+
+A **data link** is any Telemachus key or a value Mission Control works out, starting with **@**: `@target.closest` (closest approach), `@target.relX` (relative velocity), `@orbit.atmo` (top of the atmosphere), `@link.signal`, `@link.lost` and more. A unit or a text can show values too: `/ {v.crewCapacity:num0}`, `BELOW ATMOSPHERE ({@orbit.atmo:dist})`. Limits (red below / above, full scale) take a number or a key. Lamps, the master alarm, buttons and texts take **conditions**: a key that is true, false, above, below or equal to a number, a word or another key. Strip charts draw a Telemachus key's history, so they can't chart @ values.
+
+Every data-link box (table rows, limits, conditions, rotary and fader keys, a switch's status lamp) has a **▾** button that opens the list of data links: computed @ values first, then the console's keys, then the rest of the live `a.api` catalog when linked. Type in its search box to narrow it by key or name; arrow keys and Enter pick, Esc closes the list. You can still type any key straight into the box.
 
 **Spacers and groups.** **+ SPACER** adds an empty, resizable block, which is invisible when you're not editing. **+ GROUP** adds a framed container with its own 12-column grid. Click panels to select them (Shift-click for more) and **GROUP SELECTED** wraps them. A group moves, copies (⧉, ⇄, Ctrl-drag) and deletes with everything in it. **UNGROUP** dissolves it.
 

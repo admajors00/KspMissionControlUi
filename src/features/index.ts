@@ -2,15 +2,14 @@ import type { FeatureModule } from "../app/feature";
 import { booster } from "./booster";
 import { camera } from "./camera";
 import { capcom } from "./capcom";
-import { data } from "./data";
 import { eecom } from "./eecom";
 import { fido } from "./fido";
 import { flight } from "./flight";
 import { guido } from "./guido";
 import { inco } from "./inco";
+import { instruments } from "./instruments";
 import { krpc } from "./krpc";
 import { missionOps } from "./mission-ops";
-import { note } from "./note";
 import { retro } from "./retro";
 import { rover } from "./rover";
 import { simsup } from "./simsup";
@@ -24,10 +23,9 @@ import { switches } from "./switches";
  */
 export const FEATURES: readonly FeatureModule[] = [
   krpc,
-  data,
+  instruments,
   camera,
   switches,
-  note,
   flight,
   capcom,
   booster,
