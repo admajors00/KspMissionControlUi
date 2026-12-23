@@ -86,19 +86,23 @@ export interface TrackPoint {
 }
 export interface GroundTrack {
   points: TrackPoint[];
-  /** The track ends because the craft meets the surface (at sea level, ignoring drag). */
+  /** The track ends because the craft meets the surface (ignoring drag); its last point is where. */
   impact: boolean;
 }
+
+/** Height of the surface (metres above sea level; the sea counts as 0) at a point. */
+export type HeightAt = (lat: number, lon: number) => number;
 
 /**
  * The path the craft will draw on the turning surface over the next `orbits` laps, if it just coasts. It stops at the
  * surface, on the way out of an escape trajectory, and after two turns of the body (past that it's only a tangle).
+ * The surface is at sea level unless `heightAt` says how high the ground is.
  */
 export function groundTrack(
   o: Elements,
-  opts: { orbits: number; craftLon: number; bodyRadius: number; rotation: number; motion: number },
+  opts: { orbits: number; craftLon: number; bodyRadius: number; rotation: number; motion: number; heightAt?: HeightAt },
 ): GroundTrack {
-  const { orbits, craftLon, bodyRadius, rotation, motion } = opts;
+  const { orbits, craftLon, bodyRadius, rotation, motion, heightAt } = opts;
   const STEP = 2; // degrees of true anomaly
   const MAX_TURN = 4; // degrees the body may turn between points
   const spinRate = 360 / rotation;
@@ -109,8 +113,26 @@ export function groundTrack(
   const start = o.ecc >= 1 ? wrap180(o.ta) : o.ta;
   const timeAt = (ta: number) => (meanAnomaly(o.ecc, ta) - (o.ecc >= 1 ? meanAnomaly(o.ecc, start) : m0)) / motion;
 
+  const pointAt = (at: number): TrackPoint => {
+    const t = timeAt(at);
+    const p = positionAt(o, at);
+    return { lat: latOf(p), lon: wrap180(lonOf(p) - spin - t * spinRate), t, lap: Math.min(orbits - 1, Math.floor((at - start) / 360)) };
+  };
+  /** How far above the ground the craft is there (m). */
+  const clearance = (at: number, pt: TrackPoint) => radiusAt(o, at) - bodyRadius - (heightAt ? heightAt(pt.lat, pt.lon) : 0);
+  /** Where between two points the craft meets the ground, by halving the gap. */
+  const landing = (above: number, below: number): TrackPoint => {
+    for (let i = 0; i < 20; i++) {
+      const mid = (above + below) / 2;
+      if (clearance(mid, pointAt(mid)) > 0) above = mid;
+      else below = mid;
+    }
+    return pointAt(below);
+  };
+
   const points: TrackPoint[] = [];
   const end = start + orbits * 360;
+  let before = start; // true anomaly of the last point
   let prev = start;
   for (let ta = start; ; ta = Math.min(end, ta + STEP)) {
     if (ta >= asymptote) break;
@@ -118,12 +140,12 @@ export function groundTrack(
     const parts = Math.max(1, Math.min(60, Math.ceil(turned / MAX_TURN)));
     for (let k = 1; k <= parts; k++) {
       const at = prev + ((ta - prev) * k) / parts;
-      const t = timeAt(at);
+      const pt = pointAt(at);
       const r = radiusAt(o, at);
-      if (points.length && r <= bodyRadius) return { points, impact: true };
-      if (t * spinRate > 720 || (o.ecc >= 1 && at > 0 && r > far)) return { points, impact: false };
-      const p = positionAt(o, at);
-      points.push({ lat: latOf(p), lon: wrap180(lonOf(p) - spin - t * spinRate), t, lap: Math.min(orbits - 1, Math.floor((at - start) / 360)) });
+      if (points.length && clearance(at, pt) <= 0) return { points: [...points, landing(before, at)], impact: true };
+      if (pt.t * spinRate > 720 || (o.ecc >= 1 && at > 0 && r > far)) return { points, impact: false };
+      points.push(pt);
+      before = at;
     }
     if (ta >= end) break;
     prev = ta;

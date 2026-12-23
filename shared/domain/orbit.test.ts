@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { meanAnomaly, trueAnomaly } from "./kepler";
 import { type Elements, groundTrack, meanMotion, onGround, orbitOf, orbitPath, positionAt, radiusAt, spinOf } from "./orbit";
 
 const R = 600000;
@@ -8,6 +9,8 @@ const RAD = Math.PI / 180;
 const orbit = (o: Partial<Elements> = {}): Elements => ({ sma: 700000, ecc: 0, inc: 0, lan: 0, argPe: 0, ta: 0, ...o });
 const speed = (o: Elements) => Math.sqrt(MU * (2 / radiusAt(o, o.ta) - 1 / o.sma));
 const track = (o: Elements, craftLon = 0, orbits = 1, rotation = DAY) => groundTrack(o, { orbits, craftLon, bodyRadius: R, rotation, motion: meanMotion(o, speed(o))! });
+/** Where the craft is on its orbit `t` seconds from now. */
+const trueAnomalyAtTime = (o: Elements, t: number) => trueAnomaly(o.ecc, meanAnomaly(o.ecc, o.ta) + t * meanMotion(o, speed(o))!);
 const hyperbola = orbit({ sma: -1e6, ecc: 1.7, inc: 30 });
 
 describe("orbit geometry", () => {
@@ -83,6 +86,26 @@ describe("ground track", () => {
     expect(impact).toBe(true);
     expect(points[points.length - 1].t).toBeGreaterThan(0);
     expect(points[points.length - 1].lap).toBe(0);
+  });
+  it("ends on the point where the orbit meets sea level", () => {
+    const o = orbit({ sma: 500000, ecc: 0.4, inc: 5, ta: 170 });
+    const { points } = track(o);
+    const last = points[points.length - 1];
+    const prev = points[points.length - 2];
+    expect(last.t).toBeGreaterThan(prev.t);
+    const ta = trueAnomalyAtTime(o, last.t);
+    expect(radiusAt(o, ta)).toBeCloseTo(R, -1);
+  });
+  it("comes down sooner on high ground", () => {
+    const o = orbit({ sma: 500000, ecc: 0.4, inc: 5, ta: 170 });
+    const flat = track(o).points.at(-1)!;
+    const motion = meanMotion(o, speed(o))!;
+    const hills = groundTrack(o, { orbits: 1, craftLon: 0, bodyRadius: R, rotation: DAY, motion, heightAt: () => 5000 });
+    expect(hills.impact).toBe(true);
+    expect(hills.points.at(-1)!.t).toBeLessThan(flat.t);
+    expect(radiusAt(o, trueAnomalyAtTime(o, hills.points.at(-1)!.t))).toBeCloseTo(R + 5000, -1);
+    // terrain that never rises high enough changes nothing
+    expect(groundTrack(o, { orbits: 1, craftLon: 0, bodyRadius: R, rotation: DAY, motion, heightAt: () => 0 })).toEqual(track(o));
   });
   it("stays finite on escape trajectories and very slow orbits", () => {
     for (const o of [hyperbola, { ...hyperbola, ta: 330 }, orbit({ sma: 5e7, ecc: 0.95 })]) {
