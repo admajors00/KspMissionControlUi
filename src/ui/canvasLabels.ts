@@ -22,8 +22,9 @@ export interface TakenSpot {
 /**
  * Write the labels, the important ones first, each beside its mark (right or left, above or below) where it lands on
  * no other, or left out. With `width`, a label that would run off either side is moved to the other side instead.
+ * With `outline`, each is edged in that colour first, to read on a busy background.
  */
-export function writeLabels(g: CanvasRenderingContext2D, labels: CanvasLabel[], taken: TakenSpot[], width = Infinity): void {
+export function writeLabels(g: CanvasRenderingContext2D, labels: CanvasLabel[], taken: TakenSpot[], width = Infinity, outline?: string): void {
   const used = [...taken];
   for (const l of [...labels].sort((a, b) => b.priority - a.priority)) {
     const w = g.measureText(l.text).width;
@@ -35,6 +36,11 @@ export function writeLabels(g: CanvasRenderingContext2D, labels: CanvasLabel[], 
     if (!spot) continue;
     used.push({ x: spot[0], y: spot[1], w });
     g.globalAlpha = l.alpha;
+    if (outline) {
+      g.lineWidth = 3;
+      g.strokeStyle = outline;
+      g.strokeText(l.text, spot[0], spot[1]);
+    }
     g.fillStyle = l.color;
     g.fillText(l.text, spot[0], spot[1]);
   }

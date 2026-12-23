@@ -13,6 +13,10 @@ export interface GroundMapPrefs {
   places: string[];
   /** Draw the path flown so far. */
   trail: boolean;
+  /** Colour the map by biome. */
+  biomes: boolean;
+  /** Show the close-up inset (minimised when false). */
+  closeUp: boolean;
 }
 
 const KSC_ID = "site:KSC";
@@ -23,6 +27,8 @@ export function parseGroundMapPrefs(raw: unknown): GroundMapPrefs {
     craft: parseSavedCraft(v.craft),
     places: Array.isArray(v.places) ? v.places.filter((p): p is string => typeof p === "string") : [KSC_ID],
     trail: v.trail !== false,
+    biomes: v.biomes === true,
+    closeUp: v.closeUp !== false,
   };
 }
 
@@ -51,9 +57,13 @@ export interface Place extends LatLon {
   kind: "site" | "waypoint";
 }
 
-/** The launch sites and waypoints on a body. */
-export function placesOn(body: string, waypoints: readonly SurfaceWaypoint[]): Place[] {
-  const sites = LAUNCH_SITES.filter((s) => s.body === body).map((s): Place => ({ id: `site:${s.name}`, name: s.name, kind: "site", lat: s.lat, lon: s.lon }));
+/** Stock Kerbin's radius (m): a planet pack's body of the same name but another size has other launch sites. */
+const STOCK_RADIUS: Record<string, number> = { Kerbin: 600000 };
+
+/** The launch sites (only on the stock body they belong to) and waypoints on a body of this radius. */
+export function placesOn(body: string, radius: number | undefined, waypoints: readonly SurfaceWaypoint[]): Place[] {
+  const stock = radius !== undefined && Math.abs(radius - (STOCK_RADIUS[body] ?? NaN)) < 1000;
+  const sites = LAUNCH_SITES.filter((s) => stock && s.body === body).map((s): Place => ({ id: `site:${s.name}`, name: s.name, kind: "site", lat: s.lat, lon: s.lon }));
   const marked = waypoints.filter((w) => w.body === body).map((w): Place => ({ id: `wp:${w.name}`, name: w.name, kind: "waypoint", lat: w.lat, lon: w.lon }));
   return [...sites, ...marked];
 }

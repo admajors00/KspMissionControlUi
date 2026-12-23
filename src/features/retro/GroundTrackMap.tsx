@@ -9,14 +9,14 @@ import { chosenCraft } from "../../core/links/craftChoice";
 import { KRPC } from "../../core/links/ids";
 import type { CraftInfo } from "../../core/links/types";
 import { markerColor } from "../../ui/CheckList";
-import type { GroundMarker } from "./drawGroundMap";
+import type { GroundMarker } from "./mapDrawing";
 import { flightTrail } from "./FlightTrail";
 import { type Place, placesOn, surfaceCraft } from "./groundMap";
 import { GroundMapControls } from "./GroundMapControls";
 import { groundScene, trailKey } from "./groundScene";
 import { GroundTrackCanvas } from "./GroundTrackCanvas";
 import { surfaceTracker } from "./SurfaceTracker";
-import { terrainMaps } from "./TerrainMaps";
+import { terrainKey, terrainMaps } from "./TerrainMaps";
 import { useGroundMapPrefs } from "./useGroundMapPrefs";
 
 export interface GroundTrackConfig {
@@ -45,8 +45,14 @@ export function GroundTrackMap({ config, ctx }: ModuleProps<GroundTrackConfig>) 
 
   const tracker = useService(surfaceTracker);
   const { craft, positions, waypoints, bodies } = useStore(tracker.store);
+  // The map is read for the body kRPC describes: its own radius tells a planet pack's body from a stock one
+  const known = bodies.find((x) => x.name === here);
+  const radius = known?.radius;
+  const key = radius ? terrainKey(here, radius) : "";
   const terrain = useService(terrainMaps);
-  const grid = useStore(terrain.store, (s) => s[here]);
+  const grid = useStore(terrain.store, (s) => s.heights[key]);
+  const biomes = useStore(terrain.store, (s) => s.biomes[key]);
+  const closeUp = useStore(terrain.store, (s) => (s.closeUp?.key === key ? s.closeUp : undefined));
   const trails = useService(flightTrail);
   const trail = useStore(trails.store);
 
@@ -54,14 +60,16 @@ export function GroundTrackMap({ config, ctx }: ModuleProps<GroundTrackConfig>) 
   const chosen = chosenCraft(prefs.craft, others);
   const ids = chosen.map((c) => c.id).join("|");
   useEffect(() => tracker.watch(ids ? ids.split("|") : []), [tracker, ids]);
-  useEffect(() => terrain.want(here), [terrain, here, canList]);
+  useEffect(() => {
+    if (radius) terrain.want(here, radius);
+  }, [terrain, here, radius, canList]);
   const { lat, lon, ut } = n;
   useEffect(() => {
     if (here && craftName && lat !== undefined && lon !== undefined && ut !== undefined) trails.add(trailKey(craftName, here), { lat, lon, ut });
   }, [trails, here, craftName, lat, lon, ut]);
 
   const colorOf = (c: CraftInfo) => markerColor(others.indexOf(c));
-  const places = placesOn(here, waypoints);
+  const places = placesOn(here, radius ?? b?.radius, waypoints);
   const markers: GroundMarker[] = [
     ...places.filter((p) => prefs.places.includes(p.id)).map((p): GroundMarker => ({ lat: p.lat, lon: p.lon, label: p.name, color: placeColor(p), kind: p.kind })),
     ...chosen.flatMap((c): GroundMarker[] => {
@@ -69,8 +77,7 @@ export function GroundTrackMap({ config, ctx }: ModuleProps<GroundTrackConfig>) 
       return at && at.body === here ? [{ lat: at.lat, lon: at.lon, label: c.name, color: colorOf(c), kind: "craft" }] : [];
     }),
   ];
-  const known = bodies.find((x) => x.name === here);
-  const { scene, notes } = groundScene({
+  const { scene, notes, closeUpAt } = groundScene({
     body: here,
     name: craftName,
     situation: typeof situation === "string" ? situation : undefined,
@@ -83,15 +90,29 @@ export function GroundTrackMap({ config, ctx }: ModuleProps<GroundTrackConfig>) 
     rotation: known?.rotation ?? b?.rotation,
     trackOrbits: config.trackOrbits,
     grid,
+    biomes,
+    showBiomes: prefs.biomes,
+    closeUp,
     predicted: { lat: n.pLat, lon: n.pLon, timeToImpact: n.tti },
     trail: prefs.trail ? trail : undefined,
     markers,
   });
   if (!grid && !canList) notes.push("NO TERRAIN: NEEDS KRPC");
+  if (grid && prefs.biomes && biomes && biomes.loaded < biomes.rows) notes.push(`BIOMES ${Math.round((100 * biomes.loaded) / biomes.rows)}%`);
+  // the close-up follows the landing point (or the craft on the ground), read again once it has moved well off
+  const closeLat = closeUpAt && Math.round(closeUpAt.lat * 4) / 4, closeLon = closeUpAt && Math.round(closeUpAt.lon * 4) / 4;
+  useEffect(() => {
+    if (radius && closeLat !== undefined && closeLon !== undefined) terrain.closeUpAt(here, radius, { lat: closeLat, lon: closeLon });
+  }, [terrain, here, radius, closeLat, closeLon]);
 
   return (
     <div className="screen">
-      <GroundTrackCanvas scene={scene} label={`Ground track map of ${here || "the body"}. ${notes.join(". ")}`} />
+      <GroundTrackCanvas
+        scene={scene}
+        label={`Ground track map of ${here || "the body"}. ${notes.join(". ")}`}
+        closeUpOpen={prefs.closeUp}
+        onCloseUpOpen={(closeUp) => setPrefs({ closeUp })}
+      />
       <div>{notes.join(" · ")}</div>
       <GroundMapControls
         prefs={prefs}

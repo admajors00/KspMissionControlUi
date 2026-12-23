@@ -66,14 +66,21 @@ export function heightRange(g: HeightGrid): { min: number; max: number } {
   return Number.isFinite(min) ? { min, max: Math.max(max, min + 1) } : { min: 0, max: 1 };
 }
 
-/** The colour of one cell: land from dark to bright phosphor green with height, sea a dark blue, deeper darker. */
-export function reliefColor(h: number, ocean: boolean, range: { min: number; max: number }): [number, number, number] {
-  if (ocean && h < 0) {
-    const deep = Math.min(1, -h / 3000);
-    return [4, Math.round(30 - 16 * deep), Math.round(62 - 30 * deep)];
-  }
-  const k = Math.max(0, Math.min(1, (h - range.min) / (range.max - range.min)));
-  return [Math.round(10 + 50 * k), Math.round(48 + 140 * k), Math.round(18 + 50 * k)];
+/**
+ * Height at a point from a smooth curve through the samples round it (Catmull-Rom), not straight lines between them,
+ * so that hill shading has no seams along the cell edges. The sea floor counts as it is (for colouring, not landing).
+ * Only the loaded rows are used.
+ */
+export function smoothHeight(g: HeightGrid, lat: number, lon: number): number {
+  if (!g.loaded) return 0;
+  const y = (90 - lat) / (180 / g.rows) - 0.5;
+  const x = (lon + 180) / (360 / g.cols) - 0.5;
+  const r0 = Math.floor(y), c0 = Math.floor(x);
+  const at = (r: number, c: number) => g.heights[Math.max(0, Math.min(g.loaded - 1, r)) * g.cols + (((c % g.cols) + g.cols) % g.cols)];
+  const curve = (p0: number, p1: number, p2: number, p3: number, t: number) =>
+    p1 + 0.5 * t * (p2 - p0 + t * (2 * p0 - 5 * p1 + 4 * p2 - p3 + t * (3 * (p1 - p2) + p3 - p0)));
+  const row = (r: number) => curve(at(r, c0 - 1), at(r, c0), at(r, c0 + 1), at(r, c0 + 2), x - c0);
+  return curve(row(r0 - 1), row(r0), row(r0 + 1), row(r0 + 2), y - r0);
 }
 
 /** A grid read back from storage, or null if it isn't a complete one of the expected size. */

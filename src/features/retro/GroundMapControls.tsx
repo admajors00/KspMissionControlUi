@@ -27,6 +27,9 @@ export function GroundMapControls(props: {
         <button type="button" className={`chip ${open ? "on" : ""}`} aria-expanded={open} onClick={() => setOpen(!open)}>
           {`SURFACE (${shown}) ${open ? "▴" : "▾"}`}
         </button>
+        <button type="button" className={`chip ${prefs.biomes ? "on" : ""}`} aria-pressed={prefs.biomes} title="Colour the map by biome (needs kRPC)" onClick={() => onChange({ biomes: !prefs.biomes })}>
+          BIOMES
+        </button>
         <button type="button" className={`chip ${prefs.trail ? "on" : ""}`} aria-pressed={prefs.trail} onClick={() => onChange({ trail: !prefs.trail })}>
           TRAIL
         </button>

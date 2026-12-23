@@ -20,6 +20,7 @@ const input = (o: Partial<GroundInput> = {}): GroundInput => ({
   bodyRadius: R,
   rotation: DAY,
   trackOrbits: 2,
+  showBiomes: false,
   predicted: {},
   markers: [],
   ...o,
@@ -65,6 +66,14 @@ describe("ground track scene", () => {
 
   it("works out the radius of a body nothing describes", () => {
     expect(groundScene(input({ bodyRadius: undefined })).scene.track).toBeDefined();
+  });
+
+  it("wants a close-up round the landing point, or round the craft on the ground, and none in orbit", () => {
+    expect(groundScene(input()).closeUpAt).toBeUndefined();
+    const landing = groundScene(input({ predicted: { lat: -1, lon: -70, timeToImpact: 90 } }));
+    expect(landing.closeUpAt).toEqual({ lat: -1, lon: -70 });
+    expect(landing.scene.closeUpTitle).toBe("LANDING AREA");
+    expect(groundScene(input({ situation: "Landed" })).closeUpAt).toEqual({ lat: 0, lon: -74 });
   });
 
   it("shows the trail only for this craft over this body, and how much terrain has loaded", () => {

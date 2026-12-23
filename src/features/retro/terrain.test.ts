@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addRow, cellLat, cellLon, emptyGrid, heightRange, isComplete, parseHeightGrid, reliefColor, rowPoints, surfaceHeight } from "./terrain";
+import { addRow, cellLat, cellLon, emptyGrid, heightRange, isComplete, parseHeightGrid, rowPoints, smoothHeight, surfaceHeight } from "./terrain";
 
 /** A complete small grid whose heights come from a function of the cell. */
 const gridOf = (cols: number, rows: number, ocean: boolean, h: (r: number, c: number) => number) => {
@@ -44,14 +44,19 @@ describe("height grid", () => {
     expect(surfaceHeight(addRow(emptyGrid(false, 2, 2), [900, 900]), 45, 0)).toBe(0);
   });
 
-  it("shades land by height and the sea apart", () => {
+  it("finds the land's range, the sea floor left out", () => {
     const g = gridOf(2, 2, true, (r, c) => [-2000, 100, 300, 900][r * 2 + c]);
-    const range = heightRange(g);
-    expect(range).toEqual({ min: 100, max: 900 });
-    const [low, high, sea] = [reliefColor(100, true, range), reliefColor(900, true, range), reliefColor(-2000, true, range)];
-    expect(high[1]).toBeGreaterThan(low[1]);
-    expect(sea[2]).toBeGreaterThan(sea[1]); // blue
-    expect(reliefColor(-2000, false, { min: -2000, max: 0 })[1]).toBe(low[1]); // no sea: low land
+    expect(heightRange(g)).toEqual({ min: 100, max: 900 });
+    expect(heightRange(gridOf(2, 2, true, () => -5))).toEqual({ min: 0, max: 1 });
+  });
+
+  it("passes smoothly through the samples, round the seam too", () => {
+    const g = gridOf(8, 4, false, (r, c) => r * 100 + c * 10);
+    expect(smoothHeight(g, cellLat(1, 4), cellLon(3, 8))).toBeCloseTo(130, 6);
+    // halfway between two samples on a straight slope it's halfway between them
+    expect(smoothHeight(g, cellLat(1, 4), (cellLon(3, 8) + cellLon(4, 8)) / 2)).toBeCloseTo(135, 6);
+    expect(Number.isFinite(smoothHeight(g, 0, 180))).toBe(true);
+    expect(smoothHeight(emptyGrid(false), 0, 0)).toBe(0);
   });
 
   it("reads back only a complete grid of the expected size", () => {

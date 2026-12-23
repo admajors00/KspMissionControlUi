@@ -6,8 +6,8 @@ const craft = (id: string, body: string, situation: string) => ({ id, name: id, 
 
 describe("ground map choices", () => {
   it("starts with KSC marked and cleans what was saved", () => {
-    expect(parseGroundMapPrefs(undefined)).toEqual({ craft: [], places: ["site:KSC"], trail: true });
-    expect(parseGroundMapPrefs({ craft: [{ id: "1", name: "A" }, 3], places: ["wp:X", 4], trail: false })).toEqual({ craft: [{ id: "1", name: "A" }], places: ["wp:X"], trail: false });
+    expect(parseGroundMapPrefs(undefined)).toEqual({ craft: [], places: ["site:KSC"], trail: true, biomes: false, closeUp: true });
+    expect(parseGroundMapPrefs({ craft: [{ id: "1", name: "A" }, 3], places: ["wp:X", 4], trail: false, biomes: true, closeUp: false })).toEqual({ craft: [{ id: "1", name: "A" }], places: ["wp:X"], trail: false, biomes: true, closeUp: false });
     expect(parseGroundMapPrefs({ places: [] }).places).toEqual([]);
   });
   it("toggles one id", () => {
@@ -18,21 +18,23 @@ describe("ground map choices", () => {
 
 describe("all or nothing", () => {
   it("changes only what is offered here", () => {
-    const prefs = { craft: [{ id: "9", name: "Mun Base" }], places: ["wp:Mun Arch"], trail: true };
+    const prefs = { craft: [{ id: "9", name: "Mun Base" }], places: ["wp:Mun Arch"], trail: true, biomes: false, closeUp: true };
     const here = [craft("r", "Kerbin", "Landed")];
-    const places = placesOn("Kerbin", []).slice(0, 1);
+    const places = placesOn("Kerbin", 600000, []).slice(0, 1);
     expect(chooseAll(prefs, here, places, true)).toEqual({ craft: [{ id: "r", name: "r" }, { id: "9", name: "Mun Base" }], places: ["site:KSC", "wp:Mun Arch"] });
     expect(chooseAll({ ...prefs, places: ["site:KSC", "wp:Mun Arch"] }, here, places, false)).toEqual({ craft: prefs.craft, places: ["wp:Mun Arch"] });
   });
 });
 
 describe("what can be marked", () => {
-  it("lists the body's launch sites, then its waypoints", () => {
+  it("lists the body's launch sites (stock bodies only), then its waypoints", () => {
     const waypoints = [{ name: "Arch", body: "Mun", lat: 1, lon: 2 }, { name: "Alpha", body: "Kerbin", lat: 3, lon: 4 }];
-    const kerbin = placesOn("Kerbin", waypoints);
+    const kerbin = placesOn("Kerbin", 600000, waypoints);
     expect(kerbin[0]).toMatchObject({ id: "site:KSC", kind: "site" });
     expect(kerbin.at(-1)).toEqual({ id: "wp:Alpha", name: "Alpha", kind: "waypoint", lat: 3, lon: 4 });
-    expect(placesOn("Mun", waypoints)).toEqual([{ id: "wp:Arch", name: "Arch", kind: "waypoint", lat: 1, lon: 2 }]);
+    expect(placesOn("Kerbin", 6371000, waypoints).map((p) => p.id)).toEqual(["wp:Alpha"]); // a planet pack's Kerbin
+    expect(placesOn("Kerbin", undefined, waypoints).map((p) => p.id)).toEqual(["wp:Alpha"]);
+    expect(placesOn("Mun", 200000, waypoints)).toEqual([{ id: "wp:Arch", name: "Arch", kind: "waypoint", lat: 1, lon: 2 }]);
   });
   it("offers craft on this body's surface, not the followed one", () => {
     const list = [craft("me", "Kerbin", "Landed"), craft("rover", "Kerbin", "landed"), craft("boat", "Kerbin", "Splashed down"), craft("sat", "Kerbin", "Orbiting"), craft("base", "Mun", "Landed")];
