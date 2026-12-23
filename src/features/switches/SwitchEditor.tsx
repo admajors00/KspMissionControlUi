@@ -1,6 +1,7 @@
 import { partLabel } from "../../../shared/parts/types";
 import { useLinkState, useParts, useRoles } from "../../app/hooks";
 import { KRPC } from "../../core/links/ids";
+import { KeyPicker } from "../../widgets/KeyPicker";
 import { COMMAND_PRESETS, type CommandTarget, commandToSend, partActions, type PartTarget, type SwitchDef, type SwitchStyle, type Tone } from "./switchTargets";
 
 const STYLES: { id: SwitchStyle; label: string }[] = [
@@ -118,7 +119,7 @@ function CommandEditor({ sw, t, onChange }: { sw: SwitchDef; t: CommandTarget; o
           </label>
           <label className="field">
             STATUS LAMP KEY
-            <input list="sw-state-keys" value={t.stateKey ?? ""} placeholder="e.g. v.ag5Value" onChange={(e) => setT({ stateKey: e.target.value.trim() || undefined })} spellCheck={false} />
+            <KeyPicker value={t.stateKey ?? ""} placeholder="e.g. v.ag5Value" label="Status lamp key" onChange={(k) => setT({ stateKey: k.trim() || undefined })} />
           </label>
           <label className="field sw-check">
             <input type="checkbox" checked={!!t.toggle} disabled={!t.stateKey} onChange={(e) => setT({ toggle: e.target.checked })} />

@@ -1,4 +1,3 @@
-import { K } from "../../core/api/keys";
 import { asNumber, type TelemetryValue } from "../../core/api/protocol";
 import { fmtClock, fmtDist, fmtDuration, fmtLatLon, fmtMET, fmtNum, fmtUT } from "../../ui/format";
 
@@ -109,38 +108,4 @@ export function rowText(format: string, unit: string | undefined, v: TelemetryVa
 
 export function isNumeric(s: string): boolean {
   return s.trim() !== "" && !Number.isNaN(Number(s));
-}
-
-// ---------- key catalog for the field picker ----------
-
-const PRETTY: Record<string, string> = { ApA: "APOAPSIS", PeA: "PERIAPSIS", sma: "SEMI-MAJOR AXIS", lan: "LAN", ut: "UNIVERSAL TIME", lat: "LATITUDE", lon: "LONGITUDE", ias: "IAS" };
-
-function pretty(name: string): string {
-  return PRETTY[name] ?? name.replace(/([a-z])([A-Z])/g, "$1 $2").toUpperCase();
-}
-
-/** Curated keys the consoles already use, with readable labels and a sensible default format. */
-export const CURATED_KEYS: { key: string; label: string; format: string; unit?: string }[] = Object.entries(K)
-  .filter(([, key]) => !["a.api", "a.mods", "o.maneuverNodes", "dv.stages", "r.resourceNameList"].includes(key))
-  .map(([name, key]) => ({ key, label: pretty(name), ...guessFormat(key) }));
-
-/** A reasonable starting format/unit for a key, from its name. */
-export function guessFormat(key: string, units?: string): { format: string; unit?: string } {
-  const k = key.toLowerCase();
-  const u = (units ?? "").toUpperCase();
-  if (u === "STRING" || /name|body|situation|biome|mode|state|version/.test(k)) return { format: "text" };
-  if (u === "BOOL" || /value$|ispaused|connected|ready/.test(k)) return { format: "bool" };
-  if (/alt|apa|pea|sma|distance|heightfromterrain/.test(k) || u === "DISTANCE") return { format: "dist" };
-  if (/timeto|period|burntime|time$|delay|countdown/.test(k) || u === "TIME") return { format: "duration" };
-  if (/missiontime/.test(k)) return { format: "met" };
-  if (/universaltime/.test(k)) return { format: "ut" };
-  if (/lat$|long$|inclination|heading|pitch|roll|anomaly|periapsis$|lan$/.test(k) || u === "DEG") return { format: "deg2" };
-  if (/speed|velocity|dv/.test(k) || u === "VELOCITY") return { format: "num1", unit: "m/s" };
-  if (/kpa/.test(k)) return { format: "num2", unit: "kPa" };
-  if (/temp/.test(k) || u === "TEMP") return { format: "num0", unit: "K" };
-  if (/ratio|throttle|signalstrength/.test(k)) return { format: "pct" };
-  if (/geeforce/.test(k)) return { format: "num2", unit: "g" };
-  if (/mass/.test(k)) return { format: "num2", unit: "t" };
-  if (/eccentricity/.test(k)) return { format: "num5" };
-  return { format: "num1" };
 }

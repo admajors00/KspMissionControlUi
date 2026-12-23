@@ -1,9 +1,8 @@
-import { type ReactNode, useId } from "react";
+import type { ReactNode } from "react";
 import type { SettingsProps } from "../../app/panel";
 import type {
   ButtonItem,
   ButtonsConfig,
-  Condition,
   Field,
   FieldsConfig,
   GaugesConfig,
@@ -20,7 +19,7 @@ import type {
 } from "../../core/layout/instruments";
 import { FORMATS } from "./formats";
 import { type Column, ConditionList, ItemTable } from "./ItemTable";
-import { KeyList, useKeyCatalog } from "./keyCatalog";
+import { KeyPicker } from "../../widgets/KeyPicker";
 
 /** The settings of each instrument module: an item table with the columns that apply, and the module's own options. */
 
@@ -169,17 +168,6 @@ export function LampsSettings({ config, setConfig }: SettingsProps<LampsConfig>)
   );
 }
 
-/** Conditions outside an item table, with their own key list. */
-function Conditions({ value, onChange }: { value: Condition[]; onChange: (v: Condition[]) => void }) {
-  const id = useId();
-  return (
-    <>
-      <KeyList id={id} catalog={useKeyCatalog()} />
-      <ConditionList value={value} listId={id} onChange={onChange} />
-    </>
-  );
-}
-
 export function MasterAlarmSettings({ config, setConfig }: SettingsProps<MasterAlarmConfig>) {
   return (
     <div className="mod-opts">
@@ -189,7 +177,7 @@ export function MasterAlarmSettings({ config, setConfig }: SettingsProps<MasterA
       </label>
       <label className="wide">
         SOUNDS WHILE ANY OF THESE HOLDS
-        <Conditions value={config.any} onChange={(any) => setConfig({ any })} />
+        <ConditionList value={config.any} onChange={(any) => setConfig({ any })} />
       </label>
     </div>
   );
@@ -204,7 +192,7 @@ const COLUMNS_OPT = (columns: number, set: (n: number) => void) => (
 
 const TOGGLE_COLUMNS: Column<ToggleItem>[] = [
   { field: "label", label: "LABEL", type: "label" },
-  { field: "cmd", label: "COMMAND", type: "key", placeholder: "f.sas" },
+  { field: "cmd", label: "COMMAND", type: "text", placeholder: "f.sas" },
   { field: "stateKey", label: "STATE KEY", type: "key", placeholder: "v.sasValue" },
   { field: "tone", label: "LAMP", type: "select", options: [{ value: "", label: "GREEN" }, { value: "amber", label: "AMBER" }, { value: "red", label: "RED" }] },
 ];
@@ -286,10 +274,8 @@ const OPTION_COLUMNS: Column<{ value: string; label: string }>[] = [
 ];
 
 export function RotarySettings({ config, setConfig }: SettingsProps<RotaryConfig>) {
-  const id = useId();
   return (
     <>
-      <KeyList id={id} catalog={useKeyCatalog()} />
       <div className="mod-opts">
         <label>
           LABEL
@@ -297,7 +283,7 @@ export function RotarySettings({ config, setConfig }: SettingsProps<RotaryConfig
         </label>
         <label>
           POSITION KEY
-          <input list={id} value={config.key} onChange={(e) => setConfig({ key: e.target.value })} spellCheck={false} />
+          <KeyPicker value={config.key} onChange={(key) => setConfig({ key })} label="Position key" />
         </label>
         <label>
           COMMAND (SENT AS cmd[value])
@@ -319,18 +305,16 @@ export function RotarySettings({ config, setConfig }: SettingsProps<RotaryConfig
 }
 
 export function SliderSettings({ config, setConfig }: SettingsProps<SliderConfig>) {
-  const id = useId();
   const num = (v: string, d: number) => (Number.isFinite(Number(v)) && v.trim() !== "" ? Number(v) : d);
   return (
     <div className="mod-opts">
-      <KeyList id={id} catalog={useKeyCatalog()} />
       <label>
         LABEL
         <input value={config.label} onChange={(e) => setConfig({ label: e.target.value.toUpperCase() })} />
       </label>
       <label>
         VALUE KEY
-        <input list={id} value={config.key} onChange={(e) => setConfig({ key: e.target.value })} spellCheck={false} />
+        <KeyPicker value={config.key} onChange={(key) => setConfig({ key })} label="Value key" />
       </label>
       <label>
         COMMAND (SENT AS cmd[value])
@@ -386,7 +370,7 @@ export function TextSettings({ config, setConfig }: SettingsProps<TextConfig>) {
       </label>
       <label className="wide">
         SHOWN ONLY WHILE (EMPTY = ALWAYS)
-        <Conditions value={config.when ?? []} onChange={(when) => setConfig({ when: when.length ? when : undefined })} />
+        <ConditionList value={config.when ?? []} onChange={(when) => setConfig({ when: when.length ? when : undefined })} />
       </label>
     </div>
   );

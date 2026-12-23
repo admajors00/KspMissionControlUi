@@ -1,7 +1,7 @@
-import { type CSSProperties, useId, useState } from "react";
+import { type CSSProperties, useState } from "react";
 import type { Condition, CondOp } from "../../core/layout/instruments";
 import { isNumeric } from "./formats";
-import { KeyList, type KnownKey, useKeyCatalog } from "./keyCatalog";
+import { KeyPicker, useKeyCatalog } from "../../widgets/KeyPicker";
 
 /**
  * The item list every instrument module's settings use (readouts, rows, lamps, buttons…): one row per item with its
@@ -35,8 +35,7 @@ export function ItemTable<T extends object>(props: {
 }) {
   const { items, columns, onChange, add } = props;
   const [open, setOpen] = useState<number | null>(null);
-  const listId = useId();
-  const catalog = useKeyCatalog();
+  const catalog = useKeyCatalog().byKey;
   const main = columns.filter((c) => !c.more);
   const more = columns.filter((c) => c.more);
   const set = (i: number, patch: Item) => onChange(items.map((it, j) => (j === i ? ({ ...it, ...patch } as T) : it)));
@@ -58,7 +57,6 @@ export function ItemTable<T extends object>(props: {
   const grid = { "--cols": main.length } as CSSProperties;
   return (
     <div className="item-table">
-      <KeyList id={listId} catalog={catalog} />
       <div className="field-editor" role="list">
         <div className="it-main it-head" style={grid} aria-hidden>
           <span />
@@ -82,7 +80,7 @@ export function ItemTable<T extends object>(props: {
                 </span>
                 {main.map((c) => (
                   <span key={c.field} className="it-cell">
-                    {(!c.showIf || c.showIf(it)) && <Cell col={c} value={(it as Item)[c.field]} listId={listId} catalog={catalog} onChange={(v) => setField(i, c, v)} />}
+                    {(!c.showIf || c.showIf(it)) && <Cell col={c} value={(it as Item)[c.field]} onChange={(v) => setField(i, c, v)} />}
                   </span>
                 ))}
                 <span className="fe-actions">
@@ -99,7 +97,7 @@ export function ItemTable<T extends object>(props: {
                   {extra.map((c) => (
                     <label key={c.field} className={c.type === "check" ? "check" : c.type === "conditions" ? "it-wide" : ""}>
                       {c.type !== "check" && c.label}
-                      <Cell col={c} value={(it as Item)[c.field]} listId={listId} catalog={catalog} onChange={(v) => setField(i, c, v)} />
+                      <Cell col={c} value={(it as Item)[c.field]} onChange={(v) => setField(i, c, v)} />
                       {c.type === "check" && c.label}
                     </label>
                   ))}
@@ -127,12 +125,12 @@ const numOrUndef = (s: string): number | undefined => (s.trim() === "" || Number
 /** A number typed as a number, anything else (a key) as text. */
 const limitValue = (s: string): number | string | undefined => (s.trim() === "" ? undefined : isNumeric(s) ? Number(s) : s.trim());
 
-function Cell(props: { col: Column<never>; value: unknown; listId: string; catalog: ReadonlyMap<string, KnownKey>; onChange: (v: unknown) => void }) {
-  const { col, value, listId, onChange } = props;
+function Cell(props: { col: Column<never>; value: unknown; onChange: (v: unknown) => void }) {
+  const { col, value, onChange } = props;
   const text = value === undefined || value === null ? "" : String(value);
   switch (col.type) {
     case "key":
-      return <input list={listId} value={text} onChange={(e) => onChange(e.target.value)} placeholder={col.placeholder ?? "v.altitude"} aria-label={col.label} spellCheck={false} className={col.field === "key" && !text.trim() ? "invalid" : ""} />;
+      return <KeyPicker value={text} onChange={onChange} placeholder={col.placeholder ?? "v.altitude"} label={col.label} invalid={col.field === "key" && !text.trim()} />;
     case "label":
       return <input value={text} onChange={(e) => onChange(e.target.value.toUpperCase())} placeholder={col.placeholder ?? "LABEL"} aria-label={col.label} />;
     case "text":
@@ -140,7 +138,7 @@ function Cell(props: { col: Column<never>; value: unknown; listId: string; catal
     case "number":
       return <input inputMode="decimal" value={text} onChange={(e) => onChange(numOrUndef(e.target.value))} placeholder={col.placeholder} aria-label={col.label} />;
     case "limit":
-      return <input list={listId} value={text} onChange={(e) => onChange(limitValue(e.target.value))} placeholder={col.placeholder ?? "NUMBER OR KEY"} aria-label={col.label} spellCheck={false} />;
+      return <KeyPicker value={text} onChange={(v) => onChange(limitValue(v))} placeholder={col.placeholder ?? "NUMBER OR KEY"} label={col.label} />;
     case "check":
       return <input type="checkbox" checked={value === true} onChange={(e) => onChange(e.target.checked || undefined)} aria-label={col.label} />;
     case "select":
@@ -154,7 +152,7 @@ function Cell(props: { col: Column<never>; value: unknown; listId: string; catal
         </select>
       );
     case "conditions":
-      return <ConditionList value={Array.isArray(value) ? (value as Condition[]) : []} listId={listId} onChange={onChange} />;
+      return <ConditionList value={Array.isArray(value) ? (value as Condition[]) : []} onChange={onChange} />;
   }
 }
 
@@ -172,7 +170,7 @@ const needsValue = (op: CondOp) => op !== "true" && op !== "false" && op !== "no
 const looksLikeKey = (s: string) => /^@|^[a-z]+\.[a-z]/i.test(s.trim());
 
 /** Conditions that must all hold: key, test, and a number, text or another key to compare with. */
-export function ConditionList({ value, listId, onChange }: { value: Condition[]; listId: string; onChange: (v: Condition[]) => void }) {
+export function ConditionList({ value, onChange }: { value: Condition[]; onChange: (v: Condition[]) => void }) {
   const set = (i: number, c: Condition) => onChange(value.map((x, j) => (j === i ? c : x)));
   const setValue = (i: number, s: string) => {
     const { value: _v, ref: _r, ...rest } = value[i];
@@ -184,7 +182,7 @@ export function ConditionList({ value, listId, onChange }: { value: Condition[];
     <span className="cond-list">
       {value.map((c, i) => (
         <span className="cond-row" key={i}>
-          <input list={listId} value={c.key} onChange={(e) => set(i, { ...c, key: e.target.value })} placeholder="KEY" aria-label="Condition key" spellCheck={false} />
+          <KeyPicker value={c.key} onChange={(key) => set(i, { ...c, key })} placeholder="KEY" label="Condition key" />
           <select value={c.op} onChange={(e) => set(i, { ...c, op: e.target.value as CondOp })} aria-label="Test">
             {OP_LABELS.map((o) => (
               <option key={o.op} value={o.op}>
@@ -193,7 +191,7 @@ export function ConditionList({ value, listId, onChange }: { value: Condition[];
             ))}
           </select>
           {needsValue(c.op) ? (
-            <input list={listId} value={c.ref ?? (c.value === undefined ? "" : String(c.value))} onChange={(e) => setValue(i, e.target.value)} placeholder="VALUE OR KEY" aria-label="Compare with" spellCheck={false} />
+            <KeyPicker value={c.ref ?? (c.value === undefined ? "" : String(c.value))} onChange={(v) => setValue(i, v)} placeholder="VALUE OR KEY" label="Compare with" />
           ) : (
             <span />
           )}
