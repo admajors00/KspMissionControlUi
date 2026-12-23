@@ -152,6 +152,8 @@ export interface SurfaceDirectory {
   craftPositions(ids: readonly string[]): Promise<Record<string, SurfacePosition>>;
   /** Terrain heights at the points, in order: metres above sea level, negative for the sea floor. */
   terrain(body: string, points: readonly LatLon[]): Promise<number[]>;
+  /** The biome at each point, in order (the game's names: "Highlands", "Shores"…). */
+  biomes(body: string, points: readonly LatLon[]): Promise<string[]>;
   /** The body has a sea (where the terrain is below 0, the surface is water). */
   hasOcean(body: string): Promise<boolean>;
   waypoints(): Promise<SurfaceWaypoint[]>;

@@ -35,6 +35,11 @@ export class KrpcSurface implements SurfaceDirectory {
     return Promise.all(points.map((p) => b.bedrockHeight(p.lat, p.lon)));
   }
 
+  async biomes(body: string, points: readonly LatLon[]): Promise<string[]> {
+    const b = await this.body(body);
+    return Promise.all(points.map((p) => b.biomeAt(p.lat, p.lon)));
+  }
+
   async hasOcean(body: string): Promise<boolean> {
     return (await this.body(body)).getHasOcean();
   }

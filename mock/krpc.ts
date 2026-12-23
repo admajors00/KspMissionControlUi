@@ -11,7 +11,7 @@ import { WebSocketServer, type WebSocket } from "ws";
 import { meanAnomaly } from "../shared/domain/kepler";
 import { mockBody, mockBodyOrbit, mockGM } from "./bodies";
 import type { MockPart, MockPartsSim } from "./parts";
-import { MOCK_WAYPOINTS, mockHasOcean, mockTerrain } from "./terrain";
+import { MOCK_WAYPOINTS, mockBiome, mockHasOcean, mockTerrain } from "./terrain";
 
 // The client's generated schema (not exported by the package's entry point, so import the file directly).
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -294,6 +294,9 @@ function procedures(world: MockWorld, objects: Objects): Proc[] {
     const h = heightAt(self, lat, lon);
     return mockHasOcean(objects.get(self as bigint, "CelestialBody").body!) ? Math.max(0, h) : h;
   });
+  sc("CelestialBody_BiomeAt", [t.cls("CelestialBody"), t.double, t.double], t.string, ([self, lat, lon]) =>
+    mockBiome(objects.get(self as bigint, "CelestialBody").body!, lat as number, lon as number),
+  );
   // Waypoints
   sc("get_WaypointManager", [], t.cls("WaypointManager"), () => objects.id({ cls: "WaypointManager" }));
   sc("WaypointManager_get_Waypoints", [t.cls("WaypointManager")], t.list(t.cls("Waypoint")), () => MOCK_WAYPOINTS.map((_, i) => objects.id({ cls: "Waypoint", sub: i })));

@@ -20,12 +20,36 @@ export function mockTerrain(body: string, lat: number, lon: number): number {
     0.6 * Math.sin(3 * a + b + s * 0.7) +
     0.35 * Math.sin(5 * b - 4 * a + s * 1.3) +
     0.2 * Math.sin(9 * b + 7 * a + s * 2.1);
-  if (!OCEANS.has(body)) return Math.round(3000 + 2500 * waves);
+  // hills of many sizes in many directions (not one regular wave), down to a few kilometres across
+  let rough = 0;
+  for (let k = 0; k < 7; k++) {
+    const f = 6 * 1.9 ** k, dir = s * 0.37 + k * 2.39, amp = 520 / 1.75 ** k;
+    rough += amp * Math.sin(f * (a * Math.cos(dir) + b * Math.sin(dir)) + s + k * 1.7) * Math.sin(f * 0.83 * (a * Math.sin(dir) - b * Math.cos(dir)) + k);
+  }
+  if (!OCEANS.has(body)) return Math.round(3000 + 2500 * waves + 2 * rough);
   // Ice at the poles, and a coast near KSC so the launch site is on land by the sea
   const pole = Math.max(0, Math.abs(lat) - 70) * 60;
   const d = Math.hypot(lat - KSC.lat, (lon - KSC.lon) * Math.cos(a));
   const home = 1600 * Math.exp(-((d / 12) ** 2));
-  return Math.round(1500 * waves - 400 + pole + home);
+  const land = 1500 * waves - 400 + pole + home;
+  return Math.round(land + rough * Math.min(1, Math.max(0.2, land / 1500)));
+}
+
+/** The biome at a point, from the height and latitude, in the game's style of names. */
+export function mockBiome(body: string, lat: number, lon: number): string {
+  const h = mockTerrain(body, lat, lon);
+  if (Math.abs(lat) > 72) return "Ice Caps";
+  if (OCEANS.has(body)) {
+    if (h < -900) return "Water";
+    if (h < 0) return "Shallows";
+    if (h < 120) return "Shores";
+    if (h > 2600) return "Mountains";
+    if (h > 1500) return "Highlands";
+    return Math.abs(lat) < 25 && Math.sin((lon + 30) * RAD * 2) > 0.4 ? "Deserts" : "Grasslands";
+  }
+  if (h > 6000) return "Highlands";
+  if (h < 1500) return "Lowlands";
+  return Math.sin(lat * RAD * 9 + lon * RAD * 7) > 0.6 ? "Craters" : "Midlands";
 }
 
 /** Waypoints, as contracts would put them. */
