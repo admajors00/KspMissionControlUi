@@ -7,8 +7,29 @@
       "sub": "OVERVIEW",
       "items": [
         {
+          "id": "kmy0ii0r82g3m",
+          "span": 2,
+          "kind": "group",
+          "frame": false,
+          "layout": "stack",
+          "items": [
+            {
+              "id": "imy0igp5t0fsp",
+              "span": 2,
+              "kind": "panel",
+              "type": "mission-clocks"
+            },
+            {
+              "id": "imy0igz8a1ir1",
+              "span": 2,
+              "kind": "panel",
+              "type": "time-warp"
+            }
+          ]
+        },
+        {
           "id": "FLIGHT DYNAMICS SUMMARY",
-          "span": 8,
+          "span": 6,
           "kind": "panel",
           "type": "data",
           "title": "FLIGHT DYNAMICS SUMMARY",
@@ -87,87 +108,15 @@
           "type": "caution"
         },
         {
-          "id": "TRAJECTORY",
-          "span": 4,
-          "kind": "panel",
-          "type": "data",
-          "title": "TRAJECTORY",
-          "config": {
-            "fields": [
-              {
-                "key": "v.geeForce",
-                "label": "G LOAD",
-                "view": "row",
-                "format": "num2",
-                "unit": "g"
-              },
-              {
-                "key": "v.mach",
-                "label": "MACH",
-                "view": "row",
-                "format": "num2",
-                "unit": ""
-              },
-              {
-                "key": "v.dynamicPressurekPa",
-                "label": "DYN Q",
-                "view": "row",
-                "format": "num2",
-                "unit": "kPa"
-              },
-              {
-                "key": "v.heightFromTerrain",
-                "label": "RADAR ALT",
-                "view": "row",
-                "format": "dist"
-              },
-              {
-                "key": "o.timeToAp",
-                "label": "T-AP",
-                "view": "row",
-                "format": "duration"
-              },
-              {
-                "key": "v.lat",
-                "key2": "v.long",
-                "label": "POSITION",
-                "view": "row",
-                "format": "latlon"
-              },
-              {
-                "key": "v.currentStage",
-                "label": "STAGE",
-                "view": "row",
-                "format": "num0"
-              },
-              {
-                "key": "v.geeForce",
-                "label": "G",
-                "view": "chart",
-                "format": "num1",
-                "color": "#ff6b60",
-                "height": 90
-              }
-            ]
-          }
-        },
-        {
           "id": "FIDO TV — CAMERA 1",
           "span": 4,
           "height": 620,
           "kind": "panel",
           "type": "camera",
-          "title": "FIDO TV — CAMERA 1",
+          "title": "CAMERA VIEW",
           "config": {
             "feed": "flight"
           }
-        },
-        {
-          "id": "BOOSTER — STAGING",
-          "span": 4,
-          "kind": "panel",
-          "type": "stage-abort",
-          "title": "BOOSTER — STAGING"
         }
       ]
     },
@@ -177,29 +126,48 @@
       "sub": "COMMAND",
       "items": [
         {
-          "id": "VEHICLE SYSTEMS",
-          "span": 5,
-          "kind": "panel",
-          "type": "vehicle-systems"
+          "id": "kmy0i56us2o0l",
+          "span": 6,
+          "kind": "group",
+          "frame": false,
+          "layout": "stack",
+          "items": [
+            {
+              "id": "CRITICAL COMMANDS",
+              "span": 6,
+              "kind": "panel",
+              "type": "critical-commands"
+            },
+            {
+              "id": "VEHICLE SYSTEMS",
+              "span": 6,
+              "kind": "panel",
+              "type": "vehicle-systems"
+            }
+          ]
         },
         {
-          "id": "CAPCOM — UPLINK / DOWNLINK LOG",
-          "span": 7,
-          "kind": "panel",
-          "type": "command-log",
-          "title": "CAPCOM — UPLINK / DOWNLINK LOG"
-        },
-        {
-          "id": "CRITICAL COMMANDS",
-          "span": 8,
-          "kind": "panel",
-          "type": "critical-commands"
-        },
-        {
-          "id": "capcom:CAUTION & WARNING",
-          "span": 4,
-          "kind": "panel",
-          "type": "caution"
+          "id": "kmy0i6bw64a25",
+          "span": 6,
+          "kind": "group",
+          "frame": false,
+          "layout": "stack",
+          "items": [
+            {
+              "id": "capcom:CAUTION & WARNING",
+              "span": 6,
+              "kind": "panel",
+              "type": "caution"
+            },
+            {
+              "id": "CAPCOM — UPLINK / DOWNLINK LOG",
+              "span": 6,
+              "height": 370,
+              "kind": "panel",
+              "type": "command-log",
+              "title": "CAPCOM — UPLINK / DOWNLINK LOG"
+            }
+          ]
         }
       ]
     },
@@ -209,10 +177,40 @@
       "sub": "PROPULSION",
       "items": [
         {
+          "id": "CONSUMABLES",
+          "span": 12,
+          "kind": "panel",
+          "type": "consumables"
+        },
+        {
           "id": "THROTTLE",
           "span": 3,
           "kind": "panel",
           "type": "throttle"
+        },
+        {
+          "id": "STAGING",
+          "span": 1,
+          "height": 290,
+          "kind": "panel",
+          "type": "staging",
+          "config": {
+            "modules": [
+              {
+                "kind": "guarded",
+                "config": {
+                  "items": [
+                    {
+                      "label": "STAGE",
+                      "cmd": "f.stage"
+                    }
+                  ],
+                  "justify": "center"
+                },
+                "id": "m0"
+              }
+            ]
+          }
         },
         {
           "id": "PROPULSION STATUS",
@@ -221,16 +219,20 @@
           "type": "propulsion-status"
         },
         {
-          "id": "STAGING",
-          "span": 4,
+          "id": "pmy0i8fss5o9p",
+          "span": 3,
+          "height": 290,
           "kind": "panel",
-          "type": "staging"
-        },
-        {
-          "id": "CONSUMABLES",
-          "span": 12,
-          "kind": "panel",
-          "type": "consumables"
+          "type": "custom",
+          "title": "STAGE TABLE",
+          "config": {
+            "modules": [
+              {
+                "id": "m0",
+                "kind": "stage-table"
+              }
+            ]
+          }
         },
         {
           "id": "PROPELLANT SWITCHBOARD",
@@ -245,64 +247,229 @@
     },
     {
       "id": "guido",
-      "name": "GUIDO",
+      "name": "PILOT",
       "sub": "GUIDANCE",
+      "roles": [
+        "FLIGHT",
+        "RETRO",
+        "SIMSUP",
+        "EECOM",
+        "CAPCOM",
+        "BOOSTER",
+        "INCO",
+        "OBSERVER",
+        "SURGEON",
+        "GUIDO",
+        "FIDO",
+        "PAYLOAD"
+      ],
       "items": [
         {
-          "id": "smxnuqeeb3q08",
-          "span": 2,
-          "height": 100,
-          "kind": "spacer"
+          "id": "kmy0ivvns0zng",
+          "span": 3,
+          "kind": "group",
+          "frame": false,
+          "layout": "stack",
+          "items": [
+            {
+              "id": "pmxzdyuya14ia",
+              "span": 3,
+              "height": 170,
+              "kind": "panel",
+              "type": "custom",
+              "title": "ATMOSPHERE",
+              "config": {
+                "modules": [
+                  {
+                    "id": "m0",
+                    "kind": "readouts",
+                    "config": {
+                      "items": [
+                        {
+                          "key": "v.atmosphericPressure",
+                          "label": "ATMO PRESSURE [AT]",
+                          "format": "num1"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "id": "m1",
+                    "kind": "readouts",
+                    "config": {
+                      "items": [
+                        {
+                          "key": "v.atmosphericPressurePa",
+                          "label": "ATMO PRESSURE [PA]",
+                          "format": "num1"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
+            },
+            {
+              "id": "imy0ia97t6c3m",
+              "span": 3,
+              "height": 320,
+              "kind": "panel",
+              "type": "target"
+            }
+          ]
         },
         {
           "id": "FLIGHT DIRECTOR / ATTITUDE INDICATOR",
           "span": 3,
           "height": 520,
           "kind": "panel",
-          "type": "navball"
+          "type": "navball",
+          "title": "NAV BALL"
         },
         {
           "id": "STABILITY AUGMENTATION",
           "span": 2,
           "height": 520,
           "kind": "panel",
-          "type": "sas"
+          "type": "sas",
+          "title": "SAS MODE"
         },
         {
-          "id": "kmxo4536k0zmf",
-          "span": 2,
+          "id": "MANUAL CONTROL — KEYBOARD / FLY-BY-WIRE",
+          "span": 10,
+          "height": 360,
+          "kind": "panel",
+          "type": "manual-control",
+          "title": "FLY-BY-WIRE"
+        }
+      ]
+    },
+    {
+      "id": "guido-copy",
+      "name": "PILOT",
+      "sub": "SINGLE PLAYER",
+      "roles": [
+        "SINGLE-PLAYER"
+      ],
+      "items": [
+        {
+          "id": "kmy0iqjz13dvx",
+          "span": 3,
+          "height": 510,
           "kind": "group",
           "frame": false,
           "layout": "stack",
           "items": [
             {
-              "id": "pmxnuptlt2gby",
-              "span": 2,
-              "height": 340,
+              "id": "pmy0ghu6z8ck9",
+              "span": 3,
+              "height": 230,
               "kind": "panel",
-              "type": "throttle"
+              "type": "custom",
+              "config": {
+                "modules": [
+                  {
+                    "id": "m0",
+                    "kind": "readouts",
+                    "config": {
+                      "items": [
+                        {
+                          "key": "v.altitude",
+                          "label": "ALTITUDE",
+                          "format": "dist"
+                        },
+                        {
+                          "key": "o.ApA",
+                          "label": "APOAPSIS",
+                          "format": "dist"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "id": "m1",
+                    "kind": "readouts",
+                    "config": {
+                      "items": [
+                        {
+                          "key": "dv.totalBurnTime",
+                          "label": "DV BURN TIME",
+                          "format": "duration"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "id": "m2",
+                    "kind": "readouts",
+                    "config": {
+                      "items": [
+                        {
+                          "key": "b.o.timeToAp",
+                          "label": "T-APOAPSIS",
+                          "format": "duration"
+                        }
+                      ]
+                    }
+                  }
+                ]
+              }
             },
             {
-              "id": "pmxnujj79059t",
-              "span": 2,
-              "height": 220,
+              "id": "pmy0gme6f9zgl",
+              "span": 3,
+              "height": 280,
               "kind": "panel",
-              "type": "stage-abort"
+              "type": "custom",
+              "title": "STAGE INFO",
+              "config": {
+                "modules": [
+                  {
+                    "id": "m0",
+                    "kind": "stage-table"
+                  }
+                ]
+              }
             }
           ]
         },
         {
-          "id": "MANUAL CONTROL — KEYBOARD / FLY-BY-WIRE",
-          "span": 8,
-          "height": 240,
+          "id": "imy0e562u13ia",
+          "span": 3,
+          "height": 510,
           "kind": "panel",
-          "type": "manual-control"
+          "type": "navball",
+          "title": "NAV BALL"
         },
         {
-          "id": "smxnv5x075rdz",
+          "id": "imy0e562u2ds8",
+          "span": 2,
+          "height": 510,
+          "kind": "panel",
+          "type": "sas",
+          "title": "SAS MODE"
+        },
+        {
+          "id": "imy0e562u5ulc",
           "span": 1,
-          "height": 110,
-          "kind": "spacer"
+          "height": 510,
+          "kind": "panel",
+          "type": "stage-abort"
+        },
+        {
+          "id": "imy0e562u4acs",
+          "span": 2,
+          "height": 510,
+          "kind": "panel",
+          "type": "throttle"
+        },
+        {
+          "id": "imy0e562u6gtw",
+          "span": 11,
+          "height": 360,
+          "kind": "panel",
+          "type": "manual-control",
+          "title": "FLY-BY-WIRE"
         }
       ]
     },
@@ -321,7 +488,7 @@
             {
               "id": "ORBITAL ELEMENTS",
               "span": 3,
-              "height": 440,
+              "height": 370,
               "kind": "panel",
               "type": "orbital-elements"
             },
@@ -334,25 +501,38 @@
           ]
         },
         {
-          "id": "pmxqyku0h0zvk",
+          "id": "kmxsinizb0dtd",
           "span": 5,
-          "kind": "panel",
-          "type": "orbit-map-3d",
-          "config": {
-            "trackOrbits": 2
-          }
+          "height": 930,
+          "kind": "group",
+          "frame": false,
+          "layout": "stack",
+          "items": [
+            {
+              "id": "pmxqyku0h0zvk",
+              "span": 5,
+              "height": 520,
+              "kind": "panel",
+              "type": "orbit-map-3d",
+              "config": {
+                "trackOrbits": 2
+              }
+            },
+            {
+              "id": "MANEUVER NODES",
+              "span": 5,
+              "height": 150,
+              "kind": "panel",
+              "type": "maneuver-nodes"
+            }
+          ]
         },
         {
           "id": "MANEUVER PLANNING",
           "span": 3,
+          "height": 680,
           "kind": "panel",
           "type": "maneuver"
-        },
-        {
-          "id": "MANEUVER NODES",
-          "span": 12,
-          "kind": "panel",
-          "type": "maneuver-nodes"
         }
       ]
     },
@@ -364,6 +544,7 @@
         {
           "id": "ATMOSPHERE",
           "span": 4,
+          "height": 390,
           "kind": "panel",
           "type": "data",
           "title": "ATMOSPHERE",
@@ -467,89 +648,93 @@
       "sub": "TIME / LANDING",
       "items": [
         {
-          "id": "MISSION CLOCKS",
+          "id": "kmy0j51632ps4",
           "span": 4,
-          "kind": "panel",
-          "type": "mission-clocks"
-        },
-        {
-          "id": "TIME WARP CONTROL",
-          "span": 4,
-          "kind": "panel",
-          "type": "time-warp"
-        },
-        {
-          "id": "RETRO — LANDING PREDICTION",
-          "span": 4,
-          "kind": "panel",
-          "type": "data",
-          "title": "RETRO — LANDING PREDICTION",
-          "config": {
-            "fields": [
-              {
-                "key": "land.timeToImpact",
-                "label": "TIME TO IMPACT",
-                "view": "seg",
-                "format": "num1",
-                "unit": "s",
-                "redBelow": 15
-              },
-              {
-                "key": "land.speedAtImpact",
-                "label": "IMPACT SPEED",
-                "view": "seg",
-                "format": "num1",
-                "unit": "m/s"
-              },
-              {
-                "key": "land.suicideBurnCountdown",
-                "label": "SUICIDE BURN IN",
-                "view": "seg",
-                "format": "num1",
-                "unit": "s",
-                "tone": "green",
-                "redBelow": 5,
-                "newRow": true
-              },
-              {
-                "key": "v.situationString",
-                "label": "SITUATION",
-                "view": "row",
-                "format": "text"
-              },
-              {
-                "key": "v.heightFromTerrain",
-                "label": "RADAR ALT",
-                "view": "row",
-                "format": "num0",
-                "unit": "m"
-              },
-              {
-                "key": "v.verticalSpeed",
-                "label": "VERT SPD",
-                "view": "row",
-                "format": "num1",
-                "unit": "m/s"
-              },
-              {
-                "key": "land.predictedLat",
-                "key2": "land.predictedLon",
-                "label": "IMPACT AT",
-                "view": "row",
-                "format": "latlon"
-              },
-              {
-                "key": "land.timeToImpact",
-                "label": "T-IMPACT",
-                "view": "row",
-                "format": "duration"
+          "kind": "group",
+          "frame": false,
+          "layout": "stack",
+          "items": [
+            {
+              "id": "RETRO — LANDING PREDICTION",
+              "span": 4,
+              "kind": "panel",
+              "type": "data",
+              "title": "RETRO — LANDING PREDICTION",
+              "config": {
+                "fields": [
+                  {
+                    "key": "land.timeToImpact",
+                    "label": "TIME TO IMPACT",
+                    "view": "seg",
+                    "format": "num1",
+                    "unit": "s",
+                    "redBelow": 15
+                  },
+                  {
+                    "key": "land.speedAtImpact",
+                    "label": "IMPACT SPEED",
+                    "view": "seg",
+                    "format": "num1",
+                    "unit": "m/s"
+                  },
+                  {
+                    "key": "land.suicideBurnCountdown",
+                    "label": "SUICIDE BURN IN",
+                    "view": "seg",
+                    "format": "num1",
+                    "unit": "s",
+                    "tone": "green",
+                    "redBelow": 5,
+                    "newRow": true
+                  },
+                  {
+                    "key": "v.situationString",
+                    "label": "SITUATION",
+                    "view": "row",
+                    "format": "text"
+                  },
+                  {
+                    "key": "v.heightFromTerrain",
+                    "label": "RADAR ALT",
+                    "view": "row",
+                    "format": "num0",
+                    "unit": "m"
+                  },
+                  {
+                    "key": "v.verticalSpeed",
+                    "label": "VERT SPD",
+                    "view": "row",
+                    "format": "num1",
+                    "unit": "m/s"
+                  },
+                  {
+                    "key": "land.predictedLat",
+                    "key2": "land.predictedLon",
+                    "label": "IMPACT AT",
+                    "view": "row",
+                    "format": "latlon"
+                  },
+                  {
+                    "key": "land.timeToImpact",
+                    "label": "T-IMPACT",
+                    "view": "row",
+                    "format": "duration"
+                  }
+                ]
               }
-            ]
-          }
+            },
+            {
+              "id": "TIME WARP CONTROL",
+              "span": 4,
+              "kind": "panel",
+              "type": "time-warp"
+            }
+          ]
         },
         {
-          "id": "GROUND TRACK",
-          "span": 12,
+          "id": "pmy0j47281y58",
+          "span": 8,
+          "height": 670,
           "kind": "panel",
           "type": "ground-track"
         }
@@ -602,7 +787,7 @@
       "items": [
         {
           "id": "ATTITUDE — SLOPE / TILT",
-          "span": 4,
+          "span": 3,
           "height": 460,
           "kind": "panel",
           "type": "rover-attitude"
@@ -689,16 +874,18 @@
           }
         },
         {
-          "id": "DRIVE CONTROL — WHEELS",
-          "span": 8,
-          "kind": "panel",
-          "type": "drive-control"
-        },
-        {
           "id": "TRACK",
-          "span": 4,
+          "span": 3,
+          "height": 380,
           "kind": "panel",
           "type": "track"
+        },
+        {
+          "id": "DRIVE CONTROL — WHEELS",
+          "span": 10,
+          "height": 350,
+          "kind": "panel",
+          "type": "drive-control"
         }
       ]
     },
@@ -868,7 +1055,7 @@
     },
     {
       "id": "GUIDO",
-      "name": "GUIDO",
+      "name": "PILOT",
       "description": "Attitude, SAS, flying inputs",
       "perms": {
         "command": true,
@@ -1001,7 +1188,7 @@
           "comms",
           "life"
         ],
-        "allTabs": true
+        "allTabs": false
       }
     },
     {
