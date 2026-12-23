@@ -168,13 +168,26 @@ function GroupView({ ref, item, tab, style, cls, edit, tools, handles }: ViewPro
   const framed = item.frame !== false;
   return (
     <section ref={ref as React.RefObject<HTMLElement>} className={`group ${framed ? "framed" : ""} ${cls}`} style={style} aria-label={item.title || "Group"} data-item={item.id} {...edit}>
-      {(framed || editing) && (
-        <h2 className={`plate group-plate ${editing ? "grab" : ""}`} draggable={editing} onDragStart={editing ? (e) => startItemDrag(e, item.id) : undefined} onDragEnd={endDrag}>
-          {editing && <span aria-hidden>⠿ </span>}
-          {item.title || (editing ? "GROUP" : "")}
-        </h2>
+      {framed ? (
+        <>
+          <h2 className={`plate group-plate ${editing ? "grab" : ""}`} draggable={editing} onDragStart={editing ? (e) => startItemDrag(e, item.id) : undefined} onDragEnd={endDrag}>
+            {editing && <span aria-hidden>⠿ </span>}
+            {item.title}
+          </h2>
+          {tools}
+        </>
+      ) : (
+        editing && (
+          // unframed: the plate and tools lie over the bottom-right corner, so they take no room and don't cover the first row's plates
+          <div className="container-bar">
+            <h2 className="plate group-plate grab" draggable onDragStart={(e) => startItemDrag(e, item.id)} onDragEnd={endDrag}>
+              <span aria-hidden>⠿ </span>
+              {item.title || "GROUP"}
+            </h2>
+            {tools}
+          </div>
+        )
       )}
-      {tools}
       <div
         className={`grid group-grid ${over ? "drop-into" : ""}`}
         style={item.height ? { height: "100%", overflow: "auto" } : undefined}
@@ -214,12 +227,13 @@ function StackView({ ref, item, tab, at, style, cls, edit, tools, handles }: Vie
   return (
     <div ref={ref as React.RefObject<HTMLDivElement>} className={`stack ${cls}`} style={style} data-item={item.id} {...edit}>
       {editing && (
-        <>
+        // over the bottom-right corner: the top edge holds the first panel's plate and tools
+        <div className="container-bar">
           <div className="stack-label" draggable onDragStart={(e) => startItemDrag(e, item.id)} onDragEnd={endDrag} title="Drag to move the whole stack">
             ⠿ STACK
           </div>
           {tools}
-        </>
+        </div>
       )}
       <ItemList items={item.items} tab={tab} group={item.id} outer={at} />
       {handles}
