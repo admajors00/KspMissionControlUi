@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { type CanvasLabel, writeLabels } from "../../ui/canvasLabels";
 import { type Basis, type Vec3, project } from "../../ui/navballMath";
 import type { GroundTrack } from "../../../shared/domain/orbit";
 import { type OrbitMark, cameraBasis, isHidden, surfacePoint } from "./orbit3d";
@@ -184,22 +185,8 @@ function drawScene(g: CanvasRenderingContext2D, w: number, h: number, s: OrbitSc
     g.fill();
     if (text) labels.push({ text, color, x: sx(p), y: sy(p), gap: r, alpha: g.globalAlpha, priority });
   };
-  /** Written last, the important ones first, each where it lands on no other, or left out. */
-  const labels: { text: string; color: string; x: number; y: number; gap: number; alpha: number; priority: number }[] = [];
-  const write = () => {
-    const used: { x: number; y: number; w: number }[] = [{ x: 4, y: 14, w: g.measureText(s.bodyName.toUpperCase()).width }];
-    for (const l of labels.sort((a, b) => b.priority - a.priority)) {
-      const w = g.measureText(l.text).width;
-      const right = l.x + l.gap + 3, left = l.x - l.gap - 3 - w, above = l.y - l.gap - 1, below = l.y + l.gap + 11;
-      const spot = [[right, above], [right, below], [left, above], [left, below]].find(([x, y]) => !used.some((u) => x < u.x + u.w + 2 && u.x < x + w + 2 && Math.abs(y - u.y) < 12));
-      if (!spot) continue;
-      used.push({ x: spot[0], y: spot[1], w });
-      g.globalAlpha = l.alpha;
-      g.fillStyle = l.color;
-      g.fillText(l.text, spot[0], spot[1]);
-    }
-    g.globalAlpha = 1;
-  };
+  const labels: CanvasLabel[] = [];
+  const write = () => writeLabels(g, labels, [{ x: 4, y: 14, w: g.measureText(s.bodyName.toUpperCase()).width }]);
   const diamond = (p: Seen, r: number, color: string) => {
     g.fillStyle = color;
     g.beginPath();
