@@ -1,10 +1,11 @@
-import type { CommandResult, CraftDirectory, CraftInfo, CraftSelection, LinkCapabilities, LinkState, OrbitDirectory, RoutableLink, TargetDirectory, TargetInfo, TelemetryValues } from "../types";
+import type { CommandResult, CraftDirectory, CraftInfo, CraftSelection, LinkCapabilities, LinkState, OrbitDirectory, RoutableLink, SurfaceDirectory, TargetDirectory, TargetInfo, TelemetryValues } from "../types";
 import { KRPC } from "../ids";
 import { type CommandRegistry, defaultCommands } from "./commandMap";
 import { CraftTracker, type SelectionStore } from "./CraftTracker";
 import { KrpcCommands } from "./KrpcCommands";
 import { type ConnectionOptions, KrpcConnection } from "./KrpcConnection";
 import { KrpcOrbits } from "./KrpcOrbits";
+import { KrpcSurface } from "./KrpcSurface";
 import { KrpcTelemetry } from "./KrpcTelemetry";
 import type { KrpcSession } from "../../../../shared/krpc/session";
 import { SITUATION_TEXT, type TelemetryRegistry, defaultTelemetry } from "./telemetryMap";
@@ -31,6 +32,7 @@ export class KrpcLink implements RoutableLink, CraftDirectory, TargetDirectory, 
   readonly craft: CraftDirectory = this;
   readonly targets: TargetDirectory = this;
   readonly orbits: OrbitDirectory;
+  readonly surface: SurfaceDirectory;
   private readonly connection: KrpcConnection;
   private readonly tracker: CraftTracker;
   private readonly telemetry: KrpcTelemetry;
@@ -42,6 +44,7 @@ export class KrpcLink implements RoutableLink, CraftDirectory, TargetDirectory, 
     this.connection = new KrpcConnection(opts.open, opts);
     this.tracker = new CraftTracker(opts.selection);
     this.orbits = new KrpcOrbits(() => this.connection.getSession(), (id) => this.tracker.vesselById(id));
+    this.surface = new KrpcSurface(() => this.connection.getSession(), (id) => this.tracker.vesselById(id));
     const ctx = {
       session: () => this.connection.getSession(),
       craft: () => this.tracker.getHandles(),

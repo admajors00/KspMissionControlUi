@@ -6,6 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { WebSocketServer } from "ws";
 import { startKrpcMock } from "../../../../mock/krpc";
 import { createMockWorld } from "../../../../mock/krpcWorld";
+import { MOCK_WAYPOINTS, mockTerrain } from "../../../../mock/terrain";
 import { KrpcLink } from "./KrpcLink";
 import { openKrpcSession } from "../../../../shared/krpc/session";
 
@@ -135,5 +136,21 @@ describe("kRPC integration", () => {
     expect(orbits[relay.id]).toMatchObject({ body: "Kerbin" });
     expect(orbits[relay.id].inc).toBeCloseTo(51.6, 6);
     expect(360 / orbits[relay.id].motion).toBeCloseTo(1958, 0);
+  });
+
+  it("reads where craft are on the surface, the terrain and the waypoints", async () => {
+    const rover = (await link.listCraft()).find((c) => c.name === "Rover R-1")!;
+    const at = await link.surface.craftPositions([rover.id, "999999"]);
+    expect(Object.keys(at)).toEqual([rover.id]);
+    expect(at[rover.id]).toMatchObject({ body: "Kerbin" });
+    expect(at[rover.id].lat).toBeCloseTo(-0.0972, 1);
+    expect(at[rover.id].lon).toBeCloseTo(-74.5577, 1);
+
+    const points = [{ lat: 0, lon: 0 }, { lat: 45, lon: 120 }];
+    expect(await link.surface.terrain("Kerbin", points)).toEqual(points.map((p) => mockTerrain("Kerbin", p.lat, p.lon)));
+    await expect(link.surface.terrain("Nowhere", points)).rejects.toThrow();
+    expect(await link.surface.hasOcean("Kerbin")).toBe(true);
+    expect(await link.surface.hasOcean("Mun")).toBe(false);
+    expect(await link.surface.waypoints()).toEqual(MOCK_WAYPOINTS);
   });
 });
