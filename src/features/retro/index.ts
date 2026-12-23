@@ -1,15 +1,40 @@
 import type { FeatureModule } from "../../app/feature";
+import { defineModule } from "../../app/module";
 import { definePreset } from "../../app/panel";
 import { action } from "../../core/api/protocol";
 import { CMD, K, WARP_RATES } from "../../core/api/keys";
-import { buttons, readouts, rotary } from "../../core/layout/instruments";
+import { buttons, readouts, rotary, widget } from "../../core/layout/instruments";
+import { type GroundTrackConfig, GroundTrackMap, GroundTrackSettings, parseGroundTrack } from "./GroundTrackMap";
 
 const warpLabel = (r: number) => `${r >= 1000 ? r / 1000 + "K" : r}×`;
 
-/** Mission clocks and time warp. Warp and pause work without an antenna, so their controls only need the link and the role. */
+/**
+ * Mission clocks, time warp and the ground track map. Warp and pause work without an antenna, so their controls only
+ * need the link and the role.
+ */
 export const retro: FeatureModule = {
   id: "retro",
+  modules: [
+    defineModule<GroundTrackConfig>({
+      kind: "ground-track-map",
+      title: "GROUND TRACK MAP",
+      category: "TRAJECTORY",
+      description: "A flat map of the body: terrain, the path flown and ahead, where the craft comes down, and other craft and places on the surface.",
+      defaultConfig: () => parseGroundTrack({}),
+      parseConfig: parseGroundTrack,
+      Render: GroundTrackMap,
+      Settings: GroundTrackSettings,
+    }),
+  ],
   panels: [
+    definePreset({
+      type: "ground-track",
+      title: "GROUND TRACK",
+      category: "TRAJECTORY",
+      description: "A flat map of the body: terrain, the path flown and ahead, where the craft comes down, and other craft and places on the surface.",
+      span: 8,
+      modules: () => [widget("ground-track-map")],
+    }),
     definePreset({
       type: "mission-clocks",
       title: "MISSION CLOCKS",

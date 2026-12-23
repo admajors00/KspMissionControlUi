@@ -546,6 +546,12 @@
               }
             ]
           }
+        },
+        {
+          "id": "GROUND TRACK",
+          "span": 12,
+          "kind": "panel",
+          "type": "ground-track"
         }
       ]
     },

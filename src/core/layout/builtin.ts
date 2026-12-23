@@ -130,6 +130,7 @@ export const BUILTIN_TABS: TabDef[] = [
         { key: K.predictedLat, key2: K.predictedLon, label: "IMPACT AT", view: "row", format: "latlon" },
         { key: K.timeToImpact, label: "T-IMPACT", view: "row", format: "duration" },
       ]),
+      P("GROUND TRACK", "ground-track", 12),
     ],
   },
   {
