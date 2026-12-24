@@ -117,3 +117,12 @@ describe("error boundary", () => {
     expect(ErrorBoundary.getDerivedStateFromProps({ ...props, resetKey: 2 }, { error: "bad value", key: 1 })).toEqual({ error: null, key: 2 });
   });
 });
+
+describe("commands that need a mod", () => {
+  it("disables a custom button whose command needs a mod that isn't installed", () => {
+    const stack = <ModuleStack modules={[{ id: "m0", kind: "buttons", config: { items: [{ label: "PRO", cmd: "mj.prograde" }] } }]} itemId="x" />;
+    const signal = (s: Services) => s.telemetry.receive({ "p.paused": 0, "a.mods": { mechjeb: false } });
+    expect(draw(stack, signal)).toContain('title="NEEDS MECHJEB"');
+    expect(draw(stack, (s) => (signal(s), s.telemetry.receive({ "a.mods": { mechjeb: true } })))).not.toContain("NEEDS MECHJEB");
+  });
+});

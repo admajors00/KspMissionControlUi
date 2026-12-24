@@ -124,6 +124,7 @@ export function GuardedSwitch(props: {
   disabled?: boolean;
   /** Require a second confirm flip within this window (ms) after arming. */
   armMs?: number;
+  title?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [armed, setArmed] = useState(false);
@@ -162,7 +163,7 @@ export function GuardedSwitch(props: {
   };
 
   return (
-    <div className="guarded">
+    <div className="guarded" title={props.title}>
       <div className="gs-label">{props.label}</div>
       <div className="gs-housing">
         <div className="gs-base">

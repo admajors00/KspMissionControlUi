@@ -1,4 +1,4 @@
-import { useLinkState, useMyRole, useParts, usePartsPolling, useRoles, useSend, useServices, useSignal, useTelemetry } from "../../app/hooks";
+import { useLinkState, useMissingMod, useMyRole, useParts, usePartsPolling, useRoles, useSend, useServices, useSignal, useTelemetry } from "../../app/hooks";
 import { asBool } from "../../core/api/protocol";
 import { KRPC } from "../../core/links/ids";
 import { GuardedSwitch, PushButton } from "../../ui/components";
@@ -49,7 +49,8 @@ function CommandSwitch({ sw, target }: { sw: SwitchDef; target: CommandTarget })
   const on = target.stateKey ? (asBool(raw) ?? false) : undefined;
   const { ok, why } = usePermission(sw);
   const cmd = commandToSend(target, on);
-  return <Switch sw={sw} on={on} ok={ok} why={why} fire={() => send(cmd)} detail={cmd} />;
+  const missing = useMissingMod()(cmd);
+  return <Switch sw={sw} on={on} ok={ok && !missing} why={missing ?? why} fire={() => send(cmd)} detail={cmd} />;
 }
 
 function PartSwitch({ sw, target }: { sw: SwitchDef; target: PartTarget }) {

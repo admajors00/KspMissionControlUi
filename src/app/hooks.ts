@@ -1,11 +1,11 @@
-import { useEffect } from "react";
+import { useCallback, useEffect } from "react";
 import { useStore } from "zustand";
 import { useShallow } from "zustand/react/shallow";
 import type { TabDef } from "../../shared/config/model";
 import type { Difficulty, PublicState } from "../../shared/ops/protocol";
 import { type Role, type RoleDef, type RolePerms, permsOf } from "../../shared/ops/roles";
 import { K } from "../core/api/keys";
-import { modInstalled } from "../core/api/mods";
+import { modForCommand, modInstalled, modTitle } from "../core/api/mods";
 import { type TelemetryValue, asNumber } from "../core/api/protocol";
 import { type LayoutState, tabsOf } from "../core/layout/LayoutStore";
 import type { LinkState } from "../core/links/types";
@@ -74,6 +74,21 @@ export function useLinkState(id: string): LinkState {
 /** Is this mod reported in Telemachus's `a.mods`? False until Telemachus has said (see core/api/mods.ts). */
 export function useModInstalled(mod: string): boolean {
   return useTelemetryState((s) => modInstalled(s.values[K.mods], mod));
+}
+
+/**
+ * Why a command can't be sent because the mod it needs is missing ("NEEDS MECHJEB"), or undefined. For controls
+ * whose command is the user's choice, such as a custom button set to `mj.prograde`.
+ */
+export function useMissingMod(): (command: string) => string | undefined {
+  const mods = useTelemetryState((s) => s.values[K.mods]);
+  return useCallback(
+    (command: string) => {
+      const mod = modForCommand(command);
+      return mod && !modInstalled(mods, mod) ? `NEEDS ${modTitle(mod)}` : undefined;
+    },
+    [mods],
+  );
 }
 
 /** Can the craft hear us? `code` is Telemachus's p.paused (0 = flight signal good); canCommand also asks the role. */
