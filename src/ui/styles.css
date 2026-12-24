@@ -4,13 +4,12 @@
  */
 
 /* why a module or part of one can't be shown (widgets/Needs.tsx, layout/gates.tsx) */
-.needs { font-size: 12px; line-height: 1.4; }
+.needs { line-height: 1.4; }
 .needs .dim { margin-top: 4px; }
 
 .btn-grid.cols-2 { grid-template-columns: repeat(2, 1fr); }
 
 /* a part that failed (ui/ErrorBoundary.tsx) */
-.failed { font-size: 12px; }
 .failed-tools { display: flex; gap: 8px; margin-top: 6px; }
 
 /*
