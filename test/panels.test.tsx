@@ -11,6 +11,7 @@ import { PanelContents } from "../src/layout/PanelContents";
 import { ModuleListEditor } from "../src/layout/modules/ModuleListEditor";
 import { MODULE_TYPES, PANEL_TYPES, titleOf } from "../src/layout/registry";
 import { TabView } from "../src/layout/TabView";
+import { ErrorBoundary } from "../src/ui/ErrorBoundary";
 import { fakeServices, joinHub, meetEverything } from "./fakes";
 
 const panelsIn = (items: Item[]): PanelItem[] => items.flatMap((i) => (i.kind === "panel" ? [i] : i.kind === "group" ? panelsIn(i.items) : []));
@@ -104,5 +105,15 @@ describe("module registry", () => {
       const mods = def.modulesOf?.({ kind: "panel", id: "x", type: def.type, span: 4 }) ?? [];
       expect(mods.filter((m) => !MODULE_TYPES.has(m.kind)).map((m) => `${def.type}: ${m.kind}`)).toEqual([]);
     }
+  });
+});
+
+describe("error boundary", () => {
+  it("keeps what failed, and tries again when its reset key changes", () => {
+    const failed = ErrorBoundary.getDerivedStateFromError(new Error("bad value"));
+    expect(failed.error).toBe("bad value");
+    const props = { what: "MODULE", children: null };
+    expect(ErrorBoundary.getDerivedStateFromProps({ ...props, resetKey: 1 }, { error: "bad value", key: 1 })).toBeNull();
+    expect(ErrorBoundary.getDerivedStateFromProps({ ...props, resetKey: 2 }, { error: "bad value", key: 1 })).toEqual({ error: null, key: 2 });
   });
 });

@@ -8,3 +8,7 @@
 .needs .dim { margin-top: 4px; }
 
 .btn-grid.cols-2 { grid-template-columns: repeat(2, 1fr); }
+
+/* a part that failed (ui/ErrorBoundary.tsx) */
+.failed { font-size: 12px; }
+.failed-tools { display: flex; gap: 8px; margin-top: 6px; }
