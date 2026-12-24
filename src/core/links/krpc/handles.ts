@@ -12,6 +12,8 @@ export interface CraftHandles {
   flightSurface: SpaceCenter.Flight;
   /** Flight in the body's rotating frame: surface speed and vertical speed. */
   flightBody: SpaceCenter.Flight;
+  /** Centred on the craft: x up, y north, z east. */
+  surfaceFrame: SpaceCenter.ReferenceFrame;
   /** The body's non-rotating frame, for orbit-frame position and velocity. */
   bodyNonRotating: SpaceCenter.ReferenceFrame;
 }
@@ -26,7 +28,7 @@ export interface Handles extends GlobalHandles {
 }
 
 export async function resolveCraftHandles(vessel: SpaceCenter.Vessel): Promise<CraftHandles> {
-  const [control, orbit, resources, comms, surfaceRef] = await Promise.all([
+  const [control, orbit, resources, comms, surfaceFrame] = await Promise.all([
     vessel.getControl(),
     vessel.getOrbit(),
     vessel.getResources(),
@@ -35,6 +37,6 @@ export async function resolveCraftHandles(vessel: SpaceCenter.Vessel): Promise<C
   ]);
   const body = await orbit.getBody();
   const [bodyRef, bodyNonRotating] = await Promise.all([body.getReferenceFrame(), body.getNonRotatingReferenceFrame()]);
-  const [flightSurface, flightBody] = await Promise.all([vessel.flight(surfaceRef), vessel.flight(bodyRef)]);
-  return { vessel, control, orbit, body, resources, comms, flightSurface, flightBody, bodyNonRotating };
+  const [flightSurface, flightBody] = await Promise.all([vessel.flight(surfaceFrame), vessel.flight(bodyRef)]);
+  return { vessel, control, orbit, body, resources, comms, flightSurface, flightBody, surfaceFrame, bodyNonRotating };
 }

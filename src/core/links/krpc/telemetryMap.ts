@@ -6,6 +6,7 @@
  * Open for extension, closed for modification: support for a new key is one `register` call, here or from
  * anywhere else; KrpcLink never changes.
  */
+import type { SpaceCenter } from "@krpc-org/krpc";
 import type { TelemetryValue } from "../../api/protocol";
 import { K } from "../../api/keys";
 import type { CraftHandles, GlobalHandles } from "./handles";
@@ -30,7 +31,22 @@ export interface DerivedEntry {
   compute: (deps: (TelemetryValue | undefined)[]) => TelemetryValue | undefined;
 }
 
-export type TelemetryEntry = StreamEntry | DerivedEntry;
+/**
+ * A stream on an object the game can swap for another (its target, the next node). `deps` are keys whose raw values
+ * lead to the object; the stream moves whenever `pick` finds a different one, and the key is blank when there's none.
+ */
+export interface FollowEntry {
+  kind: "follow";
+  scope: "craft";
+  activeOnly?: boolean;
+  deps: string[];
+  pick: (deps: unknown[]) => object | null | undefined;
+  /** Exactly one remote call, as for a StreamEntry. */
+  call: (found: object, craft: CraftHandles) => Promise<unknown>;
+  convert?: StreamEntry["convert"];
+}
+
+export type TelemetryEntry = StreamEntry | DerivedEntry | FollowEntry;
 
 export class TelemetryRegistry {
   private readonly exact = new Map<string, TelemetryEntry>();
@@ -68,6 +84,9 @@ const enumName = (v: unknown) => (v && typeof v === "object" && "name" in v ? St
 /** kRPC reference frames are left-handed with y along the spin axis; KSP's orbit frame swaps y and z. */
 const zup = (v: unknown) => (Array.isArray(v) && v.length === 3 ? [v[0], v[2], v[1]] : undefined);
 
+/** kRPC's surface frame is x up, y north, z east. */
+const northEastUp = (v: unknown) => (Array.isArray(v) && v.length === 3 ? [v[1], v[2], v[0]] : undefined);
+
 /** Readable situation, like KSP's own Vessel.GetSituationString that Telemachus reports. */
 export const SITUATION_TEXT: Record<string, string> = {
   preLaunch: "Pre-Launch",
@@ -99,6 +118,10 @@ export const KR = {
   gamePaused: "krpc.paused",
   packed: "krpc.packed",
   canCommunicate: "krpc.canCommunicate",
+  targetPort: "krpc.targetPort",
+  targetVessel: "krpc.targetVessel",
+  targetBody: "krpc.targetBody",
+  nodes: "krpc.nodes",
 } as const;
 
 /** Signal code for a craft on rails (beyond physics range): it ignores control input. */
@@ -181,6 +204,30 @@ export function defaultTelemetry(): TelemetryRegistry {
   r.register(K.heading, craft((c) => c.flightSurface.getHeading()))
     .register(K.pitch, craft((c) => c.flightSurface.getPitch()))
     .register(K.roll, craft((c) => c.flightSurface.getRoll(), (v) => (typeof v === "number" ? -v : undefined)));
+
+  // --- where the target and the next burn are. Measured from the craft in the game itself: orbits read at
+  // different moments (or over different links) are hundreds of metres apart, which is no use for docking.
+  r.register(KR.targetPort, global((g) => g.spaceCenter.getTargetDockingPort()))
+    .register(KR.targetVessel, global((g) => g.spaceCenter.getTargetVessel()))
+    .register(KR.targetBody, global((g) => g.spaceCenter.getTargetBody()))
+    .register(KR.nodes, craft((c) => c.control.getNodes()))
+    .register(K.tarOffset, {
+      kind: "follow",
+      scope: "craft",
+      activeOnly: true, // KSP's target belongs to its active craft
+      deps: [KR.targetPort, KR.targetVessel, KR.targetBody],
+      pick: (found) => found.find((t): t is object => !!t),
+      call: (t, c) => (t as SpaceCenter.Vessel | SpaceCenter.CelestialBody | SpaceCenter.DockingPort).position(c.surfaceFrame),
+      convert: northEastUp,
+    })
+    .register(K.nodeBurn, {
+      kind: "follow",
+      scope: "craft",
+      deps: [KR.nodes],
+      pick: ([nodes]) => (Array.isArray(nodes) ? (nodes[0] as object | undefined) : undefined),
+      call: (n, c) => (n as SpaceCenter.Node).remainingBurnVector(c.surfaceFrame),
+      convert: northEastUp,
+    });
 
   // --- delta-v
   r.register(K.dvReady, craft((c) => c.vessel.getDeltaVReady()))

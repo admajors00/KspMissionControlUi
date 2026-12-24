@@ -9,6 +9,8 @@ import { create, fromBinary, toBinary } from "@bufbuild/protobuf";
 import { BinaryReader, BinaryWriter } from "@bufbuild/protobuf/wire";
 import { WebSocketServer, type WebSocket } from "ws";
 import { meanAnomaly } from "../shared/domain/kepler";
+import { elementsAt, positionAt } from "../shared/domain/orbit";
+import { add, burnDirection, cross, dot, muOfState, stateAtUT, stateOf, sub as minus, unit } from "../shared/domain/state";
 import { mockBody, mockBodyOrbit, mockGM } from "./bodies";
 import type { MockPart, MockPartsSim } from "./parts";
 import { MOCK_WAYPOINTS, mockBiome, mockHasOcean, mockTerrain } from "./terrain";
@@ -78,6 +80,8 @@ export interface MockWorld {
   rotationAngle(body: string): number;
   /** KSP's target (the active craft's), shared with the Telemachus mock. */
   target: MockTarget | null;
+  /** The active craft's maneuver nodes, shared with the Telemachus mock; Δv is radial, normal, prograde. */
+  nodes(): { UT: number; dv: Vec3 }[];
 }
 
 export type MockTarget = { kind: "body"; name: string } | { kind: "vessel"; name: string; craft: number };
@@ -228,6 +232,7 @@ function procedures(world: MockWorld, objects: Objects): Proc[] {
     world.target = b ? { kind: "body", name: objects.get(b as bigint, "CelestialBody").body! } : null;
   });
   sc("get_TargetVessel", [], t.ncls("Vessel"), () => (world.target?.kind === "vessel" ? vesselId(world.target.craft) : null));
+  sc("get_TargetDockingPort", [], t.ncls("DockingPort"), () => null);
   sc("set_TargetVessel", [t.ncls("Vessel")], undefined, ([v]) => {
     if (!v) return void (world.target = null);
     const { c, i } = craftOf(v);
@@ -266,10 +271,44 @@ function procedures(world: MockWorld, objects: Objects): Proc[] {
     const f = objects.get(frame as bigint, "ReferenceFrame");
     return objects.id({ cls: "Flight", craft: i, frame: f.frame === "bodyRotating" ? "body" : "surface" });
   });
-  const vec = (which: "position" | "velocity") =>
-    sc(`Vessel_${pascal(which)}`, [t.cls("Vessel"), t.cls("ReferenceFrame")], t.tuple3, ([self]) => craftOf(self).c.stateVectors()[which]);
-  vec("position");
-  vec("velocity");
+  // Positions in KSP's orbit frame, from the star, so that anything can be measured from anything
+  const swap = (v: Vec3): Vec3 => [v[0], v[2], v[1]];
+  const bodyAt = (name: string): Vec3 => {
+    const o = mockBodyOrbit(name, world.ut());
+    return o ? add(bodyAt(o.parent), positionAt({ ...o, ta: o.trueAnomaly }, o.trueAnomaly)) : [0, 0, 0];
+  };
+  const craftAt = (c: MockCraft) => add(bodyAt(c.body), swap(c.stateVectors().position));
+  /** A vector in a craft's surface frame: up, north, east. */
+  const inSurfaceFrame = (c: MockCraft, v: Vec3): Vec3 => {
+    const up = unit(swap(c.stateVectors().position)), east = unit(cross([0, 0, 1], up));
+    return [dot(v, up), dot(v, cross(up, east)), dot(v, east)];
+  };
+  /** A point in a frame: a craft's surface frame, or its body's (only ever asked for things at that body). */
+  const seenFrom = (frame: unknown, at: Vec3): Vec3 => {
+    const f = objects.get(frame as bigint, "ReferenceFrame");
+    if (f.frame !== "surface") return swap(minus(at, bodyAt(f.body!)));
+    const c = world.crafts[f.craft!];
+    return inSurfaceFrame(c, minus(at, craftAt(c)));
+  };
+  sc("Vessel_Position", [t.cls("Vessel"), t.cls("ReferenceFrame")], t.tuple3, ([self, frame]) => seenFrom(frame, craftAt(craftOf(self).c)));
+  sc("Vessel_Velocity", [t.cls("Vessel"), t.cls("ReferenceFrame")], t.tuple3, ([self]) => craftOf(self).c.stateVectors().velocity);
+  sc("CelestialBody_Position", [t.cls("CelestialBody"), t.cls("ReferenceFrame")], t.tuple3, ([self, frame]) => seenFrom(frame, bodyAt(objects.get(self as bigint, "CelestialBody").body!)));
+
+  // Maneuver nodes (the active craft's; the mock's burns don't use them up)
+  sc("Control_get_Nodes", [t.cls("Control")], t.list(t.cls("Node")), ([self]) => {
+    const { i } = craftOf(self, "Control");
+    return i === world.active ? world.nodes().map((_, j) => objects.id({ cls: "Node", craft: i, sub: j })) : [];
+  });
+  sc("Node_RemainingBurnVector", [t.cls("Node"), t.cls("ReferenceFrame")], t.tuple3, ([self, frame]) => {
+    const { c, o } = craftOf(self, "Node");
+    const node = world.nodes()[o.sub!];
+    if (!node) throw new Error("Node does not exist");
+    const d = c.orbit(), deg = 180 / Math.PI;
+    const el = { sma: d.semiMajorAxis, ecc: d.eccentricity, inc: d.inclination * deg, lan: d.longitudeOfAscendingNode * deg, argPe: d.argumentOfPeriapsis * deg, ta: d.trueAnomaly * deg };
+    const orbit = stateAtUT(el, world.ut(), mockGM(c.body), c.body);
+    const f = objects.get(frame as bigint, "ReferenceFrame");
+    return inSurfaceFrame(world.crafts[f.craft!], burnDirection(stateOf(elementsAt(orbit, node.UT), muOfState(orbit)), node.dv));
+  });
 
   // Orbit and body
   const RAD = Math.PI / 180;
@@ -552,6 +591,7 @@ function procedures(world: MockWorld, objects: Objects): Proc[] {
 
 function serviceDefinitions(procs: Proc[]) {
   const classes = [
+    "Node", "DockingPort",
     "Vessel", "Control", "Orbit", "CelestialBody", "Resources", "Comms", "Flight", "ReferenceFrame",
     "Parts", "Part", "Resource", "ReactionWheel", "Engine", "SolarPanel", "Antenna", "Radiator", "Light",
     "ResourceConverter", "ResourceDrain", "ResourceTransfer", "Module", "PartField", "PartEvent", "WaypointManager", "Waypoint",

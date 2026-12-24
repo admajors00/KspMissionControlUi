@@ -84,7 +84,7 @@ interface Att {
  * KSP-style navball: a gimbal ball that turns about all three axes. The centre is where the nose points; the
  * yellow chevron stays fixed, like the vessel marker in KSP. Angles are Telemachus's n.heading / n.pitch /
  * n.roll (roll positive = left wing down). Optional `input` drives the control-input gauges (pitch left, yaw
- * below, roll above); `markers` draws prograde/normal/radial markers; `speed` adds KSP's speed readout.
+ * below, roll above); `markers` draws prograde, normal, radial, maneuver and target markers; `speed` adds KSP's speed readout.
  */
 export function Navball(props: {
   heading?: number;
@@ -280,6 +280,9 @@ const MARKER_COLOR: Record<NavMarker["kind"], string> = {
   antinormal: "#d65cf0",
   radialOut: "#46d6ea",
   radialIn: "#46d6ea",
+  maneuver: "#7088ff",
+  target: "#ff5fa8",
+  antitarget: "#ff5fa8",
 };
 
 /** KSP's marker glyphs, drawn flat at each marker's spot on the visible face of the ball. */
@@ -367,6 +370,33 @@ function drawMarkers(g: CanvasRenderingContext2D, b: Basis, px: number, dpr: num
           ring();
           for (let i = 0; i < 4; i++) spoke(Math.PI / 4 + (i * Math.PI) / 2, s * 0.15, s * 0.55);
         });
+        break;
+      case "maneuver": // three prongs round a centre dot, each ending in a bar
+        stroke(w * 1.2, () => {
+          for (let i = 0; i < 3; i++) {
+            const a = -Math.PI / 2 + (i * 2 * Math.PI) / 3;
+            spoke(a, s * 0.3, s * 0.85);
+            g.moveTo(Math.cos(a - 0.5) * s * 0.85, Math.sin(a - 0.5) * s * 0.85);
+            g.arc(0, 0, s * 0.85, a - 0.5, a + 0.5);
+          }
+        });
+        dotAt();
+        break;
+      case "target": // broken ring with a centre dot
+        stroke(w, () => {
+          for (let i = 0; i < 4; i++) {
+            const a = (i * Math.PI) / 2;
+            g.moveTo(Math.cos(a - 0.45) * s * 0.7, Math.sin(a - 0.45) * s * 0.7);
+            g.arc(0, 0, s * 0.7, a - 0.45, a + 0.45);
+          }
+        });
+        dotAt();
+        break;
+      case "antitarget": // three spokes round a centre dot
+        stroke(w, () => {
+          for (let i = 0; i < 3; i++) spoke(Math.PI / 2 + (i * 2 * Math.PI) / 3, s * 0.35, s * 0.9);
+        });
+        dotAt();
         break;
     }
     g.restore();

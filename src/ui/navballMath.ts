@@ -74,7 +74,7 @@ export function basisFromTelemachus(heading: number, pitch: number, telemachusRo
 
 // ---------- orbit-frame vectors → navball markers ----------
 
-export type MarkerKind = "prograde" | "retrograde" | "normal" | "antinormal" | "radialOut" | "radialIn";
+export type MarkerKind = "prograde" | "retrograde" | "normal" | "antinormal" | "radialOut" | "radialIn" | "maneuver" | "target" | "antitarget";
 export interface NavMarker {
   kind: MarkerKind;
   /** Unit direction in (N, E, U). */
@@ -108,6 +108,15 @@ export function horizonAxes(pos: Vec3): { N: Vec3; E: Vec3; U: Vec3 } | null {
 export function toNEU(ax: { N: Vec3; E: Vec3; U: Vec3 }, v: Vec3): Vec3 | null {
   const d: Vec3 = [dot(v, ax.N), dot(v, ax.E), dot(v, ax.U)];
   return norm(d);
+}
+
+/** The next burn's marker, and the target's with its opposite, from directions in (N, E, U) of any length. */
+export function aimMarkers(burn: Vec3 | null | undefined, target: Vec3 | null | undefined): NavMarker[] {
+  const b = burn && norm(burn), t = target && norm(target);
+  return [
+    ...(t ? [{ kind: "target" as const, dir: t }, { kind: "antitarget" as const, dir: scale(t, -1) }] : []),
+    ...(b ? [{ kind: "maneuver" as const, dir: b }] : []),
+  ];
 }
 
 /** Velocity relative to the rotating surface: orbital velocity minus the ground's eastward motion. */

@@ -443,6 +443,7 @@ export function createMockWorld(sim: SimAccess): MockWorldX {
     ut: () => Number(s.ut),
     get paused() { return !!s.paused; },
     set paused(v: boolean) { s.paused = v; },
+    nodes: () => (s.nodes as { UT: number; dv: Vec3 }[] | undefined) ?? [],
     get target() { return (s.target as MockWorld["target"]) ?? null; },
     set target(v) { s.target = v; },
     get warpIndex() { return Number(s.warpIndex) || 0; },

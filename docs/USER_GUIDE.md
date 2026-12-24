@@ -9,7 +9,7 @@ How to use each station and the layout editor. Setup is in the [README](../READM
 | FLIGHT | Overview | Altitude, velocity, Ap/Pe, strip charts, caution and warning panel, camera feed, STAGE and ABORT |
 | CAPCOM | Command | SAS, RCS, gear, brakes, lights, AG1–10, uplink/downlink log, raw command line, critical commands (quicksave/quickload/revert) |
 | BOOSTER | Propulsion | Throttle lever, ΔV and per-stage table, mass, consumables gauges |
-| GUIDO | Guidance | KSP-style navball with prograde/normal/radial markers, SAS mode rotary switch, MechJeb SmartASS, keyboard/fly-by-wire manual control |
+| GUIDO | Guidance | KSP-style navball with prograde/normal/radial/maneuver/target markers, SAS mode rotary switch, MechJeb SmartASS, keyboard/fly-by-wire manual control |
 | FIDO | Flight dynamics | Orbital elements, orbit plot (the **3D ORBIT MAP** is in the palette), target (pick another craft, listed with its situation, or a body; craft need kRPC), maneuver planning (draw up and edit nodes) and the maneuver node list |
 | EECOM | Environment | Pressures, temperatures, thermal margins, EC, crew |
 | RETRO | Time and landing | MET/UT clocks, time-warp rotary switch, pause, impact prediction, the **ground track map** |
@@ -51,6 +51,7 @@ GUIDO's attitude indicator works like KSP's navball: a gimbal ball that turns in
 ![Navball with prograde, normal and radial markers](navball-markers.png)
 
 - **Markers:** prograde / retrograde (yellow-green), normal / anti-normal (magenta) and radial out / in (cyan), worked out from Telemachus's orbit vectors `o.pos` and `o.vel`. Normal and radial come from the orbit, as in KSP.
+- **Maneuver and target:** the next node's burn (blue) and the target / anti-target (pink) appear while there is a node or a target. With kRPC they are measured in the game, so the burn marker follows what's left of the burn and a targeted docking port is marked itself. Without kRPC they are worked out from the orbits Telemachus reports: the burn marker then shows the burn as planned, and a target only shows while it orbits the same body as the craft (or is that body). KSP's target belongs to its active craft, so neither target marker shows while you follow another one.
 - **Speed mode:** **AUTO** uses surface mode on the ground and low in the atmosphere (below half the atmosphere height) and orbit mode above, like KSP. **SURFACE** / **ORBIT** force one. In surface mode prograde follows velocity relative to the ground (the body's rotation is removed using its sidereal period from `shared/domain/bodies.ts`).
 - **Roll convention:** Telemachus's `n.roll` is Unity's `eulerAngles.z`, positive = left wing down. A VAB rocket on the pad reports about -90°, so the ball shows east on the right, as KSP does.
 - **Control gauges:** while keyboard control is armed, the pointers around the ball show the pitch / yaw / roll being sent.

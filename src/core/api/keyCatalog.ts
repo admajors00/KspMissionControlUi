@@ -34,7 +34,7 @@ function pretty(name: string): string {
 
 /** Curated keys the consoles already use, with readable labels and a sensible default format. */
 export const CURATED_KEYS: { key: string; label: string; format: string; unit?: string }[] = Object.entries(K)
-  .filter(([, key]) => !["a.api", "a.mods", "o.maneuverNodes", "dv.stages", "r.resourceNameList"].includes(key))
+  .filter(([, key]) => !["a.api", "a.mods", "o.maneuverNodes", "o.nextNodeBurn", "tar.offset", "dv.stages", "r.resourceNameList"].includes(key))
   .map(([name, key]) => ({ key, label: pretty(name), ...guessFormat(key) }));
 
 /** A reasonable starting format/unit for a key, from its name. */

@@ -13,7 +13,7 @@ const deg = (key: string, label: string) => ({ key, label, format: "num1", unit:
 export const guido: FeatureModule = {
   id: "guido",
   modules: [
-    defineModule({ kind: "navball", title: "NAVBALL", category: "GUIDANCE", description: "KSP-style navball (gimbal) with prograde, normal and radial markers.", Render: NavballInstrument }),
+    defineModule({ kind: "navball", title: "NAVBALL", category: "GUIDANCE", description: "KSP-style navball (gimbal) with prograde, normal, radial, maneuver and target markers.", Render: NavballInstrument }),
     defineModule({ kind: "mechjeb", title: "MECHJEB SMART A.S.S.", category: "GUIDANCE", description: "MechJeb attitude commands (needs MechJeb).", requires: ["mod:mechjeb"], Render: MechJebPanel }),
     defineModule({ kind: "manual-control", title: "MANUAL CONTROL", category: "GUIDANCE", description: "Keyboard flying (WASD QE, IJKL HN) and fly-by-wire sliders.", Render: ManualControlPanel }),
   ],
@@ -22,7 +22,7 @@ export const guido: FeatureModule = {
       type: "navball",
       title: "FLIGHT DIRECTOR / ATTITUDE INDICATOR",
       category: "GUIDANCE",
-      description: "KSP-style navball (gimbal) with prograde, normal and radial markers.",
+      description: "KSP-style navball (gimbal) with prograde, normal, radial, maneuver and target markers.",
       span: 5,
       modules: () => [widget("navball"), readouts([deg(K.heading, "HDG"), deg(K.pitch, "PITCH"), deg(K.roll, "ROLL")])],
     }),

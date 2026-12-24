@@ -42,7 +42,7 @@ Three independent links, all from the **browser** to the game PC:
 ## Architecture map
 
 ```
-shared/         used by browser and server: ops/ (protocol, roles), parts/ (model, kRPC reader), krpc/, domain/ (bodies, resources, kepler, orbit: elements and ground track), config/model.ts (layout model)
+shared/         used by browser and server: ops/ (protocol, roles), parts/ (model, kRPC reader), krpc/, domain/ (bodies, resources, kepler, orbit: elements and ground track, state: positions, velocities and burns), config/model.ts (layout model)
 src/core/       no React: api/ (keys, protocol), links/, cameras/, layout/ (LayoutStore, factory layout builtin.ts, migration, modules.ts, instruments.ts), lib/ (storage, events, polling),
                 services/ (GameSession, CommandService, CommandGate, TelemetryCache, PartsService, OpsClient, KeyboardControl…)
 src/app/        services.ts (createServices: the composition root), wiring.ts (startApp, reactions between services), hooks.ts, panel.tsx (definePreset), module.tsx (defineModule), sources.tsx (defineSource, WithValues), feature.ts (FeatureModule)
@@ -126,6 +126,7 @@ Everything above was tested against the mock, not KSP. Check these in a real fli
 5. Kerbalism radiation and stress aren't exposed to kRPC, so SURGEON can't show them.
 6. SOI predictions on the 3D map against KSP's own patched conics (an encounter, a flyby, an escape), and that `b.o.gravParameter` reads the same for every body.
 7. The ground track map: `Vessel.flight().latitude/longitude` for craft far from the active one, how long the first map of a body takes (7,200 `bedrockHeight` and 7,200 `biomeAt` calls), and whether `WaypointManager.waypoints` lists both contract and player waypoints.
+8. The navball's maneuver and target markers against KSP's own, with kRPC and without (`tar.offset` and `o.nextNodeBurn` are Mission Control's own keys, answered by kRPC; `features/guido/aim.ts` works them out from Telemachus's orbits).
 
 ## Housekeeping
 

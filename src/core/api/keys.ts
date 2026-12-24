@@ -68,6 +68,8 @@ export const K = {
   referenceBody: "o.referenceBody",
   nodeCount: "o.maneuverNodes.count",
   nodes: "o.maneuverNodes",
+  /** What is left of the next node's burn, m/s along north, east and up at the craft (kRPC only). */
+  nodeBurn: "o.nextNodeBurn",
 
   // navball
   heading: "n.heading",
@@ -114,6 +116,8 @@ export const K = {
   tarDistance: "tar.distance",
   tarRelVel: "tar.o.relativeVelocity",
   tarType: "tar.type",
+  /** From the craft to its target, metres north, east and up at the craft (kRPC only). */
+  tarOffset: "tar.offset",
   /** The body the target goes round. */
   tarBody: "tar.o.orbitingBody",
   tarSma: "tar.o.sma",

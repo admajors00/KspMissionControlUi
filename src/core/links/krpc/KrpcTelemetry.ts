@@ -2,7 +2,7 @@ import type { TelemetryValue } from "../../api/protocol";
 import type { TelemetryValues } from "../types";
 import type { CraftHandles, GlobalHandles } from "./handles";
 import type { KrpcSession, StreamHandle } from "../../../../shared/krpc/session";
-import type { DerivedEntry, StreamEntry, TelemetryRegistry } from "./telemetryMap";
+import type { DerivedEntry, FollowEntry, StreamEntry, TelemetryEntry, TelemetryRegistry } from "./telemetryMap";
 
 export interface TelemetryContext {
   session(): KrpcSession | null;
@@ -20,7 +20,9 @@ export class KrpcTelemetry {
   private readonly streams = new Map<string, StreamHandle>();
   private readonly opening = new Set<string>();
   private readonly values = new Map<string, TelemetryValue>();
-  private readonly dependents = new Map<string, Set<string>>(); // dep key → derived keys
+  private readonly dependents = new Map<string, Set<string>>(); // dep key → derived and follow keys
+  /** The object each follow key streams, with its id. */
+  private readonly followed = new Map<string, { id: string; object: object }>();
   private readonly listeners = new Set<(v: TelemetryValues) => void>();
   private batch: TelemetryValues = {};
   private flushQueued = false;
@@ -65,14 +67,16 @@ export class KrpcTelemetry {
     this.sessionGen++;
     this.craftGen++;
     this.streams.clear();
+    this.followed.clear();
     this.opening.clear();
     this.clearValues(() => true);
-    for (const k of this.refs.keys()) void this.open(k);
+    for (const k of this.refs.keys()) this.start(k);
   }
 
   /** The followed craft changed: close craft streams, blank their values, reopen on the new craft. */
   resetCraft() {
     this.craftGen++;
+    this.followed.clear();
     for (const [k, s] of [...this.streams]) {
       if (this.scopeOf(k) === "craft") {
         void s.remove().catch(() => {});
@@ -81,7 +85,7 @@ export class KrpcTelemetry {
     }
     for (const k of [...this.opening]) if (this.scopeOf(k) === "craft") this.opening.delete(k);
     this.clearValues((k) => this.scopeOf(k) === "craft");
-    for (const k of this.refs.keys()) if (this.scopeOf(k) === "craft") void this.open(k);
+    for (const k of this.refs.keys()) if (this.scopeOf(k) === "craft") this.start(k);
   }
 
   // ---------- internals ----------
@@ -95,14 +99,41 @@ export class KrpcTelemetry {
     this.refs.set(key, n + 1);
     if (n > 0) return;
     const e = this.registry.resolve(key);
-    if (e?.kind === "derived") {
+    if (e && e.kind !== "stream") {
       for (const d of e.deps) {
         if (!this.dependents.has(d)) this.dependents.set(d, new Set());
         this.dependents.get(d)!.add(key);
         this.addRef(d);
       }
-      this.recompute(key, e);
+      this.update(key, e);
     } else if (e) void this.open(key);
+  }
+
+  private start(key: string) {
+    const e = this.registry.resolve(key);
+    if (e?.kind === "follow") this.follow(key, e);
+    else void this.open(key);
+  }
+
+  /** One of the entry's deps changed. */
+  private update(key: string, e: TelemetryEntry | undefined) {
+    if (e?.kind === "derived") this.recompute(key, e);
+    else if (e?.kind === "follow") this.follow(key, e);
+  }
+
+  /** Move a follow key's stream to the object its deps lead to now, if that's another one. */
+  private follow(key: string, e: FollowEntry) {
+    const object = e.pick(e.deps.map((d) => this.values.get(d)));
+    const id = object ? this.ctx.session()?.idOf(object) : undefined;
+    if (this.followed.get(key)?.id === id) return;
+    void this.streams.get(key)?.remove().catch(() => {});
+    this.streams.delete(key);
+    this.opening.delete(key);
+    this.followed.delete(key);
+    this.set(key, null);
+    if (!object || id === undefined) return;
+    this.followed.set(key, { id, object });
+    void this.open(key);
   }
 
   private release(key: string) {
@@ -113,12 +144,13 @@ export class KrpcTelemetry {
     }
     this.refs.delete(key);
     const e = this.registry.resolve(key);
-    if (e?.kind === "derived") {
+    if (e && e.kind !== "stream") {
       for (const d of e.deps) {
         this.dependents.get(d)?.delete(key);
         this.release(d);
       }
     }
+    this.followed.delete(key);
     const s = this.streams.get(key);
     this.streams.delete(key);
     this.values.delete(key);
@@ -128,17 +160,19 @@ export class KrpcTelemetry {
   private async open(key: string) {
     const e = this.registry.resolve(key);
     const session = this.ctx.session();
-    if (!e || e.kind !== "stream" || !session || this.streams.has(key) || this.opening.has(key)) return;
+    if (!e || e.kind === "derived" || !session || this.streams.has(key) || this.opening.has(key)) return;
     const craft = this.ctx.craft();
     if (e.scope === "craft" && !craft) return;
     if (e.activeOnly && !this.ctx.followsActive()) return; // kRPC refuses it for other craft
-    const generation = () => (e.scope === "craft" ? `${this.sessionGen}.${this.craftGen}` : `${this.sessionGen}`);
+    const found = this.followed.get(key);
+    if (e.kind === "follow" && !found) return;
+    const generation = () => (e.scope === "craft" ? `${this.sessionGen}.${this.craftGen}.${this.followed.get(key)?.id ?? ""}` : `${this.sessionGen}`);
     const gen = generation();
     this.opening.add(key);
     const global: GlobalHandles = { spaceCenter: session.spaceCenter, krpc: session.krpc };
     try {
       const handle = await session.stream(
-        () => (e as StreamEntry).call(craft as CraftHandles, global),
+        () => (e.kind === "follow" ? e.call(found!.object, craft as CraftHandles) : e.call(craft as CraftHandles, global)),
         (raw) => {
           if (gen !== generation()) return;
           void this.accept(key, e, raw);
@@ -160,7 +194,7 @@ export class KrpcTelemetry {
     }
   }
 
-  private async accept(key: string, e: StreamEntry, raw: unknown) {
+  private async accept(key: string, e: StreamEntry | FollowEntry, raw: unknown) {
     let v: TelemetryValue | undefined;
     try {
       v = e.convert ? await e.convert(raw) : (raw as TelemetryValue);
@@ -176,8 +210,7 @@ export class KrpcTelemetry {
     this.values.set(key, v);
     if (!key.startsWith("krpc.")) this.batch[key] = v;
     for (const d of this.dependents.get(key) ?? []) {
-      const e = this.registry.resolve(d);
-      if (e?.kind === "derived") this.recompute(d, e);
+      this.update(d, this.registry.resolve(d));
     }
     this.queueFlush();
   }

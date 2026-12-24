@@ -9,7 +9,8 @@ export type SpeedMode = "AUTO" | "SRF" | "ORB";
 
 const LS_MODE = "mc.navball.mode";
 
-function vec(v: TelemetryValue | undefined): Vec3 | null {
+/** A telemetry value as a vector, or null when it isn't one. */
+export function vec(v: TelemetryValue | undefined): Vec3 | null {
   if (!Array.isArray(v) || v.length < 3) return null;
   const a = v.map(Number);
   return a.every(Number.isFinite) ? [a[0], a[1], a[2]] : null;

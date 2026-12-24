@@ -33,7 +33,7 @@ describe("navball geometry", () => {
   });
 });
 
-import { basisFromTelemachus, navMarkers } from "./navballMath";
+import { aimMarkers, basisFromTelemachus, navMarkers } from "./navballMath";
 
 describe("Telemachus roll convention", () => {
   it("shows east on the right of the ball for a rocket on the pad (KSP reports roll -90)", () => {
@@ -75,5 +75,19 @@ describe("navball markers", () => {
     // climbing straight up at 100 m/s while riding the ground: surface prograde is the zenith
     const up = navMarkers([600000, 0, 0], [100, ground[1], 0], "SRF", rot);
     near(latLon(find(up, "prograde")).lat, 90);
+  });
+});
+
+describe("maneuver and target markers", () => {
+  it("draws the burn, the target and its opposite, as unit directions", () => {
+    expect(aimMarkers([0, 50, 0], [300, 0, -400])).toEqual([
+      { kind: "target", dir: [0.6, 0, -0.8] },
+      { kind: "antitarget", dir: [-0.6, -0, 0.8] },
+      { kind: "maneuver", dir: [0, 1, 0] },
+    ]);
+  });
+  it("draws nothing without a node or a target", () => {
+    expect(aimMarkers(null, undefined)).toEqual([]);
+    expect(aimMarkers([0, 0, 0], [0, 0, 0])).toEqual([]);
   });
 });

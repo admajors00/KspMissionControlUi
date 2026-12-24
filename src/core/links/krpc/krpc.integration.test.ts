@@ -122,6 +122,34 @@ describe("kRPC integration", () => {
     await expect(link.setTarget("body:Nowhere")).rejects.toThrow();
   });
 
+  it("streams where the target is and the next burn, following each change", async () => {
+    link.select(null);
+    await until(() => link.followsActive());
+    const off = link.subscribe(["tar.offset", "o.nextNodeBurn"]);
+    const offset = () => values["tar.offset"] as number[] | null;
+    try {
+      const targets = await link.listTargets();
+      const pick = (name: string) => link.setTarget(targets.find((t) => t.name === name)!.id);
+      await pick("Mun");
+      await until(() => !!offset() && Math.hypot(...offset()!) > 1e7);
+      expect(Math.hypot(...offset()!)).toBeLessThan(13e6);
+      await pick("Relay Sat 1");
+      await until(() => !!offset() && Math.hypot(...offset()!) < 2e6);
+      world.target = null;
+      await until(() => offset() === null);
+
+      const burn = () => values["o.nextNodeBurn"] as number[] | null | undefined;
+      expect(burn() ?? null).toBeNull();
+      state.nodes = [{ UT: state.ut, dv: [0, 0, 50] }];
+      await until(() => !!burn());
+      expect(Math.hypot(...burn()!)).toBeCloseTo(50, 3);
+      state.nodes = [];
+      await until(() => burn() === null);
+    } finally {
+      off();
+    }
+  });
+
   it("reads the orbits of bodies and of other craft, in degrees", async () => {
     const bodies = await link.orbits.listBodies();
     const body = (name: string) => bodies.find((b) => b.name === name)!;
