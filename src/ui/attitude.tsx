@@ -1,31 +1,34 @@
 import { useEffect, useRef, useState } from "react";
 import { angleDiff, bankFromTelemachus, headingTicks, horizonTransform, tiltLevel } from "./attitudeMath";
 
-/** Eases telemetry (a few updates a second) to 60 fps. Angles ease the short way round. */
+/**
+ * Eases telemetry (a few updates a second) to 60 fps. Angles ease the short way round. The loop runs only while the
+ * picture is moving towards a new value, and sleeps once it gets there.
+ */
 function useEased(target: { pitch: number; bank: number; heading: number }) {
   const [cur, setCur] = useState(target);
-  const t = useRef(target);
-  t.current = target;
+  const shown = useRef(target);
+  const { pitch, bank, heading } = target;
   useEffect(() => {
     let raf = 0;
     let last = performance.now();
     const step = (now: number) => {
-      const k = 1 - Math.exp(-(now - last) / 90);
+      const k = 1 - Math.exp(-Math.max(0, now - last) / 90);
       last = now;
-      setCur((c) => {
-        const n = {
-          pitch: c.pitch + (t.current.pitch - c.pitch) * k,
-          bank: c.bank + angleDiff(c.bank, t.current.bank) * k,
-          heading: (c.heading + angleDiff(c.heading, t.current.heading) * k + 360) % 360,
-        };
-        const still = Math.abs(n.pitch - c.pitch) < 1e-3 && Math.abs(n.bank - c.bank) < 1e-3 && Math.abs(n.heading - c.heading) < 1e-3;
-        return still ? c : n;
-      });
-      raf = requestAnimationFrame(step);
+      const c = shown.current;
+      const n = {
+        pitch: c.pitch + (pitch - c.pitch) * k,
+        bank: c.bank + angleDiff(c.bank, bank) * k,
+        heading: (c.heading + angleDiff(c.heading, heading) * k + 360) % 360,
+      };
+      const there = Math.abs(pitch - n.pitch) < 1e-3 && Math.abs(angleDiff(n.bank, bank)) < 1e-3 && Math.abs(angleDiff(n.heading, heading)) < 1e-3;
+      shown.current = there ? { pitch, bank, heading } : n;
+      setCur(shown.current);
+      if (!there) raf = requestAnimationFrame(step);
     };
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
-  }, []);
+  }, [pitch, bank, heading]);
   return cur;
 }
 
