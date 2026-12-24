@@ -7,7 +7,10 @@ import { flightControl } from "../src/features/guido/FlightControl";
 import { FEATURES } from "../src/features/index";
 import { driveControl } from "../src/features/rover/DriveControl";
 import { tripRecorder } from "../src/features/rover/TripRecorder";
-import { fakeServices, openKrpc } from "./fakes";
+import { orbitTracker } from "../src/features/fido/OrbitTracker";
+import { surfaceTracker } from "../src/features/retro/SurfaceTracker";
+import { terrainMaps } from "../src/features/retro/TerrainMaps";
+import { FailingKrpcLink, fakeServices, openKrpc } from "./fakes";
 
 const flush = () => new Promise<void>((r) => queueMicrotask(() => queueMicrotask(() => r())));
 const asRole = (role: string): Partial<PublicState> => ({ roles: DEFAULT_ROLES, roster: [{ id: "C1", name: "Jeb", role }] as PublicState["roster"] });
@@ -182,5 +185,31 @@ describe("LayoutStore", () => {
     expect(s.layout.tabs()).toHaveLength(base.length - 1);
     s.layout.followDefault();
     expect(s.layout.store.getState().mine).toBeNull();
+  });
+});
+
+describe("a kRPC that fails every call", () => {
+  it("leaves the trackers empty and the rest of the app working", async () => {
+    const krpcLinks: FailingKrpcLink[] = [];
+    const krpc = { id: "krpc", create: () => (krpcLinks.push(new FailingKrpcLink()), krpcLinks.at(-1)!) };
+    const { services: s, links } = fakeServices({}, [krpc]);
+    s.session.connect();
+    for (const l of krpcLinks) l.connect();
+    const orbits = orbitTracker(s);
+    const surface = surfaceTracker(s);
+    const terrain = terrainMaps(s);
+    const stops = [s.parts.watch(), orbits.watch(["1"]), surface.watch(["1"])];
+    terrain.want("Kerbin", 600000);
+    await Promise.all([orbits.read(), surface.read()]);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(krpcLinks[0].calls).toEqual(expect.arrayContaining(["listCraft", "listBodies", "waypoints", "launchSites", "readParts", "hasOcean"]));
+    expect(surface.store.getState()).toMatchObject({ craft: [], waypoints: [], sites: null });
+    expect(s.parts.store.getState().parts).toEqual([]);
+    expect(await s.parts.command({ kind: "toggle", part: "p1" } as never)).toMatch(/FAILED/);
+    // Telemachus still takes commands
+    await s.commands.send("f.stage");
+    expect(links[0].commands).toContain("f.stage");
+    for (const stop of stops) stop();
+    s.session.disconnect();
   });
 });
