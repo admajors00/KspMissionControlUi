@@ -62,6 +62,17 @@ describe("terrain maps", () => {
     expect(rss.store.getState().heights).toEqual({});
   });
 
+  it("shows a loading body every few rows, not after each one (the map redraws its picture each time)", async () => {
+    const { dir } = fakeSurface();
+    const maps = new TerrainMaps({ surface: () => dir }, memoryStorage());
+    let shown = 0;
+    maps.store.subscribe((s, prev) => void (s.heights !== prev.heights && shown++));
+    maps.want("Kerbin", R);
+    await settle();
+    expect(maps.store.getState().heights[KEY]?.loaded).toBe(TERRAIN_ROWS);
+    expect(shown).toBe(TERRAIN_ROWS / 6);
+  });
+
   it("stops when the link changes, and carries on when asked again", async () => {
     const { dir } = fakeSurface();
     let current: SurfaceDirectory | null = dir;

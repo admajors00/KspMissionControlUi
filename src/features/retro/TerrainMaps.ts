@@ -11,6 +11,13 @@ import { type HeightGrid, addRow, emptyGrid, isComplete, parseHeightGrid, rowPoi
  * Which body a map belongs to: its name and radius, so that a planet pack's "Kerbin" (or a body renamed later) never
  * shows a map saved for another one of the same name.
  */
+/**
+ * How many rows to read before showing them: the map rebuilds its whole terrain picture each time (about 75 ms), so
+ * showing every one of the 60 rows made the page stutter while a body loaded.
+ */
+const SHOW_EVERY_ROWS = 6;
+const showNow = (loaded: number, rows: number) => loaded % SHOW_EVERY_ROWS === 0 || loaded >= rows;
+
 export const terrainKey = (body: string, radius: number) => `${body}@${Math.round(radius)}`;
 
 export interface TerrainState {
@@ -83,20 +90,22 @@ export class TerrainMaps {
     const same = () => this.session.surface() === dir; // another connection may be another game
     try {
       let g = this.store.getState().heights[key] ?? emptyGrid(await dir.hasOcean(body));
+      const showHeights = (shown: HeightGrid) => this.store.setState((s) => ({ heights: { ...s.heights, [key]: shown } }));
       while (!isComplete(g)) {
         const row = await dir.terrain(body, rowPoints(g.loaded, g.cols, g.rows));
-        if (!same()) return;
+        if (!same()) return showHeights(g); // keep the rows read so far, to carry on from
         g = addRow(g, row);
-        this.store.setState((s) => ({ heights: { ...s.heights, [key]: g } }));
+        if (showNow(g.loaded, g.rows)) showHeights(g);
       }
       writeJson(this.storage, `mc.terrain.${key}`, { cols: g.cols, rows: g.rows, ocean: g.ocean, heights: g.heights });
 
       let b = this.store.getState().biomes[key] ?? emptyBiomes();
+      const showBiomes = (shown: BiomeGrid) => this.store.setState((s) => ({ biomes: { ...s.biomes, [key]: shown } }));
       while (b.loaded < b.rows) {
         const row = await dir.biomes(body, rowPoints(b.loaded, b.cols, b.rows));
-        if (!same()) return;
+        if (!same()) return showBiomes(b);
         b = addBiomeRow(b, row);
-        this.store.setState((s) => ({ biomes: { ...s.biomes, [key]: b } }));
+        if (showNow(b.loaded, b.rows)) showBiomes(b);
       }
       writeJson(this.storage, `mc.biomes.${key}`, { cols: b.cols, rows: b.rows, names: b.names, cells: b.cells });
     } catch {
