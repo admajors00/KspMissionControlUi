@@ -5,6 +5,7 @@ import type { SettingsProps } from "../../app/panel";
 import { useLinkState, useNamedTelemetry, useNumbers, useSavedPrefs, useService, useSession } from "../../app/hooks";
 import { useOrbit } from "../../app/useOrbit";
 import { K } from "../../core/api/keys";
+import { parseTrackOrbits } from "../../core/layout/trackOrbits";
 import { chosenCraft } from "../../core/links/craftChoice";
 import { KRPC } from "../../core/links/ids";
 import { MapControls } from "./MapControls";
@@ -15,15 +16,13 @@ import { orbitTracker } from "./OrbitTracker";
 import { sharedApproach } from "./rendezvous";
 import { parseMapPrefs } from "./systemMap";
 import { useFlightPlan } from "./useFlightPlan";
+import { TrackOrbitsField } from "../../widgets/TrackOrbitsField";
 
 export interface OrbitMapConfig {
   /** Laps of ground track to predict; 0 hides it. */
   trackOrbits: number;
 }
-const TRACK_CHOICES = [0, 1, 2, 3, 5];
-export const parseOrbitMap = (raw: Record<string, unknown>): OrbitMapConfig => ({
-  trackOrbits: TRACK_CHOICES.includes(raw.trackOrbits as number) ? (raw.trackOrbits as number) : 2,
-});
+export const parseOrbitMap = (raw: Record<string, unknown>): OrbitMapConfig => ({ trackOrbits: parseTrackOrbits(raw.trackOrbits) });
 
 /** Where each copy of the map keeps its centre and craft (a prefix: the copy key follows). */
 export const MAP_PREFS = "mc.map.";
@@ -81,16 +80,5 @@ export function OrbitMapPanel({ config, ctx }: ModuleProps<OrbitMapConfig>) {
 
 
 export function OrbitMapSettings({ config, setConfig }: SettingsProps<OrbitMapConfig>) {
-  return (
-    <label className="field">
-      GROUND TRACK AHEAD
-      <select value={config.trackOrbits} onChange={(e) => setConfig({ trackOrbits: Number(e.target.value) })}>
-        {TRACK_CHOICES.map((n) => (
-          <option key={n} value={n}>
-            {n === 0 ? "OFF" : `${n} ORBIT${n > 1 ? "S" : ""}`}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
+  return <TrackOrbitsField value={config.trackOrbits} onChange={(trackOrbits) => setConfig({ trackOrbits })} />;
 }

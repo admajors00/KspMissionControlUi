@@ -1,5 +1,5 @@
 /** Builds what the ground track map draws, and the notes under it, from telemetry and the map's choices. Pure. */
-import { type Elements, groundTrack, meanMotion, onGround, orbitOf, radiusAt } from "../../../shared/domain/orbit";
+import { type Elements, groundTrack, meanMotion, measuredRadius, onGround, orbitOf, orbitStatus, radiusAt } from "../../../shared/domain/orbit";
 import type { LatLon } from "../../core/links/types";
 import { fmtDuration } from "../../ui/format";
 import type { GroundMarker, GroundScene } from "./mapDrawing";
@@ -49,8 +49,7 @@ export function groundScene(i: GroundInput): { scene: GroundScene; notes: string
   const orbit = grounded ? undefined : solution;
   const located = i.lat !== undefined && i.lon !== undefined && Number.isFinite(i.lat + i.lon);
   // A body nothing describes: its radius is what's left of the orbit's when the altitude is taken off
-  const measured = solution && i.altitude !== undefined ? Number((radiusAt(solution, solution.ta) - i.altitude).toPrecision(3)) : 0;
-  const radius = i.bodyRadius ?? (measured > 0 ? measured : undefined);
+  const radius = i.bodyRadius ?? (solution && i.altitude !== undefined ? measuredRadius(radiusAt(solution, solution.ta), i.altitude) : undefined);
   const motion = orbit && i.speed !== undefined ? meanMotion(orbit, i.speed) : undefined;
   const terrain = i.grid && isComplete(i.grid) ? i.grid : undefined;
   const ocean = !!i.grid?.ocean;
@@ -91,7 +90,7 @@ export function groundScene(i: GroundInput): { scene: GroundScene; notes: string
     markers: i.markers,
   };
 
-  const status = grounded ? "ON THE SURFACE" : !orbit ? "NO ORBIT SOLUTION" : orbit.ecc >= 1 ? "ESCAPE TRAJECTORY" : `INC ${orbit.inc.toFixed(1)}°`;
+  const status = orbitStatus(grounded, orbit);
   const loading = i.grid && !isComplete(i.grid) ? `TERRAIN ${Math.round((100 * i.grid.loaded) / i.grid.rows)}%` : "";
   const notes = [
     status,

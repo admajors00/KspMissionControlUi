@@ -1,6 +1,7 @@
 /** Builds what the 3D orbit map draws, and the notes under it, from telemetry, the trackers and the map's choices. Pure. */
 import type { OrbitState } from "../../../shared/domain/kepler";
-import { type Elements, elementsAt, groundTrack, meanMotion, onGround, orbitOf, orbitPath, positionAt, radiusAt, spinOf } from "../../../shared/domain/orbit";
+import { type Elements, elementsAt, groundTrack, meanMotion, measuredRadius, onGround, orbitOf, orbitPath, orbitStatus, positionAt, radiusAt, spinOf } from "../../../shared/domain/orbit";
+import { KSC } from "../../../shared/domain/sites";
 import type { BodyInfo, CraftInfo } from "../../core/links/types";
 import { markerColor } from "../../ui/CheckList";
 import { fmtDist, fmtDuration } from "../../ui/format";
@@ -12,7 +13,6 @@ import { type Approach, LOOKAHEAD_LAPS } from "./rendezvous";
 import { type MapPrefs, bodyPositions, placeOrbit, spinAt } from "./systemMap";
 import type { FlightPlan } from "./useFlightPlan";
 
-const KSC = { label: "KSC", lat: -0.0972, lon: -74.5577 };
 const TARGET_COLOR = "#ff6fd8";
 /** A closest approach nearer than this (m) is marked brightly; farther ones are drawn dim. */
 const APPROACH_CLOSE = 50_000;
@@ -66,8 +66,8 @@ export function orbitScene(i: OrbitSceneInput): OrbitSceneResult {
   const orbit = grounded || !prefs.mine ? undefined : solution;
   const home = bodies.find((x) => x.name === body);
   // With a body no link or table describes, its radius is what's left of the orbit's when the altitude is taken off
-  const measured = solution && alt !== undefined ? Number((radiusAt(solution, solution.ta) - alt).toPrecision(3)) : 0;
-  const homeRadius = home?.radius ?? table?.radius ?? (measured > 0 ? measured : 600000);
+  const measured = solution && alt !== undefined ? measuredRadius(radiusAt(solution, solution.ta), alt) : undefined;
+  const homeRadius = home?.radius ?? table?.radius ?? measured ?? 600000;
   const rotation = home?.rotation ?? table?.rotation;
   const located = lat !== undefined && lon !== undefined;
   const homeSpin = solution && located ? spinOf(solution, lon) : (spinAt(home, ut) ?? 0);
@@ -135,13 +135,13 @@ export function orbitScene(i: OrbitSceneInput): OrbitSceneResult {
       orbit && centred && located && motion && rotation && i.trackOrbits > 0
         ? groundTrack(orbit, { orbits: i.trackOrbits, craftLon: lon, bodyRadius, rotation, motion })
         : undefined,
-    landmarks: centre === "Kerbin" ? [KSC] : [],
+    landmarks: centre === KSC.body ? [{ label: KSC.name, lat: KSC.lat, lon: KSC.lon }] : [],
     items,
     extent: centred && prefs.mine && (orbit || located) ? Math.max(viewExtent(orbit, bodyRadius), ...plans.flatMap((p) => p.path).map(reach)) : everything,
     everything,
   };
 
-  const status = !prefs.mine ? "" : grounded ? "ON THE SURFACE" : !orbit ? "NO ORBIT SOLUTION" : orbit.ecc >= 1 ? "ESCAPE TRAJECTORY" : `INC ${orbit.inc.toFixed(1)}°`;
+  const status = prefs.mine ? orbitStatus(grounded, orbit) : "";
   const notes = [
     status,
     prefs.mine && located ? `${degrees(lat, "N", "S")} ${degrees(lon, "E", "W")}` : "",

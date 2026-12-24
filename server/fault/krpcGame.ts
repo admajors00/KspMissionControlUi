@@ -1,3 +1,4 @@
+import { FLYABLE } from "../../shared/krpc/vesselTypes";
 import type { CraftEntry as CraftListEntry } from "../../shared/ops/protocol";
 import type { SpaceCenter } from "@krpc-org/krpc";
 import { ELECTRIC_CHARGE } from "../../shared/domain/resources";
@@ -6,7 +7,6 @@ import { KrpcPartsReader } from "../../shared/parts/krpcParts";
 import type { PartCommand, PartInfo } from "../../shared/parts/types";
 import type { CraftTelemetry, GameActions } from "./types";
 
-const FLYABLE = new Set(["base", "lander", "plane", "probe", "relay", "rover", "ship", "station", "eva"]);
 
 interface CraftEntry {
   vessel: SpaceCenter.Vessel;

@@ -3,9 +3,9 @@ import { SharedRequest } from "../../lib/shared";
 import type { CraftInfo, CraftSelection } from "../types";
 import { type CraftHandles, resolveCraftHandles } from "./handles";
 import type { KrpcSession, StreamHandle } from "../../../../shared/krpc/session";
+import { FLYABLE } from "../../../../shared/krpc/vesselTypes";
 
 /** Craft types shown in the picker: things a person flies, not debris, flags or asteroids. */
-const FLYABLE = new Set(["base", "lander", "plane", "probe", "relay", "rover", "ship", "station", "eva"]);
 
 export interface SelectionStore {
   load(): { id: string; name: string } | null;

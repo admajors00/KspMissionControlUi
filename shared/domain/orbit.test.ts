@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { meanAnomaly, trueAnomaly } from "./kepler";
-import { type Elements, groundTrack, meanMotion, onGround, orbitOf, orbitPath, positionAt, radiusAt, spinOf } from "./orbit";
+import { type Elements, groundTrack, meanMotion, measuredRadius, onGround, orbitOf, orbitPath, orbitStatus, positionAt, radiusAt, spinOf } from "./orbit";
 
 const R = 600000;
 const MU = 3.5316e12;
@@ -122,5 +122,19 @@ describe("craft on the ground", () => {
   it("knows KSP's, kRPC's and the mock's wording", () => {
     for (const s of ["Standing by to launch", "Landed", "Splashed down", "Pre-Launch", "preLaunch", "PRELAUNCH", "landed"]) expect(onGround(s)).toBe(true);
     for (const s of ["Orbiting", "On sub-orbital trajectory", "Flying near the Launch Pad", "subOrbital"]) expect(onGround(s)).toBe(false);
+  });
+});
+
+describe("map helpers", () => {
+  it("measures a body's radius to three figures, only when positive", () => {
+    expect(measuredRadius(700123, 100000)).toBe(600000);
+    expect(measuredRadius(100, 200)).toBeUndefined();
+  });
+  it("says what the craft's path is", () => {
+    const el = { sma: 700000, ecc: 0, inc: 12.34, lan: 0, argPe: 0, ta: 0 };
+    expect(orbitStatus(true, el)).toBe("ON THE SURFACE");
+    expect(orbitStatus(false, undefined)).toBe("NO ORBIT SOLUTION");
+    expect(orbitStatus(false, { ...el, ecc: 1.2, sma: -700000 })).toBe("ESCAPE TRAJECTORY");
+    expect(orbitStatus(false, el)).toBe("INC 12.3°");
   });
 });

@@ -2,7 +2,7 @@
 import { type GroundTrack, onGround } from "../../../shared/domain/orbit";
 import { type SavedCraft, parseSavedCraft } from "../../core/links/craftChoice";
 import type { CraftInfo, LatLon, SurfaceWaypoint } from "../../core/links/types";
-import { LAUNCH_SITES } from "./sites";
+import { LAUNCH_SITES } from "../../../shared/domain/sites";
 
 // ---------- the operator's choices ----------
 
