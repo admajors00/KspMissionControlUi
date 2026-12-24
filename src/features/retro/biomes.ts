@@ -2,6 +2,7 @@
  * A body's biomes on the same 3° grid as its terrain (see terrain.ts): each cell holds an index into `names`, so a
  * grid of 7,200 cells stores each biome's name once. Read a row at a time, like the heights.
  */
+import { packUint8, unpackUint8 } from "../../core/lib/packed";
 import type { Rgb } from "./relief";
 import { TERRAIN_COLS, TERRAIN_ROWS } from "./terrain";
 
@@ -46,10 +47,19 @@ export function biomeColor(name: string): Rgb {
 }
 
 /** A biome grid read back from storage, or null unless it is complete and of the expected size. */
+/** A complete grid as it's saved: one byte per cell (a body has far fewer than 256 biomes). */
+export function savedBiomeGrid(b: BiomeGrid): unknown {
+  return { cols: b.cols, rows: b.rows, names: b.names, cells: b.names.length <= 256 ? packUint8(b.cells) : b.cells };
+}
+
+/** A saved grid, packed or (as saved before) a plain list; null when it isn't a complete grid of this size. */
 export function parseBiomeGrid(raw: unknown): BiomeGrid | null {
-  const v = raw as Partial<BiomeGrid> | null;
-  if (!v || v.cols !== TERRAIN_COLS || v.rows !== TERRAIN_ROWS || !Array.isArray(v.names) || !Array.isArray(v.cells)) return null;
-  if (!v.names.every((n) => typeof n === "string") || v.cells.length !== TERRAIN_COLS * TERRAIN_ROWS) return null;
-  if (!v.cells.every((c) => Number.isInteger(c) && c >= 0 && c < v.names!.length)) return null;
-  return { cols: v.cols, rows: v.rows, names: v.names, cells: v.cells, loaded: v.rows };
+  const v = raw as { cols?: unknown; rows?: unknown; names?: unknown; cells?: unknown } | null;
+  if (!v || v.cols !== TERRAIN_COLS || v.rows !== TERRAIN_ROWS || !Array.isArray(v.names)) return null;
+  const n = TERRAIN_COLS * TERRAIN_ROWS;
+  const names = v.names as unknown[];
+  const cells = typeof v.cells === "string" ? unpackUint8(v.cells, n) : Array.isArray(v.cells) ? (v.cells as unknown[]) : null;
+  if (!names.every((x) => typeof x === "string") || !cells || cells.length !== n) return null;
+  if (!cells.every((c) => Number.isInteger(c) && (c as number) >= 0 && (c as number) < names.length)) return null;
+  return { cols: TERRAIN_COLS, rows: TERRAIN_ROWS, names: names as string[], cells: cells as number[], loaded: TERRAIN_ROWS };
 }

@@ -3,9 +3,9 @@ import { defineService } from "../../app/services";
 import { type KeyValueStore, readJson, writeJson } from "../../core/lib/storage";
 import type { LatLon, SurfaceDirectory } from "../../core/links/types";
 import type { GameSession } from "../../core/services/GameSession";
-import { type BiomeGrid, addBiomeRow, emptyBiomes, parseBiomeGrid } from "./biomes";
+import { type BiomeGrid, addBiomeRow, emptyBiomes, parseBiomeGrid, savedBiomeGrid } from "./biomes";
 import { type CloseUp, addCloseUpRow, closeUpRow, closeUpStale, emptyCloseUp } from "./closeUp";
-import { type HeightGrid, addRow, emptyGrid, isComplete, parseHeightGrid, rowPoints } from "./terrain";
+import { type HeightGrid, addRow, emptyGrid, isComplete, parseHeightGrid, rowPoints, savedHeightGrid } from "./terrain";
 
 /**
  * Which body a map belongs to: its name and radius, so that a planet pack's "Kerbin" (or a body renamed later) never
@@ -97,7 +97,7 @@ export class TerrainMaps {
         g = addRow(g, row);
         if (showNow(g.loaded, g.rows)) showHeights(g);
       }
-      writeJson(this.storage, `mc.terrain.${key}`, { cols: g.cols, rows: g.rows, ocean: g.ocean, heights: g.heights });
+      writeJson(this.storage, `mc.terrain.${key}`, savedHeightGrid(g));
 
       let b = this.store.getState().biomes[key] ?? emptyBiomes();
       const showBiomes = (shown: BiomeGrid) => this.store.setState((s) => ({ biomes: { ...s.biomes, [key]: shown } }));
@@ -107,7 +107,7 @@ export class TerrainMaps {
         b = addBiomeRow(b, row);
         if (showNow(b.loaded, b.rows)) showBiomes(b);
       }
-      writeJson(this.storage, `mc.biomes.${key}`, { cols: b.cols, rows: b.rows, names: b.names, cells: b.cells });
+      writeJson(this.storage, `mc.biomes.${key}`, savedBiomeGrid(b));
     } catch {
       // the link dropped or doesn't know the body: try again when asked
     }

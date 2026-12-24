@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addBiomeRow, biomeAt, biomeColor, emptyBiomes, parseBiomeGrid } from "./biomes";
+import { addBiomeRow, biomeAt, biomeColor, emptyBiomes, parseBiomeGrid, savedBiomeGrid } from "./biomes";
 import { addCloseUpRow, closeUpArea, closeUpHeight, closeUpRow, closeUpStale, emptyCloseUp } from "./closeUp";
 import { WHOLE_BODY, groundColor, heightField, hillShade, reliefPixels } from "./relief";
 
@@ -74,6 +74,9 @@ describe("biomes", () => {
     expect(parseBiomeGrid({ ...saved, cells: [...saved.cells.slice(1), 9] })).toBeNull();
     expect(parseBiomeGrid({ ...saved, names: [1, 2] })).toBeNull();
     expect(parseBiomeGrid(undefined)).toBeNull();
+    const packed = JSON.parse(JSON.stringify(savedBiomeGrid(g)));
+    expect(typeof packed.cells).toBe("string");
+    expect(parseBiomeGrid(packed)).toEqual(g);
   });
 });
 
