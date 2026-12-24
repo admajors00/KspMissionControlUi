@@ -72,7 +72,7 @@ The node being drawn up is kept while you switch tabs.
 
 ## 3D orbit map
 
-Add **3D ORBIT MAP** from the palette (**LAYOUT → + PANEL → TRAJECTORY**). It draws orbits, tilted as they really are, round a wireframe globe. Drag to turn it, scroll or **+ / −** to zoom. **FIT ALL** takes in every orbit shown; **RESET VIEW** goes back to the craft.
+Add **3D ORBIT MAP** from the palette (**LAYOUT → + PANEL → TRAJECTORY**). It draws orbits, tilted as they really are, round a wireframe globe. Drag to turn it, scroll or **+ / −** to zoom. The view is sized to the current craft's own orbit, so drawing up a burn or ticking craft in the list never zooms it; **FIT ALL** takes in every orbit shown, planned ones included. **RESET VIEW** goes back to the craft.
 
 - **Current craft:** green, dashed where the orbit passes behind or under the surface, with Ap, Pe and the ascending / descending nodes (AN, DN). Escape trajectories are drawn as an open curve. On the ground only its position is shown.
 - **Other craft:** **CRAFT ▾** lists every craft in flight; tick the ones to show (needs kRPC). Each has its own colour. The list refreshes every 15 seconds.

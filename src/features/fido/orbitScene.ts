@@ -115,6 +115,13 @@ export function orbitScene(i: OrbitSceneInput): OrbitSceneResult {
   const plans = from ? legs.map((l) => ({ path: orbitPath(elementsAt(l.after, l.ut), homeRadius).map(shift), draft: isDraft(l) })) : [];
   const reach = (p: Vec3) => Math.hypot(...p);
   const everything = Math.max(bodyRadius * 1.25, ...items.flatMap((x) => [x.pos, ...x.path]).map(reach), ...(path ?? []).map(reach), ...plans.flatMap((p) => p.path).map(reach));
+  // What the view is sized to. Planned orbits and the craft chosen from the list are left out, so drawing up a burn or
+  // ticking a craft never zooms the map: FIT ALL takes them in.
+  const bodiesShown = items.filter((x) => x.kind === "body").flatMap((x) => [x.pos, ...x.path]);
+  const extent =
+    centred && prefs.mine && (orbit || located)
+      ? viewExtent(orbit, bodyRadius)
+      : Math.max(bodyRadius * 1.25, ...bodiesShown.map(reach), ...(path ?? []).map(reach), ...(mine && from ? [reach(shift(mine))] : []));
   const marks = orbit && centred ? orbitMarks(orbit).filter((m) => !crossing || (m.label !== "AN" && m.label !== "DN")) : [];
   if (orbit && centred && crossing) marks.push({ label: "AN", pos: positionAt(orbit, crossing.an) }, { label: "DN", pos: positionAt(orbit, crossing.dn) });
   const scene: OrbitScene = {
@@ -137,7 +144,7 @@ export function orbitScene(i: OrbitSceneInput): OrbitSceneResult {
         : undefined,
     landmarks: centre === KSC.body ? [{ label: KSC.name, lat: KSC.lat, lon: KSC.lon }] : [],
     items,
-    extent: centred && prefs.mine && (orbit || located) ? Math.max(viewExtent(orbit, bodyRadius), ...plans.flatMap((p) => p.path).map(reach)) : everything,
+    extent,
     everything,
   };
 

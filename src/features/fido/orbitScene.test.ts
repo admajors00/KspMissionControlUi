@@ -73,6 +73,22 @@ describe("3D orbit map scene", () => {
     expect(out.notes).toContain("CLOSEST APPROACH NEEDS BOTH IN ORBIT");
   });
 
+  it("sizes the view without the planned orbits or the craft from the list, which only FIT ALL takes in", () => {
+    const plain = orbitScene(input()).scene;
+    const planned = orbitScene(input({ nodes: [{ ut: 60, dv: [0, 0, 800] }] })).scene;
+    expect(planned.plans).toHaveLength(1);
+    expect(planned.extent).toBe(plain.extent);
+    expect(planned.everything).toBeGreaterThan(plain.everything * 2);
+
+    const relay = { id: "r", name: "Relay", type: "Relay", body: "Kerbin", situation: "Orbiting" } as OrbitSceneInput["others"][number];
+    const far = { others: [relay], orbits: { r: state({ sma: 3_000_000 }) }, prefs: { centre: "", bodies: true, mine: false, craft: [] } };
+    const without = orbitScene(input({ ...far, chosen: [] })).scene;
+    const withRelay = orbitScene(input({ ...far, chosen: [relay] })).scene;
+    expect(withRelay.items).toHaveLength(1);
+    expect(withRelay.extent).toBe(without.extent);
+    expect(withRelay.everything).toBeGreaterThan(3_000_000);
+  });
+
   it("says when the ground track can't be drawn", () => {
     expect(orbitScene(input({ table: { radius: R } })).notes).toContain("NO GROUND TRACK: ROTATION UNKNOWN");
   });
