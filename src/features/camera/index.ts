@@ -1,3 +1,4 @@
+import { CAMERA_PREFS } from "./useCameraPrefs";
 import type { FeatureModule } from "../../app/feature";
 import { copyKey, defineModule } from "../../app/module";
 import { definePreset } from "../../app/panel";
@@ -8,6 +9,7 @@ import { jrtiLinkSettings } from "./JrtiLinkSettings";
 
 export const camera: FeatureModule = {
   id: "camera",
+  savedPerCopy: [CAMERA_PREFS],
   modules: [
     defineModule<CameraConfig>({
       kind: "camera",

@@ -5,11 +5,13 @@ export interface KeyValueStore {
   get(key: string): string | null;
   set(key: string, value: string): void;
   remove(key: string): void;
+  /** Every key saved. */
+  keys(): string[];
 }
 
 export function memoryStorage(initial: Record<string, string> = {}): KeyValueStore {
   const m = new Map(Object.entries(initial));
-  return { get: (k) => m.get(k) ?? null, set: (k, v) => void m.set(k, v), remove: (k) => void m.delete(k) };
+  return { get: (k) => m.get(k) ?? null, set: (k, v) => void m.set(k, v), remove: (k) => void m.delete(k), keys: () => [...m.keys()] };
 }
 
 /** This browser's localStorage; the app keeps working (for this visit) when it is full or blocked. */
@@ -33,6 +35,13 @@ export const browserStorage: KeyValueStore = {
       localStorage.removeItem(key);
     } catch {
       /* blocked */
+    }
+  },
+  keys() {
+    try {
+      return Array.from({ length: localStorage.length }, (_, i) => localStorage.key(i)).filter((k): k is string => k !== null);
+    } catch {
+      return [];
     }
   },
 };

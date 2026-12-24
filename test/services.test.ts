@@ -213,3 +213,20 @@ describe("a kRPC that fails every call", () => {
     s.session.disconnect();
   });
 });
+
+describe("saved per-copy settings", () => {
+  it("forgets those of panels no longer in this browser's own layout, at start", () => {
+    const { services: s } = fakeServices({ "mc.map.GONE": "{}", "mc.cam.GONE:m1": "{}", "mc.map.MINE": "{}", "mc.sb.layout.power.Ship": "{}" });
+    expect(s.storage.keys()).toContain("mc.map.GONE");
+    // following the default: nothing is pruned (the dev server may yet send a default with more panels)
+    stop = startApp(s, FEATURES);
+    stop();
+    expect(s.storage.get("mc.map.GONE")).not.toBeNull();
+    s.layout.edit((tabs) => [{ ...tabs[0], items: [...tabs[0].items, { kind: "panel", id: "MINE", type: "orbit-map", span: 6 }] }, ...tabs.slice(1)]);
+    stop = startApp(s, FEATURES);
+    expect(s.storage.get("mc.map.GONE")).toBeNull();
+    expect(s.storage.get("mc.cam.GONE:m1")).toBeNull();
+    expect(s.storage.get("mc.map.MINE")).not.toBeNull();
+    expect(s.storage.get("mc.sb.layout.power.Ship")).not.toBeNull(); // per craft, not per copy
+  });
+});

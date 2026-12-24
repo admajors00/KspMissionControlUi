@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useStore } from "zustand";
 import { useShallow } from "zustand/react/shallow";
 import type { TabDef } from "../../shared/config/model";
@@ -8,6 +8,7 @@ import { K } from "../core/api/keys";
 import { modForCommand, modInstalled, modTitle } from "../core/api/mods";
 import { type TelemetryValue, asNumber } from "../core/api/protocol";
 import { type LayoutState, tabsOf } from "../core/layout/LayoutStore";
+import { readJson, writeJson } from "../core/lib/storage";
 import type { LinkState } from "../core/links/types";
 import { TELEMACHUS } from "../core/links/ids";
 import type { ApiEntry } from "../core/services/ApiCatalog";
@@ -69,6 +70,25 @@ export function useSession<T>(select: (s: SessionState) => T): T {
 /** One link's state; "idle" while it's switched off. */
 export function useLinkState(id: string): LinkState {
   return useSession((s) => linkState(s, id));
+}
+
+/**
+ * Settings of one copy of a module (a map's centre, a monitor's camera) kept in this browser under `key`: read
+ * once, checked with `parse`, and saved on every change. Changes are merged into what's there.
+ */
+export function useSavedPrefs<T extends object>(key: string, parse: (raw: unknown) => T): [T, (change: Partial<T>) => void] {
+  const { storage } = useServices();
+  const [prefs, setPrefs] = useState<T>(() => readJson(storage, key, parse));
+  const change = useCallback(
+    (p: Partial<T>) =>
+      setPrefs((cur) => {
+        const next = { ...cur, ...p };
+        writeJson(storage, key, next);
+        return next;
+      }),
+    [storage, key],
+  );
+  return [prefs, change];
 }
 
 /** Is this mod reported in Telemachus's `a.mods`? False until Telemachus has said (see core/api/mods.ts). */

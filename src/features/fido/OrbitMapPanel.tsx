@@ -1,20 +1,19 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { useStore } from "zustand";
 import { copyKey, type ModuleProps } from "../../app/module";
 import type { SettingsProps } from "../../app/panel";
-import { useLinkState, useNamedTelemetry, useNumbers, useService, useServices, useSession } from "../../app/hooks";
+import { useLinkState, useNamedTelemetry, useNumbers, useSavedPrefs, useService, useSession } from "../../app/hooks";
 import { useOrbit } from "../../app/useOrbit";
 import { K } from "../../core/api/keys";
 import { chosenCraft } from "../../core/links/craftChoice";
 import { KRPC } from "../../core/links/ids";
-import { readJson, writeJson } from "../../core/lib/storage";
 import { MapControls } from "./MapControls";
 import { OrbitMapCanvas } from "./OrbitMapCanvas";
 import { maneuverDraft, withDraft } from "./maneuverDraft";
 import { orbitScene } from "./orbitScene";
 import { orbitTracker } from "./OrbitTracker";
 import { sharedApproach } from "./rendezvous";
-import { type MapPrefs, parseMapPrefs } from "./systemMap";
+import { parseMapPrefs } from "./systemMap";
 import { useFlightPlan } from "./useFlightPlan";
 
 export interface OrbitMapConfig {
@@ -26,25 +25,15 @@ export const parseOrbitMap = (raw: Record<string, unknown>): OrbitMapConfig => (
   trackOrbits: TRACK_CHOICES.includes(raw.trackOrbits as number) ? (raw.trackOrbits as number) : 2,
 });
 
-/** This map's centre and craft, kept in this browser under the panel's id. */
-function useMapPrefs(id: string) {
-  const { storage } = useServices();
-  const key = `mc.map.${id}`;
-  const [prefs, setPrefs] = useState<MapPrefs>(() => readJson(storage, key, parseMapPrefs));
-  const change = (p: Partial<MapPrefs>) => {
-    const next = { ...prefs, ...p };
-    setPrefs(next);
-    writeJson(storage, key, next);
-  };
-  return [prefs, change] as const;
-}
+/** Where each copy of the map keeps its centre and craft (a prefix: the copy key follows). */
+export const MAP_PREFS = "mc.map.";
 
 /** The craft in use, other craft and the bodies, on their orbits round a globe, with the craft's ground track. */
 export function OrbitMapPanel({ config, ctx }: ModuleProps<OrbitMapConfig>) {
   const { body, b, ...raw } = useOrbit();
   const { lat, lon, alt, speed, ut = 0 } = useNumbers({ lat: K.lat, lon: K.lon, alt: K.altitude, speed: K.orbitalVelocity, ut: K.ut });
   const { situation, name } = useNamedTelemetry({ situation: K.situation, name: K.name });
-  const [prefs, setPrefs] = useMapPrefs(copyKey(ctx));
+  const [prefs, setPrefs] = useSavedPrefs(MAP_PREFS + copyKey(ctx), parseMapPrefs);
   const tracker = useService(orbitTracker);
   const { bodies, craft: allCraft, orbits } = useStore(tracker.store);
   const followed = useSession((s) => s.craft.resolvedId);

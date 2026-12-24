@@ -1,3 +1,4 @@
+import { GROUND_MAP_PREFS } from "./useGroundMapPrefs";
 import type { FeatureModule } from "../../app/feature";
 import { defineModule } from "../../app/module";
 import { definePreset } from "../../app/panel";
@@ -14,6 +15,7 @@ const warpLabel = (r: number) => `${r >= 1000 ? r / 1000 + "K" : r}×`;
  */
 export const retro: FeatureModule = {
   id: "retro",
+  savedPerCopy: [GROUND_MAP_PREFS],
   modules: [
     defineModule<GroundTrackConfig>({
       kind: "ground-track-map",
