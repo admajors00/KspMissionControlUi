@@ -1,3 +1,5 @@
+import { DEFAULT_CONFIG } from "../core/layout/defaults";
+import { orphanCopyKeys, panelIds } from "../core/layout/prune";
 import type { EventBus } from "../core/lib/events";
 import { TELEMACHUS } from "../core/links/ids";
 import { AutoLinks } from "../core/services/AutoLinks";
@@ -23,6 +25,18 @@ function wireEvents(s: Services, autoLinks: AutoLinks): (() => void)[] {
   ];
 }
 
+/**
+ * Forget the per-copy settings of panels this browser's layout no longer has. Only with a layout of its own: one that
+ * follows the default may yet be sent a default with more panels by the dev server. Panels of the bundled default
+ * keep theirs, for going back to it.
+ */
+function pruneCopies(s: Services, features: readonly FeatureModule[]) {
+  const { mine, base } = s.layout.store.getState();
+  if (!mine) return;
+  const live = new Set([...panelIds(mine), ...panelIds(base), ...panelIds(DEFAULT_CONFIG.tabs)]);
+  for (const key of orphanCopyKeys(s.storage.keys(), features.flatMap((f) => f.savedPerCopy ?? []), live)) s.storage.remove(key);
+}
+
 /** Connect everything. Returns the function that stops it again; the app can be started more than once. */
 export function startApp(s: Services, features: readonly FeatureModule[]): () => void {
   const autoLinks = new AutoLinks(() => features.flatMap((f) => f.autoLinks?.(s) ?? []));
@@ -32,6 +46,7 @@ export function startApp(s: Services, features: readonly FeatureModule[]): () =>
   stops.push(s.ops.start());
   void autoLinks.check();
   void s.layout.loadServerDefault();
+  pruneCopies(s, features);
   return () => {
     s.keyboard.disarm();
     for (const stop of stops) stop();

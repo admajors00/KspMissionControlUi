@@ -59,7 +59,7 @@ export function ItemSettings({ id }: { id: string }) {
           </label>
           <label className="field">
             HEIGHT (PX)
-            <span className="row" style={{ alignItems: "center" }}>
+            <span className="row u-align-items-center">
               <input type="number" min={40} max={2000} step={10} value={draft.height ?? ""} placeholder="AUTO" onChange={(e) => set({ height: e.target.value ? clampHeight(Number(e.target.value)) : undefined })} />
               <button type="button" className="chip" onClick={() => set({ height: undefined })}>
                 AUTO

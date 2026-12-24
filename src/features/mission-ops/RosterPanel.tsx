@@ -24,10 +24,10 @@ export function RosterPanel() {
   const seeHidden = permsOf(roles, role).simsup;
   return (
     <>
-      <div className="row" style={{ alignItems: "center", justifyContent: "space-between" }}>
+      <div className="row u-align-items-center u-justify-content-space-between">
         <SevenSeg label="MISSION CLOCK" value={pub.missionStart ? fmtElapsed(now - pub.missionStart) : "--:--:--"} />
-        <div className="dim" style={{ fontSize: 12 }}>
-          DIFFICULTY <b style={{ color: "var(--amber)" }}>{pub.difficulty.toUpperCase()}</b>
+        <div className="dim u-font-size-12px">
+          DIFFICULTY <b className="u-color-var--amber">{pub.difficulty.toUpperCase()}</b>
         </div>
         {lead && (
           <div className="row">
@@ -41,7 +41,7 @@ export function RosterPanel() {
           </div>
         )}
       </div>
-      <div className="ops-roster" style={{ marginTop: 8 }}>
+      <div className="ops-roster u-margin-top-8px">
         {pub.roster
           .filter((m) => !permsOf(roles, m.role).hidden || seeHidden || m.id === myId)
           .map((m) => (
@@ -52,7 +52,7 @@ export function RosterPanel() {
             </div>
           ))}
       </div>
-      <p className="dim" style={{ fontSize: 11, margin: "8px 0 0" }}>
+      <p className="dim u-font-size-11px u-margin-8px_0_0">
         CONSOLES NOBODY HOLDS:{" "}
         {roles
           .filter((r) => !r.perms.hidden && r.id !== OBSERVER && !pub.roster.some((m) => m.role === r.id))

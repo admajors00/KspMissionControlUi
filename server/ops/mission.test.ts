@@ -29,9 +29,11 @@ describe("mission state", () => {
     const m = new Mission();
     m.event({ kind: "fault", text: "STARTED Battery short", secret: true });
     m.event({ kind: "report", text: "EC falling", role: "EECOM" });
-    expect(m.publicState().events.map((e) => e.text)).toEqual(["EC falling"]);
+    expect(m.visibleEvents(false).map((e) => e.text)).toEqual(["EC falling"]);
+    expect(m.visibleEvents(true)).toHaveLength(2); // SimSup
+    expect(m.visibleEvents(true, m.events[0].id).map((e) => e.text)).toEqual(["EC falling"]); // only what's new
     m.debriefPublished = true;
-    expect(m.publicState().events).toHaveLength(2);
+    expect(m.visibleEvents(false)).toHaveLength(2);
   });
 
   it("keeps flight rules tidy", () => {

@@ -13,7 +13,7 @@ export function RoverAttitudePanel() {
   const tone = level === "warning" ? "red" : level === "caution" ? "amber" : "green";
   return (
     <>
-      <div style={{ display: "grid", placeItems: "center" }}>
+      <div className="u-display-grid u-place-items-center">
         <AttitudeIndicator pitch={p} roll={r} heading={hdg} size={270} />
       </div>
       <div className="row">

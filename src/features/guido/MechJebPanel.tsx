@@ -1,20 +1,16 @@
-import { useNamedTelemetry, useSend, useSignal } from "../../app/hooks";
-import { K, MECHJEB } from "../../core/api/keys";
-import { asBool } from "../../core/api/protocol";
+import { useSend, useSignal } from "../../app/hooks";
+import { MECHJEB } from "../../core/api/keys";
 import { PushButton } from "../../ui/components";
 
+/** MechJeb's Smart A.S.S. attitude modes. The module requires MechJeb, so the layout explains when it's missing. */
 export function MechJebPanel() {
   const send = useSend();
   const { canCommand } = useSignal();
-  const { mods } = useNamedTelemetry({ mods: K.mods });
-  const mj = typeof mods === "object" && mods && !Array.isArray(mods) && asBool(mods.mechjeb) === true;
-  return mj ? (
-    <div className="btn-grid" style={{ gridTemplateColumns: "repeat(2, 1fr)" }}>
+  return (
+    <div className="btn-grid cols-2">
       {MECHJEB.map(([cmd, label]) => (
         <PushButton key={cmd} label={label} onPress={() => send(cmd)} disabled={!canCommand} face={cmd === "mj.smartassoff" ? "red" : undefined} />
       ))}
     </div>
-  ) : (
-    <div className="screen amber">MECHJEB NOT DETECTED (a.mods.mechjeb)</div>
   );
 }

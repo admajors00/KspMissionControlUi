@@ -1,3 +1,5 @@
+import { parseTrackOrbits } from "../../core/layout/trackOrbits";
+import { TrackOrbitsField } from "../../widgets/TrackOrbitsField";
 import { useEffect } from "react";
 import { useStore } from "zustand";
 import { copyKey, type ModuleProps } from "../../app/module";
@@ -23,9 +25,8 @@ export interface GroundTrackConfig {
   /** Laps of ground track to predict; 0 hides it. */
   trackOrbits: number;
 }
-const TRACK_CHOICES = [0, 1, 2, 3, 5];
 export const parseGroundTrack = (raw: Record<string, unknown>): GroundTrackConfig => ({
-  trackOrbits: TRACK_CHOICES.includes(raw.trackOrbits as number) ? (raw.trackOrbits as number) : 2,
+  trackOrbits: parseTrackOrbits(raw.trackOrbits),
 });
 
 const SITE_COLOR = "#9fd4ff";
@@ -44,7 +45,7 @@ export function GroundTrackMap({ config, ctx }: ModuleProps<GroundTrackConfig>) 
   const followed = useSession((s) => s.craft.resolvedId);
 
   const tracker = useService(surfaceTracker);
-  const { craft, positions, waypoints, bodies } = useStore(tracker.store);
+  const { craft, positions, waypoints, sites, bodies } = useStore(tracker.store);
   // The map is read for the body kRPC describes: its own radius tells a planet pack's body from a stock one
   const known = bodies.find((x) => x.name === here);
   const radius = known?.radius;
@@ -69,7 +70,7 @@ export function GroundTrackMap({ config, ctx }: ModuleProps<GroundTrackConfig>) 
   }, [trails, here, craftName, lat, lon, ut]);
 
   const colorOf = (c: CraftInfo) => markerColor(others.indexOf(c));
-  const places = placesOn(here, radius ?? b?.radius, waypoints);
+  const places = placesOn(here, radius ?? b?.radius, waypoints, sites);
   const markers: GroundMarker[] = [
     ...places.filter((p) => prefs.places.includes(p.id)).map((p): GroundMarker => ({ lat: p.lat, lon: p.lon, label: p.name, color: placeColor(p), kind: p.kind })),
     ...chosen.flatMap((c): GroundMarker[] => {
@@ -129,16 +130,5 @@ export function GroundTrackMap({ config, ctx }: ModuleProps<GroundTrackConfig>) 
 }
 
 export function GroundTrackSettings({ config, setConfig }: SettingsProps<GroundTrackConfig>) {
-  return (
-    <label className="field">
-      GROUND TRACK AHEAD
-      <select value={config.trackOrbits} onChange={(e) => setConfig({ trackOrbits: Number(e.target.value) })}>
-        {TRACK_CHOICES.map((c) => (
-          <option key={c} value={c}>
-            {c === 0 ? "OFF" : `${c} ORBIT${c > 1 ? "S" : ""}`}
-          </option>
-        ))}
-      </select>
-    </label>
-  );
+  return <TrackOrbitsField value={config.trackOrbits} onChange={(trackOrbits) => setConfig({ trackOrbits })} />;
 }

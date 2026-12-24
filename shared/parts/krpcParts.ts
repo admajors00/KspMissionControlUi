@@ -34,6 +34,13 @@ interface PartEntry {
 /** Modules whose switches the switchboards show (others are ignored to keep reads cheap). */
 const PROCESS_MODULE = "ProcessController"; // Kerbalism
 const CROSSFEED_MODULE = "ModuleToggleCrossfeed";
+/**
+ * Every read asks for what changes all the time (resource amounts, solar output); every this many reads, and after a
+ * command, also for what changes rarely (capacities, flow switches, module states). On a big craft a full read is
+ * hundreds of calls, and kRPC answers them on the game's own thread. Streams would be fewer messages, but hundreds of
+ * them are evaluated every physics frame, which costs the game more and can't be checked here without KSP.
+ */
+const FULL_READ_EVERY = 4;
 
 export class KrpcPartsReader implements PartsDirectory {
   private entries: PartEntry[] = [];
@@ -42,6 +49,11 @@ export class KrpcPartsReader implements PartsDirectory {
   private transfers: SpaceCenter.ResourceTransfer[] = [];
   /** Name tags need KSPCommunityPartModules or kOS; without either kRPC throws, so stop asking after the first failure. */
   private tagsAvailable = true;
+  /** Each part as last read in full, by id, for the reads in between. */
+  private last = new Map<string, PartInfo>();
+  private reads = 0;
+  /** Something was changed: read everything next time. */
+  private stale = true;
 
   constructor(
     private readonly vessel: Vessel,
@@ -122,8 +134,33 @@ export class KrpcPartsReader implements PartsDirectory {
   async readParts(): Promise<PartInfo[]> {
     const parts = await this.vessel.getParts();
     const all = await parts.getAll();
-    if (all.length !== this.partCount) await this.structure(all);
-    return numberDuplicates(await Promise.all(this.entries.map((e) => this.values(e))));
+    if (all.length !== this.partCount) {
+      await this.structure(all);
+      this.stale = true;
+    }
+    const full = this.stale || this.reads % FULL_READ_EVERY === 0;
+    this.reads++;
+    this.stale = false;
+    const infos = await Promise.all(
+      this.entries.map(async (e) => {
+        const prev = this.last.get(e.id);
+        const info = !full && prev ? await this.changing(e, prev) : await this.values(e);
+        this.last.set(e.id, info);
+        return info;
+      }),
+    );
+    return numberDuplicates(infos);
+  }
+
+  /** A part's last full read with the values that change all the time brought up to date. */
+  private async changing(e: PartEntry, prev: PartInfo): Promise<PartInfo> {
+    const [amounts, energyFlow] = await Promise.all([Promise.all(e.resources.map(({ r }) => r.getAmount())), e.solar?.s.getEnergyFlow()]);
+    return {
+      ...prev,
+      tag: e.tag,
+      resources: prev.resources.map((r, i) => ({ ...r, amount: amounts[i] ?? r.amount })),
+      ...(prev.solar && energyFlow !== undefined ? { solar: { ...prev.solar, energyFlow } } : {}),
+    };
   }
 
   private async values(e: PartEntry): Promise<PartInfo> {
@@ -181,6 +218,7 @@ export class KrpcPartsReader implements PartsDirectory {
 
   async apply(cmd: PartCommand): Promise<void> {
     if (this.partCount < 0) await this.readParts();
+    this.stale = true; // show what the command did on the next read
     switch (cmd.op) {
       case "flow": {
         const r = this.entry(cmd.part).resources.find((x) => x.name === cmd.resource);

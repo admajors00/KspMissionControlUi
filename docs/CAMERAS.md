@@ -26,7 +26,7 @@ The list only shows cameras on the craft you follow (the craft menu in the top b
 
 How it connects:
 - Video loads straight from JRTI in an `<img>` tag, from any device.
-- JRTI only lets pages served from `localhost` read its camera list or change zoom. From other devices, `npm run dev` / `npm run preview` relay those calls (`/__jrti/...`, see `vite.config.ts`).
+- JRTI only lets pages served from `localhost` read its camera list or change zoom. From other devices, `npm run dev` / `npm run preview` relay those calls (`/__jrti/...`, see `server/http/jrtiRelay.ts`).
 - With the packaged build served by Telemachus, other devices can't read the list, so use the dev or preview server for that.
 - JRTI answers anyone who can reach port 8080. Keep it on your own network, and turn on its control key if others shouldn't change camera settings.
 

@@ -2,8 +2,9 @@ import { createStore } from "zustand/vanilla";
 import { endpoints } from "../api/TelemachusClient";
 import { K } from "../api/keys";
 import { JrtiCameraSource } from "../cameras/jrtiSource";
-import { TelemachusCameraSource, modInstalled } from "../cameras/telemachusSource";
-import type { CameraSource, CameraSourceId, FeedCamera } from "../cameras/types";
+import { modInstalled } from "../api/mods";
+import { TelemachusCameraSource } from "../cameras/telemachusSource";
+import { type CameraSource, type CameraSourceId, type FeedCamera, type RouteMemory, newRoute } from "../cameras/types";
 import { PolledTask } from "../lib/polling";
 import { type KeyValueStore, type SavedSettings, readJson, savedSettings, writeJson } from "../lib/storage";
 import { gatewayUrl, usesGateway } from "../links/gateway";
@@ -44,9 +45,9 @@ export function jrtiHostPort(s: JrtiSettings, telemachusHostPort: string): strin
 }
 
 /** The JRTI source for these settings: direct, or through the game gateway for the host that served an HTTPS page. */
-export function jrtiSource(jrti: JrtiSettings, telemachusHostPort: string): JrtiCameraSource {
+export function jrtiSource(jrti: JrtiSettings, telemachusHostPort: string, route?: RouteMemory): JrtiCameraSource {
   const hp = jrtiHostPort(jrti, telemachusHostPort);
-  return new JrtiCameraSource({ hostPort: hp, base: usesGateway(hp) ? gatewayUrl("jrti", "https") : undefined });
+  return new JrtiCameraSource({ hostPort: hp, base: usesGateway(hp) ? gatewayUrl("jrti", "https") : undefined }, undefined, undefined, route);
 }
 
 // ---------- cameras ----------
@@ -129,11 +130,15 @@ export class CameraService {
     writeJson(this.storage, CUSTOM_KEY, custom);
   }
 
+  /** How each source last reached its mod (they're made afresh for each read, so it's kept here). */
+  private readonly routes = { telemachus: newRoute(), jrti: newRoute() };
+
   /** The enabled sources (the monitors never construct sources themselves). */
   private sources(): CameraSource[] {
     const { hostPort } = this.session.store.getState();
     const jrti = this.jrti.get();
-    return [...(jrti.enabled ? [jrtiSource(jrti, hostPort)] : []), telemachusCameras(hostPort, (mod) => modInstalled(this.telemetry.value(K.mods), mod))];
+    const installed = (mod: string) => modInstalled(this.telemetry.value(K.mods), mod);
+    return [...(jrti.enabled ? [jrtiSource(jrti, hostPort, this.routes.jrti)] : []), telemachusCameras(hostPort, installed, this.routes.telemachus)];
   }
 
   private async read() {
@@ -142,5 +147,5 @@ export class CameraService {
   }
 }
 
-export const telemachusCameras = (hostPort: string, installed?: (mod: string) => boolean) =>
-  new TelemachusCameraSource(endpoints(hostPort).http, installed);
+export const telemachusCameras = (hostPort: string, installed?: (mod: string) => boolean, route?: RouteMemory) =>
+  new TelemachusCameraSource(endpoints(hostPort).http, installed, route);

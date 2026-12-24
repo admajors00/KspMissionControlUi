@@ -12,11 +12,6 @@ export interface CameraList {
   fromServer: boolean;
 }
 
-/**
- * How the list was last read successfully. Cross-origin reads fail unless Telemachus's ALLOWED_ORIGINS includes
- * this page, so once the dev-server relay works we stick with it (and stop logging a CORS error every poll).
- */
-let route: "direct" | "relay" = "direct";
 
 async function fetchList(url: string, signal?: AbortSignal): Promise<CameraInfo[] | null> {
   try {
@@ -29,7 +24,7 @@ async function fetchList(url: string, signal?: AbortSignal): Promise<CameraInfo[
   }
 }
 
-/** Same-origin relay served by the Vite dev/preview server (see vite.config.ts). Absent on static hosting. */
+/** Same-origin relay served by the Vite dev/preview server (server/http/cameraRelay.ts). Absent on static hosting. */
 function relayUrl(httpBase: string): string | null {
   if (typeof location === "undefined" || !/^https?:$/.test(location.protocol)) return null;
   const hp = httpBase.replace(/^\w+:\/\//, "");
@@ -40,19 +35,20 @@ function relayUrl(httpBase: string): string | null {
  * List cameras: directly from Telemachus, or through the dev-server relay when CORS blocks the direct read.
  * If neither works, fall back to the stock flight camera, whose snapshot still loads through an <img> tag.
  */
-export async function listCameras(httpBase: string, signal?: AbortSignal): Promise<CameraList> {
+export async function listCameras(httpBase: string, route: { last: "direct" | "relay" }, signal?: AbortSignal): Promise<CameraList> {
   const fallback: CameraList = {
     cameras: [{ name: DEFAULT_CAMERA, type: "FlightCamera", url: snapshotUrl(httpBase, DEFAULT_CAMERA) }],
     fromServer: false,
   };
   const relay = relayUrl(httpBase);
-  const routes = route === "relay" && relay ? (["relay", "direct"] as const) : (["direct", "relay"] as const);
+  // Cross-origin reads fail unless Telemachus's ALLOWED_ORIGINS includes this page: once the relay works, it goes first
+  const routes = route.last === "relay" && relay ? (["relay", "direct"] as const) : (["direct", "relay"] as const);
   for (const r of routes) {
     const url = r === "direct" ? `${httpBase}/telemachus/cameras` : relay;
     if (!url) continue;
     const list = await fetchList(url, signal);
     if (list === null) continue;
-    route = r;
+    route.last = r;
     if (list.length === 0) return fallback;
     return {
       cameras: list.filter((c) => c && typeof c.name === "string").map((c) => ({ ...c, type: c.type ?? "", url: snapshotUrl(httpBase, c.name) })),

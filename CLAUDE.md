@@ -6,7 +6,7 @@ project for playing KSP with friends, each person on their own console (FLIGHT, 
 `C:\Program Files (x86)\Steam\steamapps\common\Kerbal Space Program\GameData`.
 
 The README is a short intro (features, setup, mod dependencies, screenshots); the user guides are in `docs/` (USER_GUIDE, MISSION_OPS, MULTIPLAYER, CAMERAS, DEVELOPMENT). This file is the
-working context: how things fit, conventions, and what's still open.
+working context: how things fit, conventions, and what's still open. **Follow [docs/CODE_STANDARDS.md](docs/CODE_STANDARDS.md) for every change.**
 
 ## Run, test, build
 
@@ -15,12 +15,13 @@ npm run dev        # Vite dev server on :5173, listens on all interfaces. Also h
 npm run mock       # fake KSP: Telemachus :8085, kRPC :50001, JRTI :8080 (use instead of the game)
 npm test           # vitest (unit + integration; the hub/kRPC integration tests start real local servers)
 npm run typecheck  # tsc -b
+npm run lint       # oxlint (.oxlintrc.json): rules of hooks, effect dependencies
 npm run build      # typecheck + vite build
 npm run package    # build + scripts/package.mjs: a static build that Telemachus itself can serve (no Node for players)
 ```
 
 - **Server-side code does not hot-reload.** `server/**` and the Vite plugins load once, so after changing them restart `npm run dev`.
-- Before handing work back, run `npm test` and `npm run typecheck`. For UI changes, also check them in the browser against `npm run mock`. If KSP itself is running it holds the same ports: move the mock with `PORT`, `KRPC_PORT` and `JRTI_PORT`, and don't send test commands to the real game.
+- Before handing work back, run `npm test`, `npm run typecheck` and `npm run lint`. For UI changes, also check them in the browser against `npm run mock`. If KSP itself is running it holds the same ports: move the mock with `PORT`, `KRPC_PORT` and `JRTI_PORT`, and don't send test commands to the real game.
 - The user commits manually. Make each topic its own commit, and **commit only when asked**.
 
 ## How it talks to the game
@@ -63,7 +64,7 @@ Imports only go down: `shared ← core ← app ← widgets ← features ← layo
 never import each other**, and `server` never imports `src`. `test/architecture.test.ts` enforces this; fix the import, don't add an exception.
 
 The owner asked for **SOLID** design, so extend by adding, not editing:
-- **Module:** `defineModule` in a feature's `index.ts` (its component in its own file). Give it `parseConfig` and `Settings` if it has settings and `requires` if it needs the hub or SimSup. Never rename a saved `kind`.
+- **Module:** `defineModule` in a feature's `index.ts` (its component in its own file). Give it `parseConfig` and `Settings` if it has settings and `requires` if it needs the hub, SimSup, kRPC or a mod (`"krpc"`, `"mod:mechjeb"`): the layout then shows why it can't draw instead of drawing it. Never rename a saved `kind`.
 - **Panel type (preset):** `definePreset` with the modules a new panel starts with, built with the helpers in `core/layout/instruments.ts` (never import the instruments feature). Never rename a saved panel `type`.
 - **Computed value for modules:** a `defineSource` in the feature, read as `@<source>.<field>` by any module.
 - **Feature:** a folder exporting a `FeatureModule`, plus a line in `src/features/index.ts`. It can add panels, a LINK dialog section, auto links, keyboard schemes and background work. State of its own goes in `defineService`.
@@ -85,7 +86,8 @@ Keep logic in pure, tested modules (`shared/config/model.ts`, `shared/ops/roles.
   - A panel draws `config.modules` when it has one; otherwise its preset builds the list from the rest of its saved config. So `default-ui.json` and old layouts need no migration, and old settings (data `fields`, camera `feed`, switchboard `kind`, note `text`, `switches`, 3D map settings) carry over.
   - The settings dialog saves `config.modules` only when the list changed; RESET MODULES TO PRESET removes it again.
   - Per-copy state (map view, camera feed) is keyed with `copyKey(ctx)`: the first module keeps the panel id, so saved state survives.
-  - Each module draws behind its own `Gates` and an error boundary.
+  - Each module draws behind its own `Gates` and an `ErrorBoundary` (`ui/ErrorBoundary.tsx`), which resets when the links reconnect and has a RETRY button. The shell regions and dialogs have their own boundaries, so one failure never blanks the page.
+  - Settings kept per panel copy (map views, camera feeds) list their key prefix in the feature's `savedPerCopy`. On start-up, `pruneCopies` removes the ones whose panel is gone, only in a browser with its own layout. Read and write them with `useSavedPrefs`.
 - **Roles are data**
   - The role table lives in `config/default-ui.json` and is owned by the hub. Edits are accepted only from the game PC (the `hello.local` flag).
   - Permissions: `command`, `lead`, `vote`, `simsup`, `hidden`, `boards[]`. Role **ids** never change; names do.
@@ -95,6 +97,9 @@ Keep logic in pure, tested modules (`shared/config/model.ts`, `shared/ops/roles.
   - Name tags need the **KSPCommunityPartModules** or **kOS** mod, and the user has neither. Without one, kRPC throws on `Part.tag`; the reader catches that once and stops asking.
   - Kerbalism titles contain hidden rich text (`<size=1><color=#00000000>07</color></size>…`), which `cleanTitle()` strips.
 - **Maps:** FIDO's 3D orbit map and RETRO's ground track map share the orbit geometry (`shared/domain/orbit.ts`), the craft choices (`core/links/craftChoice.ts`), the check list (`ui/CheckList.tsx`) and the label placer (`ui/canvasLabels.ts`). The ground track map reads terrain heights and biomes through `SurfaceDirectory` (`CelestialBody.bedrockHeight` and `biomeAt` on a 3° grid, plus a finer close-up around the landing point) and keeps each body's grids in localStorage (`mc.terrain.<body>@<radius>`, `mc.biomes.<body>@<radius>`), keyed by radius so planet packs that reuse a stock name don't share a map.
+- **Mods other than Telemachus are optional** (CODE_STANDARDS §6). A module that can't work without kRPC or a mod declares it in `requires`. Controls whose command needs a missing mod (`mj.` → MechJeb, `modForCommand` in `core/api/mods.ts`) are disabled with the reason as a tooltip (`useMissingMod`). A keyboard scheme can refuse to arm (`ControlScheme.unavailable()`). Test it with `MOCK_MECHJEB=0 npm run mock` and with kRPC or JRTI turned off under LINK.
+- **kRPC call volume:** kRPC answers on the game's own thread, so every call costs frame time. Lists many readers want (craft, bodies) go through one `SharedRequest` (`core/lib/shared.ts`). The parts reader does a full read every 4th poll and only amounts in between.
+- **Mission log:** the hub sends it as its own append-only `events` message (`reset` when what a browser may see changes) and skips state messages that haven't changed. Never put the log back into the state messages.
 - **Difficulty:** EASY shows per-part levels; HARD shows totals only and turns off level sorting.
 - **Fault engine**
   - Runs inside the dev server and connects to kRPC itself as "Mission Control Fault Engine".
@@ -102,6 +107,7 @@ Keep logic in pure, tested modules (`shared/config/model.ts`, `shared/ops/roles.
   - Shorts and leaks need an **FTE-1 Drain Valve** on the battery or tank.
   - Craft outside physics range (about 2.5 km from the active one) have **no parts** in kRPC, so faults on them wait ("not loaded") instead of failing.
 - **`PushButton` is `type="button"`.** It used to submit any form it sat in. Use a real `<button type="submit">` to submit.
+- **`app/useOrbit.ts`** holds hooks that read shared flight data for several features. Don't let it grow into a feature of its own.
 - **Hooks:** never call a hook after `&&` or `?:` (that crashed RETRO once). With zustand, don't return `?? []` from a selector; return a stable constant (it caused an infinite render loop).
 - **Remote play:** the recommended setup is Tailscale.
   - kRPC needs address `0.0.0.0` and allowed origins `localhost,http://<tailscale-ip>:5173`.

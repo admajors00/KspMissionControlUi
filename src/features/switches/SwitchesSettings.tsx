@@ -27,7 +27,7 @@ export function SwitchesSettings({ config: { switches }, setConfig }: SettingsPr
           </option>
         ))}
       </datalist>
-      {switches.length === 0 && <div className="dim" style={{ fontSize: 12 }}>NO SWITCHES. ADD ONE BELOW.</div>}
+      {switches.length === 0 && <div className="dim u-font-size-12px">NO SWITCHES. ADD ONE BELOW.</div>}
       {switches.map((s, i) => (
         <SwitchEditor key={s.id} sw={s} onChange={(p) => patch(i, p)} onUp={() => move(i, -1)} onDown={() => move(i, 1)} onDelete={() => save(switches.filter((_, j) => j !== i))} first={i === 0} last={i === switches.length - 1} />
       ))}

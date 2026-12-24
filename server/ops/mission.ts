@@ -20,6 +20,8 @@ export class Mission {
   difficulty: Difficulty = "easy";
   missionStart: number | null = null;
   events: MissionEvent[] = [];
+  /** Bumped when the log is cleared, so the hub knows to send it again from the start. */
+  logEpoch = 0;
   debriefPublished = false;
   engine: EngineStatus = { state: "idle" };
   private eventSeq = 0;
@@ -137,8 +139,15 @@ export class Mission {
     this.poll = null;
     this.pollHistory = [];
     this.events = [];
+    this.logEpoch++;
     this.debriefPublished = false;
     this.event({ kind: "system", role: m?.role, name: m?.name, text: "Mission log reset" });
+  }
+
+  /** The log as one browser may see it: secret events (fault details) only for SimSup or after the debrief. */
+  visibleEvents(secret: boolean, after = 0): MissionEvent[] {
+    const all = secret || this.debriefPublished;
+    return this.events.filter((e) => e.id > after && (all || !e.secret));
   }
 
   publicState(): PublicState {
@@ -149,7 +158,6 @@ export class Mission {
       rules: this.rules,
       difficulty: this.difficulty,
       missionStart: this.missionStart,
-      events: this.debriefPublished ? this.events : this.events.filter((e) => !e.secret),
       debriefPublished: this.debriefPublished,
       engine: this.engine,
       roles: this.roles,

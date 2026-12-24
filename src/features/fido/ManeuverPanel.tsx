@@ -72,8 +72,8 @@ export function ManeuverPanel() {
   const anchors: Anchor[] = ["ap", "pe", ...(crossing || d.anchor === "an" || d.anchor === "dn" ? (["an", "dn"] as const) : []), "t", ...(d.editing !== null ? (["node"] as const) : [])];
   return (
     <div className="panel-body">
-      <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-        <span className={d.editing === null ? "dim" : "warn"} style={{ flex: 1 }}>
+      <div className="u-display-flex u-gap-8px u-align-items-center">
+        <span className={`${d.editing === null ? "dim" : "warn"} u-flex-1`}>
           {d.editing === null ? "NEW NODE" : gone ? `NODE #${d.editing} IS GONE` : `EDITING NODE #${d.editing}`}
         </span>
         {d.editing !== null && (
@@ -101,7 +101,7 @@ export function ManeuverPanel() {
           </label>
         )}
       </div>
-      <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+      <div className="u-display-flex u-gap-6px u-align-items-center">
         <button type="button" className="pb" style={small} aria-label="Earlier" disabled={ut === undefined} onClick={() => drafts.set({ shift: d.shift - tStep })}>
           − {fmtStep(tStep)}
         </button>
@@ -110,7 +110,7 @@ export function ManeuverPanel() {
         </button>
         <StepSlider label="TIME STEP" pos={tPos} onChange={setTPos} text={fmtStep(tStep)} marks={TIME_MARKS} />
       </div>
-      <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+      <div className="u-display-flex u-gap-6px u-align-items-center">
         <button type="button" className="pb" style={small} aria-label="Orbit earlier" title="The same point, one orbit earlier" disabled={!period || ut === undefined || now === undefined || ut - period < now} onClick={() => lap(-1)}>
           − ORBIT
         </button>
@@ -126,8 +126,8 @@ export function ManeuverPanel() {
       </div>
 
       {AXES.map(({ label, i }) => (
-        <div key={label} style={{ display: "flex", gap: 6, alignItems: "flex-end" }}>
-          <label className="field" style={{ flex: 1 }}>
+        <div key={label} className="u-display-flex u-gap-6px u-align-items-flex-end">
+          <label className="field u-flex-1">
             {label} m/s
             <NumberInput value={d.dv[i]} onChange={(v) => setDv(i, v)} />
           </label>
@@ -139,7 +139,7 @@ export function ManeuverPanel() {
           </button>
         </div>
       ))}
-      <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
+      <div className="u-display-flex u-gap-6px u-align-items-center">
         <StepSlider label="Δv STEP" pos={dvPos} onChange={setDvPos} text={`${dvStep} m/s`} marks={DV_MARKS} />
         <button type="button" className="chip" onClick={() => drafts.set({ dv: [0, 0, 0] })}>
           ZERO
@@ -163,7 +163,7 @@ export function ManeuverPanel() {
 /** A step slider, its value growing exponentially along it (see expStep): a fader in a slot over an engraved scale. */
 function StepSlider(props: { label: string; pos: number; onChange: (pos: number) => void; text: string; marks: { pos: number; label: string }[] }) {
   return (
-    <label className="field step-slider" style={{ flex: 1 }}>
+    <label className="field step-slider u-flex-1">
       <span className="step-head">
         {props.label}
         <span className="step-readout">{props.text}</span>
@@ -183,7 +183,8 @@ function NumberInput({ value, onChange }: { value: number; onChange: (v: number)
   const [text, setText] = useState(String(value));
   useEffect(() => {
     if (Number(text) !== value) setText(String(value));
-    // only when the value changes from outside (a step button, another node)
+    // only when the value changes from outside (a step button, another node), not as the user types
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value]);
   return (
     <input

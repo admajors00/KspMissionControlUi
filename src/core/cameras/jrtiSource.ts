@@ -1,4 +1,4 @@
-import type { CameraControls, CameraListResult, CameraSource, CameraZoom, FeedCamera } from "./types";
+import { type CameraControls, type CameraListResult, type CameraSource, type CameraZoom, type FeedCamera, type RouteMemory, newRoute } from "./types";
 
 /**
  * JRTI (Just Read The Instructions) — Hullcam VDS feeds as MJPEG video from KSP, on its own port (8080 by
@@ -7,7 +7,7 @@ import type { CameraControls, CameraListResult, CameraSource, CameraZoom, FeedCa
  *
  * Video plays straight from JRTI in an <img> tag, from any page. JRTI only lets pages served from localhost
  * read its JSON and change settings, so from other devices those calls go through the dev server's relay
- * (/__jrti/..., see vite.config.ts), like Telemachus's camera list.
+ * (/__jrti/..., see server/http/jrtiRelay.ts), like Telemachus's camera list.
  */
 
 export interface JrtiEndpoint {
@@ -38,13 +38,13 @@ type Route = "direct" | "relay";
 export class JrtiCameraSource implements CameraSource {
   readonly id = "jrti" as const;
   readonly label = "JRTI";
-  /** Which route last worked: once the relay is needed, try it first (and stop logging CORS errors). */
-  private route: Route = "direct";
 
   constructor(
     private readonly ep: JrtiEndpoint,
     private readonly fetcher: typeof fetch = (...a) => fetch(...a),
     private readonly pageOrigin: string | null = typeof location !== "undefined" && /^https?:$/.test(location.protocol) ? location.origin : null,
+    /** Which route last worked: once the relay is needed, try it first (and stop logging CORS errors). */
+    private readonly route: RouteMemory = newRoute(),
   ) {}
 
   get base(): string {
@@ -62,7 +62,7 @@ export class JrtiCameraSource implements CameraSource {
 
   /** JSON request: direct when JRTI lets this page read it, else through the dev-server relay. */
   async request<T>(path: string, init?: RequestInit): Promise<T | null> {
-    const order: Route[] = this.route === "relay" ? ["relay", "direct"] : ["direct", "relay"];
+    const order: Route[] = this.route.last === "relay" ? ["relay", "direct"] : ["direct", "relay"];
     for (const r of order) {
       const url = r === "direct" ? this.url(path) : this.relayUrl(path);
       if (!url) continue;
@@ -72,7 +72,7 @@ export class JrtiCameraSource implements CameraSource {
           if (res.status === 404 && r === "direct") return null; // JRTI answered: the thing isn't there
           continue;
         }
-        this.route = r;
+        this.route.last = r;
         return (await res.json()) as T;
       } catch {
         // CORS-blocked, unreachable or aborted: try the other route

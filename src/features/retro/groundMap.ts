@@ -2,7 +2,7 @@
 import { type GroundTrack, onGround } from "../../../shared/domain/orbit";
 import { type SavedCraft, parseSavedCraft } from "../../core/links/craftChoice";
 import type { CraftInfo, LatLon, SurfaceWaypoint } from "../../core/links/types";
-import { LAUNCH_SITES } from "./sites";
+import { LAUNCH_SITES } from "../../../shared/domain/sites";
 
 // ---------- the operator's choices ----------
 
@@ -60,10 +60,15 @@ export interface Place extends LatLon {
 /** Stock Kerbin's radius (m): a planet pack's body of the same name but another size has other launch sites. */
 const STOCK_RADIUS: Record<string, number> = { Kerbin: 600000 };
 
-/** The launch sites (only on the stock body they belong to) and waypoints on a body of this radius. */
-export function placesOn(body: string, radius: number | undefined, waypoints: readonly SurfaceWaypoint[]): Place[] {
+/**
+ * The launch sites and waypoints on a body of this radius. The sites are the game's own when it has listed them;
+ * otherwise the stock ones every game has, and only on the stock body they belong to (a planet pack's Kerbin of
+ * another size has other sites).
+ */
+export function placesOn(body: string, radius: number | undefined, waypoints: readonly SurfaceWaypoint[], gameSites: readonly SurfaceWaypoint[] | null = null): Place[] {
   const stock = radius !== undefined && Math.abs(radius - (STOCK_RADIUS[body] ?? NaN)) < 1000;
-  const sites = LAUNCH_SITES.filter((s) => stock && s.body === body).map((s): Place => ({ id: `site:${s.name}`, name: s.name, kind: "site", lat: s.lat, lon: s.lon }));
+  const sites = (gameSites ?? LAUNCH_SITES.filter(() => stock))
+    .filter((s) => s.body === body).map((s): Place => ({ id: `site:${s.name}`, name: s.name, kind: "site", lat: s.lat, lon: s.lon }));
   const marked = waypoints.filter((w) => w.body === body).map((w): Place => ({ id: `wp:${w.name}`, name: w.name, kind: "waypoint", lat: w.lat, lon: w.lon }));
   return [...sites, ...marked];
 }

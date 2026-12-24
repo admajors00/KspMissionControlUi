@@ -250,7 +250,7 @@ function read(key: string, args: string[]): unknown {
   switch (key) {
     case "p.paused": return paused();
     case "a.version": return "1.12.0.0-mock";
-    case "a.mods": return { far: false, mechjeb: true, scansat: false, rpm: false, realchute: false, kos: false, vesselview: VESSELVIEW_INSTALLED, astrogator: false, principia: false, kerbalism: false };
+    case "a.mods": return { far: false, mechjeb: MECHJEB_INSTALLED, scansat: false, rpm: false, realchute: false, kos: false, vesselview: VESSELVIEW_INSTALLED, astrogator: false, principia: false, kerbalism: false };
     case "a.physicsMode": return "patched_conics";
     case "a.api": return API_LIST;
     case "t.universalTime": return s.ut;
@@ -590,6 +590,8 @@ const NOSE_CAM = "RPMCamera-ExtCam1";
 const ENGINE_CAM = "RPMCamera-ExtCam2";
 const VESSELVIEW_CAM = "vesselview";
 const VESSELVIEW_INSTALLED = process.env.MOCK_VESSELVIEW === "1";
+/** MOCK_MECHJEB=0 plays a game without MechJeb: a.mods says so, and the UI should explain instead of failing. */
+const MECHJEB_INSTALLED = process.env.MOCK_MECHJEB !== "0";
 const MOCK_CAMERAS: [string, string][] = [
   ["TelemachusFlightCamera", "FlightCamera"],
   [NOSE_CAM, "RasterPropMonitor"],

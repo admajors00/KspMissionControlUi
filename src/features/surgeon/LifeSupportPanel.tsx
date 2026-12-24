@@ -5,6 +5,7 @@ import { K } from "../../core/api/keys";
 import { KRPC } from "../../core/links/ids";
 import { rates } from "../../core/services/PartsService";
 import { SevenSeg } from "../../ui/components";
+import { NeedsKrpc } from "../../widgets/Needs";
 import { fmtKerbinDuration, timeLeft } from "./timeLeft";
 
 /**
@@ -27,7 +28,7 @@ export function LifeSupportPanel() {
         <SevenSeg label="CREW" value={String(crew ?? "--")} unit={`/ ${seats ?? "--"}`} tone="green" />
       </div>
       {krpc !== "open" ? (
-        <div className="screen amber">LIFE SUPPORT NEEDS THE KRPC LINK.</div>
+        <NeedsKrpc what="LIFE SUPPORT" />
       ) : present.length === 0 ? (
         <div className="screen dim">NO KERBALISM LIFE-SUPPORT RESOURCES ON THIS CRAFT (KERBALISM NOT INSTALLED, OR AN UNCREWED CRAFT).</div>
       ) : (
@@ -41,7 +42,7 @@ export function LifeSupportPanel() {
               <div key={r} className={`ls-cell ${low ? "low" : ""}`}>
                 <div className="name">{shortResource(r).toUpperCase()}</div>
                 <div className="big">{hard ? `${Math.round((t.amount / Math.max(1e-9, t.max)) * 100)}%` : `${t.amount.toFixed(1)} / ${t.max.toFixed(0)}`}</div>
-                <div className="dim" style={{ fontSize: 12 }}>
+                <div className="dim u-font-size-12px">
                   {rate[r] === undefined ? "RATE —" : `${rate[r] >= 0 ? "+" : "−"}${Math.abs(rate[r]).toFixed(4)}/s`} · {waste ? "FULL IN" : "LASTS"} {fmtKerbinDuration(left)}
                 </div>
               </div>
@@ -49,7 +50,7 @@ export function LifeSupportPanel() {
           })}
         </div>
       )}
-      <p className="dim" style={{ fontSize: 11, margin: "6px 0 0" }}>
+      <p className="dim u-font-size-11px u-margin-6px_0_0">
         TIMES ARE AT THE LAST 12 SECONDS' RATES (KERBIN DAYS OF 6 H). RADIATION AND STRESS ARE TRACKED INSIDE KERBALISM AND AREN'T AVAILABLE THROUGH KRPC.
       </p>
     </>

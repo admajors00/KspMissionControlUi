@@ -27,11 +27,11 @@ export function Kit() {
         </div>
       </Panel>
       <Panel title="CONTROLS" className="span-8">
-        <div className="row" style={{ alignItems: "center" }}>
+        <div className="row u-align-items-center">
           <GuardedSwitch label="GUARDED" onFire={() => undefined} />
           <GuardedSwitch label="ARM+FIRE" onFire={() => undefined} armMs={2000} />
           <Rotary label="ROTARY" value={sel} onSelect={setSel} options={["a", "b", "c", "d", "e"].map((x) => ({ value: x, label: x.toUpperCase() }))} />
-          <div style={{ maxWidth: 70 }}>
+          <div className="u-max-width-70px">
             <ThrottleLever value={thr} onChange={setThr} />
           </div>
         </div>

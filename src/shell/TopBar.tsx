@@ -12,6 +12,9 @@ export function TopBar(props: { onConn: () => void; onCraft: () => void; onRole:
   const { canCommand } = useSignal();
   const editing = useLayout((s) => s.editing);
   const keysArmed = useKeyboard((s) => s.armed);
+  // the last scheme used is the one KEYS arms; driving can't run without kRPC
+  const scheme = useKeyboard((s) => s.scheme);
+  const blocked = useSession(() => keyboard.scheme(scheme)?.unavailable?.());
   return (
     <header className="topbar">
       <Brand />
@@ -28,9 +31,9 @@ export function TopBar(props: { onConn: () => void; onCraft: () => void; onRole:
           lit={keysArmed}
           tone="red"
           face={keysArmed ? "red" : undefined}
-          disabled={!canCommand && !keysArmed}
+          disabled={(!canCommand || !!blocked) && !keysArmed}
           onPress={() => (keysArmed ? keyboard.disarm() : keyboard.arm())}
-          title="Keyboard flight control: W/S pitch, A/D yaw, Q/E roll, I/K J/L H/N translate, Caps Lock fine, Esc safes"
+          title={blocked ?? "Keyboard control: W/S pitch, A/D yaw, Q/E roll, I/K J/L H/N translate (driving: W/S A/D B C), Caps Lock fine, Esc safes"}
         />
         <PushButton label="LINK" onPress={props.onConn} />
         <PushButton label="LAYOUT" lit={editing} tone="amber" onPress={() => layout.setEditing(!editing)} title="Edit tabs and panels: add, move, resize, group, copy; roles and the default layout" />
@@ -67,8 +70,7 @@ function CraftBox({ onOpen }: { onOpen: () => void }) {
   const canChoose = useSession((s) => !!s.links[KRPC]);
   return (
     <button
-      className="screen craft-box"
-      style={{ fontSize: 17, padding: "4px 10px", minWidth: 220 }}
+      className="screen craft-box u-font-size-17px u-padding-4px_10px u-min-width-220px"
       onClick={onOpen}
       title={canChoose ? "Choose which craft this browser follows" : "Turn on kRPC in the LINK dialog to follow other craft"}
     >
@@ -91,7 +93,7 @@ function LinkLamps() {
   const main = Object.values(links).find((l) => l.fallback);
   return (
     <>
-      <div style={{ width: 92 }}>
+      <div className="u-width-92px">
         <Lamp
           label={!linkOk ? "LOS" : code === 0 ? "AOS" : (SIGNAL_TEXT[code] ?? "SIG")}
           on
@@ -103,7 +105,7 @@ function LinkLamps() {
       {Object.values(links)
         .filter((l) => !l.fallback)
         .map((l) => (
-          <div key={l.id} style={{ width: 76 }}>
+          <div key={l.id} className="u-width-76px">
             <Lamp label={l.label.toUpperCase()} on color={l.state === "open" ? "green" : l.state === "connecting" || l.state === "reconnecting" ? "amber" : "red"} blink={l.state !== "open"} title={`${l.label} link ${l.state}`} />
           </div>
         ))}

@@ -11,7 +11,8 @@ import { PanelContents } from "../src/layout/PanelContents";
 import { ModuleListEditor } from "../src/layout/modules/ModuleListEditor";
 import { MODULE_TYPES, PANEL_TYPES, titleOf } from "../src/layout/registry";
 import { TabView } from "../src/layout/TabView";
-import { fakeServices, joinHub } from "./fakes";
+import { ErrorBoundary } from "../src/ui/ErrorBoundary";
+import { fakeServices, joinHub, meetEverything } from "./fakes";
 
 const panelsIn = (items: Item[]): PanelItem[] => items.flatMap((i) => (i.kind === "panel" ? [i] : i.kind === "group" ? panelsIn(i.items) : []));
 
@@ -42,10 +43,11 @@ describe("panel registry", () => {
       const item: PanelItem = { kind: "panel", id: "x", type, span: def.span, config };
       const panel = <PanelContents item={item} />;
       const solo = draw(panel);
-      const joined = draw(panel, joinHub);
+      const met = draw(panel, meetEverything);
       expect(solo).not.toContain("FAILED");
-      // a panel of ops-hub or SimSup modules shows why it's missing until the page joins the hub
-      if (def.modulesOf(item).some((m) => MODULE_TYPES.get(m.kind)?.requires)) expect(solo).not.toBe(joined);
+      expect(met).not.toContain("FAILED");
+      // a panel of modules that need the hub, kRPC or a mod shows why they're missing until they're there
+      if (def.modulesOf(item).some((m) => MODULE_TYPES.get(m.kind)?.requires)) expect(solo).not.toBe(met);
       expect(titleOf(item)).not.toBe("");
     }
   });
@@ -62,6 +64,15 @@ describe("panel registry", () => {
   });
 });
 
+/** Everything met but one requirement. */
+function unmeet(s: Services, r: string) {
+  meetEverything(s);
+  if (r === "ops") s.ops.store.setState({ connected: false, pub: null });
+  if (r === "simsup") s.ops.store.setState({ connected: false });
+  if (r === "krpc") s.session.store.setState((st) => ({ links: Object.fromEntries(Object.entries(st.links).filter(([id]) => id !== "krpc")) }));
+  if (r.startsWith("mod:")) s.telemetry.receive({ "a.mods": { [r.slice(4)]: false } });
+}
+
 describe("module registry", () => {
   const odd = { items: "nonsense", options: 7, any: {}, when: "x", text: 3, feed: null, kind: 9, switches: {} };
 
@@ -71,8 +82,14 @@ describe("module registry", () => {
       const stack = <ModuleStack modules={[module]} itemId="x" />;
       const solo = draw(stack);
       expect(solo).not.toContain("FAILED");
-      if (def.requires) expect(solo).not.toBe(draw(stack, joinHub));
-      if (def.Settings) expect(draw(<def.Settings module={module} itemId="x" setConfig={() => {}} />, joinHub)).not.toBe("");
+      const met = draw(stack, meetEverything);
+      expect(met).not.toContain("FAILED");
+      if (def.requires) {
+        expect(solo).not.toBe(met);
+        // each requirement alone, unmet, shows the notice and nothing breaks
+        for (const r of def.requires) expect(draw(stack, (s) => unmeet(s, r))).toMatch(/NEEDS|ONLY|NO MISSION OPS HUB|WAITING/);
+      }
+      if (def.Settings) expect(draw(<def.Settings module={module} itemId="x" setConfig={() => {}} />, meetEverything)).not.toBe("");
     }
   });
 
@@ -88,5 +105,24 @@ describe("module registry", () => {
       const mods = def.modulesOf?.({ kind: "panel", id: "x", type: def.type, span: 4 }) ?? [];
       expect(mods.filter((m) => !MODULE_TYPES.has(m.kind)).map((m) => `${def.type}: ${m.kind}`)).toEqual([]);
     }
+  });
+});
+
+describe("error boundary", () => {
+  it("keeps what failed, and tries again when its reset key changes", () => {
+    const failed = ErrorBoundary.getDerivedStateFromError(new Error("bad value"));
+    expect(failed.error).toBe("bad value");
+    const props = { what: "MODULE", children: null };
+    expect(ErrorBoundary.getDerivedStateFromProps({ ...props, resetKey: 1 }, { error: "bad value", key: 1 })).toBeNull();
+    expect(ErrorBoundary.getDerivedStateFromProps({ ...props, resetKey: 2 }, { error: "bad value", key: 1 })).toEqual({ error: null, key: 2 });
+  });
+});
+
+describe("commands that need a mod", () => {
+  it("disables a custom button whose command needs a mod that isn't installed", () => {
+    const stack = <ModuleStack modules={[{ id: "m0", kind: "buttons", config: { items: [{ label: "PRO", cmd: "mj.prograde" }] } }]} itemId="x" />;
+    const signal = (s: Services) => s.telemetry.receive({ "p.paused": 0, "a.mods": { mechjeb: false } });
+    expect(draw(stack, signal)).toContain('title="NEEDS MECHJEB"');
+    expect(draw(stack, (s) => (signal(s), s.telemetry.receive({ "a.mods": { mechjeb: true } })))).not.toContain("NEEDS MECHJEB");
   });
 });

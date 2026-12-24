@@ -12,7 +12,7 @@ export function FaultsPanel() {
       {faults.length === 0 ? (
         <div className="screen dim">NO FAULTS ARMED.</div>
       ) : (
-        <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+        <div className="u-display-flex u-flex-direction-column u-gap-4px">
           {[...faults].reverse().map((f) => (
             <FaultRow key={f.id} f={f} />
           ))}

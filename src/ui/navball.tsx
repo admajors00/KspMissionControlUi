@@ -184,7 +184,7 @@ export function Navball(props: {
       aria-label={`Navball: heading ${hdg}, pitch ${(props.pitch ?? 0).toFixed(0)}, roll ${(props.roll ?? 0).toFixed(0)}`}
     >
       <canvas ref={canvas} style={{ position: "absolute", left: cx - R, top: cy - R, width: ball, height: ball, borderRadius: "50%" }} />
-      <svg width={size} height={H} viewBox={`0 0 ${size} ${H}`} style={{ position: "absolute", inset: 0 }} aria-hidden>
+      <svg width={size} height={H} viewBox={`0 0 ${size} ${H}`} className="u-position-absolute u-inset-0" aria-hidden>
         {/* bezel */}
         <circle cx={cx} cy={cy} r={R + 5} fill="none" stroke="#0b0d0c" strokeWidth="10" />
         <circle cx={cx} cy={cy} r={R + 10} fill="none" stroke="#3b4145" strokeWidth="2" />

@@ -4,7 +4,7 @@ import { defineSource } from "../../app/sources";
 import { K } from "../../core/api/keys";
 import { planLegs, relativeInclination } from "./maneuver";
 import { maneuverDraft, withDraft } from "./maneuverDraft";
-import { closestApproach, relativeVelocity } from "./rendezvous";
+import { relativeVelocity, sharedApproach } from "./rendezvous";
 import { useFlightPlan } from "./useFlightPlan";
 import { useOrbit } from "../../app/useOrbit";
 
@@ -47,12 +47,13 @@ export const targetSource = defineSource({
     const { range, relVel } = useNumbers({ range: K.tarDistance, relVel: K.tarRelVel });
     const plan = useFlightPlan();
     const draft = useStore(useService(maneuverDraft).store);
+    const approaches = useService(sharedApproach);
     const tarName = typeof name === "string" && name ? name : undefined;
     const { now, orbit } = plan;
     const tOrbit = plan.target?.orbit;
     const rel = orbit && tOrbit && now !== undefined ? relativeVelocity(orbit, tOrbit, now) : undefined;
     const meeting = plan.inOrbit && plan.target?.inOrbit && orbit && tOrbit && now !== undefined;
-    const approach = meeting ? closestApproach(orbit, planLegs(orbit, withDraft(plan.nodes, draft).nodes, now), tOrbit, now) : undefined;
+    const approach = meeting ? approaches.get(orbit, planLegs(orbit, withDraft(plan.nodes, draft).nodes, now), tOrbit, now) : undefined;
     return {
       name: tarName ?? "NONE",
       has: !!tarName,

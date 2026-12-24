@@ -2,6 +2,7 @@
  * A body's terrain as a coarse height grid: one sample at the centre of each 3° cell of latitude and longitude, row 0
  * at the north pole. It's read a row at a time, so a grid may be only partly filled.
  */
+import { packInt16, unpackInt16 } from "../../core/lib/packed";
 import type { LatLon } from "../../core/links/types";
 
 export const TERRAIN_COLS = 120;
@@ -84,9 +85,17 @@ export function smoothHeight(g: HeightGrid, lat: number, lon: number): number {
 }
 
 /** A grid read back from storage, or null if it isn't a complete one of the expected size. */
+/** A complete grid as it's saved: the heights packed to whole metres (see core/lib/packed.ts). */
+export function savedHeightGrid(g: HeightGrid): unknown {
+  return { cols: g.cols, rows: g.rows, ocean: g.ocean, heights: packInt16(g.heights) };
+}
+
+/** A saved grid, packed or (as saved before) a plain list; null when it isn't a complete grid of this size. */
 export function parseHeightGrid(raw: unknown): HeightGrid | null {
-  const v = raw as Partial<HeightGrid> | null;
-  if (!v || v.cols !== TERRAIN_COLS || v.rows !== TERRAIN_ROWS || typeof v.ocean !== "boolean" || !Array.isArray(v.heights)) return null;
-  if (v.heights.length !== TERRAIN_COLS * TERRAIN_ROWS || !v.heights.every((h) => typeof h === "number" && Number.isFinite(h))) return null;
-  return { cols: v.cols, rows: v.rows, ocean: v.ocean, heights: v.heights, loaded: v.rows };
+  const v = raw as { cols?: unknown; rows?: unknown; ocean?: unknown; heights?: unknown } | null;
+  if (!v || v.cols !== TERRAIN_COLS || v.rows !== TERRAIN_ROWS || typeof v.ocean !== "boolean") return null;
+  const n = TERRAIN_COLS * TERRAIN_ROWS;
+  const heights = typeof v.heights === "string" ? unpackInt16(v.heights, n) : Array.isArray(v.heights) ? (v.heights as unknown[]) : null;
+  if (!heights || heights.length !== n || !heights.every((h) => typeof h === "number" && Number.isFinite(h))) return null;
+  return { cols: TERRAIN_COLS, rows: TERRAIN_ROWS, ocean: v.ocean, heights: heights as number[], loaded: TERRAIN_ROWS };
 }

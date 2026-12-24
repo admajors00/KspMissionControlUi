@@ -20,7 +20,7 @@ export function RulesPanel() {
             setEdit(null);
           }}
         >
-          <textarea value={edit} onChange={(e) => setEdit(e.target.value)} rows={8} style={{ width: "100%", fontFamily: "var(--tech)" }} aria-label="Flight rules, one per line" />
+          <textarea value={edit} onChange={(e) => setEdit(e.target.value)} rows={8} className="u-width-100pc u-font-family-var--tech" aria-label="Flight rules, one per line" />
           <div className="row">
             <button className="pb amber-face" type="submit">SAVE RULES</button>
             <button className="pb" type="button" onClick={() => setEdit(null)}>CANCEL</button>

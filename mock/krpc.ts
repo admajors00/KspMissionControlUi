@@ -88,6 +88,8 @@ export const MOCK_BODIES = ["Sun", "Kerbin", "Mun", "Minmus", "Moho", "Eve", "Du
 // ---------- type descriptors ----------
 
 type T = { code: number; service?: string; name?: string; types?: T[]; nullable?: boolean };
+/** Structures the mock serves, with their fields in order (a value is an array of the fields' values). */
+const STRUCTS: Record<string, [field: string, type: T][]> = {};
 const t = {
   double: { code: TC.DOUBLE }, float: { code: TC.FLOAT }, sint32: { code: TC.SINT32 }, uint32: { code: TC.UINT32 },
   uint64: { code: TC.UINT64 }, bool: { code: TC.BOOL }, string: { code: TC.STRING },
@@ -98,13 +100,19 @@ const t = {
   tuple3: { code: TC.TUPLE, types: [{ code: TC.DOUBLE }, { code: TC.DOUBLE }, { code: TC.DOUBLE }] } as T,
   list: (x: T): T => ({ code: TC.LIST, types: [x] }),
   dict: (k: T, v: T): T => ({ code: TC.DICTIONARY, types: [k, v] }),
+  struct: (name: string): T => ({ code: TC.STRUCT, service: "SpaceCenter", name }),
 };
+STRUCTS.LaunchSite = [
+  ["Name", t.string], ["Body", t.cls("CelestialBody")], ["EditorFacility", t.en("EditorFacility")],
+  ["Latitude", t.double], ["Longitude", t.double], ["Altitude", t.double],
+];
 
 const ENUMS: Record<string, string[]> = {
   VesselSituation: ["preLaunch", "orbiting", "subOrbital", "escaping", "flying", "landed", "splashed", "docked"],
   VesselType: ["base", "debris", "lander", "plane", "probe", "relay", "rover", "ship", "station", "spaceObject", "unknown", "eva", "flag", "deployedScienceController", "deployedSciencePart", "droppedPart", "deployedGroundPart"],
   SASMode: ["stabilityAssist", "maneuver", "prograde", "retrograde", "normal", "antiNormal", "radial", "antiRadial", "target", "antiTarget"],
   ControlState: ["full", "partial", "none"],
+  EditorFacility: ["vab", "sph", "none"],
 };
 const pascal = (camel: string) => camel.replace(/^./, (c) => c.toUpperCase());
 
@@ -122,6 +130,10 @@ function encode(type: T, v: unknown): Uint8Array {
     case TC.STRING: return w.string(String(v)).finish();
     case TC.CLASS: return w.uint64(v === null ? 0n : (v as bigint)).finish();
     case TC.ENUMERATION: return w.sint32(ENUMS[type.name!].indexOf(String(v))).finish();
+    case TC.STRUCT: {
+      const fields = STRUCTS[type.name!];
+      return toBinary(TupleSchema, create(TupleSchema, { items: fields.map(([, ft], i) => encode(ft, (v as unknown[])[i])) }));
+    }
     case TC.TUPLE: return toBinary(TupleSchema, create(TupleSchema, { items: (v as unknown[]).map((x, i) => encode(type.types![i], x)) }));
     case TC.LIST: return toBinary(ListSchema, create(ListSchema, { items: (v as unknown[]).map((x) => encode(type.types![0], x)) }));
     case TC.DICTIONARY:
@@ -230,7 +242,8 @@ function procedures(world: MockWorld, objects: Objects): Proc[] {
   prop("Vessel", "Name", t.string, (c) => c.name);
   prop("Vessel", "Type", t.en("VesselType"), (c) => c.type);
   prop("Vessel", "Situation", t.en("VesselSituation"), (c) => c.situation());
-  prop("Vessel", "Loaded", t.bool, () => true);
+  // a craft without a parts model stands for one out of physics range, which has no parts in memory
+  prop("Vessel", "Loaded", t.bool, (c, _o, i) => i === world.active || !!c.partsSim);
   prop("Vessel", "Packed", t.bool, (_c, _o, i) => world.packed(i));
   prop("Vessel", "PhysicsRange", t.float, (c, _o, i) => (i === world.active ? 2500 : c.physicsRange || 350));
   sc("Vessel_set_PhysicsRange", [t.cls("Vessel"), t.float], undefined, ([self, v]) => void (craftOf(self).c.physicsRange = v as number));
@@ -297,6 +310,12 @@ function procedures(world: MockWorld, objects: Objects): Proc[] {
   sc("CelestialBody_BiomeAt", [t.cls("CelestialBody"), t.double, t.double], t.string, ([self, lat, lon]) =>
     mockBiome(objects.get(self as bigint, "CelestialBody").body!, lat as number, lon as number),
   );
+  // Launch sites: stock, plus Making History's Woomerang (as if the DLC were installed)
+  sc("get_LaunchSites", [], t.list(t.struct("LaunchSite")), () => [
+    ["KSC", bodyId("Kerbin"), "vab", -0.0972, -74.5577, 68],
+    ["Island Airfield", bodyId("Kerbin"), "sph", -1.5236, -71.9099, 133],
+    ["Woomerang", bodyId("Kerbin"), "vab", 45.29, 136.11, 300],
+  ]);
   // Waypoints
   sc("get_WaypointManager", [], t.cls("WaypointManager"), () => objects.id({ cls: "WaypointManager" }));
   sc("WaypointManager_get_Waypoints", [t.cls("WaypointManager")], t.list(t.cls("Waypoint")), () => MOCK_WAYPOINTS.map((_, i) => objects.id({ cls: "Waypoint", sub: i })));
@@ -561,6 +580,7 @@ function serviceDefinitions(procs: Proc[]) {
         procedures: defs("SpaceCenter"),
         classes: classes.map((name) => ({ name })),
         enumerations: Object.entries(ENUMS).map(([name, values]) => ({ name, values: values.map((v, i) => ({ name: pascal(v), value: i })) })),
+        structs: Object.entries(STRUCTS).map(([name, fields]) => ({ name, fields: fields.map(([f, ft]) => ({ name: f, type: toType(ft) })) })),
       },
     ],
   });

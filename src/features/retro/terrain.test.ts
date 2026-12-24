@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addRow, cellLat, cellLon, emptyGrid, heightRange, isComplete, parseHeightGrid, rowPoints, smoothHeight, surfaceHeight } from "./terrain";
+import { addRow, cellLat, cellLon, emptyGrid, heightRange, isComplete, parseHeightGrid, rowPoints, savedHeightGrid, smoothHeight, surfaceHeight } from "./terrain";
 
 /** A complete small grid whose heights come from a function of the cell. */
 const gridOf = (cols: number, rows: number, ocean: boolean, h: (r: number, c: number) => number) => {
@@ -67,5 +67,13 @@ describe("height grid", () => {
     expect(parseHeightGrid({ ...saved, heights: saved.heights.slice(1) })).toBeNull();
     expect(parseHeightGrid({ ...saved, cols: 60 })).toBeNull();
     expect(parseHeightGrid({ ...saved, heights: [...saved.heights.slice(1), "x"] })).toBeNull();
+  });
+
+  it("saves a grid packed to whole metres, and reads it back", () => {
+    const g = gridOf(120, 60, true, (r, c) => r * 10.4 - c);
+    const saved = JSON.parse(JSON.stringify(savedHeightGrid(g)));
+    expect(typeof saved.heights).toBe("string");
+    expect(parseHeightGrid(saved)).toEqual({ ...g, heights: g.heights.map((h) => Math.round(h) + 0) });
+    expect(parseHeightGrid({ ...saved, heights: "AAAA" })).toBeNull();
   });
 });

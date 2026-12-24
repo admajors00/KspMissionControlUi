@@ -54,8 +54,8 @@ export function ArmPanel() {
         <div className="screen amber">CONNECT THE FAULT ENGINE TO KRPC FIRST.</div>
       ) : (
         <>
-          <div className="row" style={{ flexWrap: "wrap" }}>
-            <label className="field" style={{ flex: 1, minWidth: 180 }}>
+          <div className="row u-flex-wrap-wrap">
+            <label className="field u-flex-1 u-min-width-180px">
               CRAFT
               <select value={craftId} onChange={(e) => setCraftId(e.target.value)}>
                 {craft.map((c) => (
@@ -66,7 +66,7 @@ export function ArmPanel() {
                 ))}
               </select>
             </label>
-            <label className="field" style={{ flex: 2, minWidth: 220 }}>
+            <label className="field u-flex-2 u-min-width-220px">
               SCENARIO
               <select value={scenario} onChange={(e) => setScenario(e.target.value)}>
                 <option value="random">RANDOM (ANY THAT FITS THIS CRAFT)</option>
@@ -80,23 +80,23 @@ export function ArmPanel() {
             </label>
           </div>
           {unloaded && (
-            <div className="screen amber" style={{ fontSize: 12, lineHeight: 1.4 }}>
+            <div className="screen amber u-font-size-12px u-line-height-1_4">
               {sel?.name.toUpperCase()} IS NOT LOADED: KSP ONLY KEEPS PARTS IN MEMORY FOR THE ACTIVE CRAFT AND CRAFT WITHIN ~2.5 KM OF IT, SO NO PARTS CAN BE
               LISTED OR FAULTED RIGHT NOW. YOU CAN STILL ARM A FAULT WITH A RANDOM PART: IT WAITS UNTIL THE CRAFT LOADS.
             </div>
           )}
           {info && (
-            <div className="screen" style={{ fontSize: 12, lineHeight: 1.4 }}>
+            <div className="screen u-font-size-12px u-line-height-1_4">
               <div>{info.summary}</div>
               <div className="dim">TEAM SEES: {info.symptoms}</div>
               <div className="dim">WAYS OUT: {info.fixes}</div>
               <div className="dim">WHO: {info.roles.join(", ")}{info.requires ? ` · NEEDS: ${info.requires}` : ""}</div>
             </div>
           )}
-          <div className="row" style={{ flexWrap: "wrap" }}>
+          <div className="row u-flex-wrap-wrap">
             {info?.params.map((def) =>
               def.kind === "part" ? (
-                <label key={def.key} className="field" style={{ flex: 2, minWidth: 200 }}>
+                <label key={def.key} className="field u-flex-2 u-min-width-200px">
                   {def.label}
                   <select value={params[def.key] ?? ""} onChange={(e) => setParams({ ...params, [def.key]: e.target.value })}>
                     <option value="">RANDOM PART</option>
@@ -110,20 +110,20 @@ export function ArmPanel() {
                   </select>
                 </label>
               ) : (
-                <label key={def.key} className="field" style={{ flex: 1, minWidth: 120 }}>
+                <label key={def.key} className="field u-flex-1 u-min-width-120px">
                   {def.label}
                   <input value={params[def.key] ?? String(def.default ?? "")} onChange={(e) => setParams({ ...params, [def.key]: e.target.value })} />
                 </label>
               ),
             )}
           </div>
-          <div className="row" style={{ flexWrap: "wrap", alignItems: "flex-end" }}>
+          <div className="row u-flex-wrap-wrap u-align-items-flex-end">
             <TriggerFields value={trigger} onChange={setTrigger} />
             <button className="pb red-face" onClick={arm} disabled={!craftId}>
               ARM
             </button>
           </div>
-          <p className="dim" style={{ fontSize: 11, margin: 0 }}>
+          <p className="dim u-font-size-11px u-margin-0">
             MISSION TIMES ARE THE TARGET CRAFT'S MET. LEAKS AND SHORTS NEED AN FTE-1 DRAIN VALVE ON THE BANK OR TANK (TAG BANKS AND TANKS IN THE EDITOR SO EVERYONE CAN NAME THEM).
           </p>
         </>

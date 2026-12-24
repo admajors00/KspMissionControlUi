@@ -8,6 +8,7 @@ import { FEATURES } from "../features/index";
 import { EditBar } from "../layout/editor/EditBar";
 import { EditorDialogs } from "../layout/editor/index";
 import { TabView } from "../layout/TabView";
+import { ErrorBoundary } from "../ui/ErrorBoundary";
 import { CRTOverlay } from "../ui/instruments";
 import { ConnectDialog } from "./ConnectDialog";
 import { CraftPicker } from "./CraftPicker";
@@ -80,17 +81,29 @@ export function App() {
   const canChooseCraft = useSession((s) => !!s.links[KRPC]);
   return (
     <div className="shell">
-      <TopBar onConn={() => setDialog("link")} onCraft={() => setDialog(canChooseCraft ? "craft" : "link")} onRole={() => setDialog("join")} crt={crt} setCrt={setCrt} />
-      <PollBanner />
-      <TabBar tabs={tabs} active={active?.id} onPick={setTab} editing={editing} />
+      <ErrorBoundary what="TOP BAR">
+        <TopBar onConn={() => setDialog("link")} onCraft={() => setDialog(canChooseCraft ? "craft" : "link")} onRole={() => setDialog("join")} crt={crt} setCrt={setCrt} />
+        <PollBanner />
+      </ErrorBoundary>
+      <ErrorBoundary what="TAB BAR">
+        <TabBar tabs={tabs} active={active?.id} onPick={setTab} editing={editing} />
+      </ErrorBoundary>
       <main className="station" role="tabpanel" onClick={editing ? () => services.layout.clearSelected() : undefined}>
-        {tabId === "kit" ? <Kit /> : active ? <TabView key={active.id} tab={active} editBar={<EditBar tab={active} />} /> : <div className="screen amber">NO TABS FOR THIS ROLE. OPEN LAYOUT TO ADD ONE.</div>}
+        <ErrorBoundary what="TAB" resetKey={active?.id}>
+          {tabId === "kit" ? <Kit /> : active ? <TabView key={active.id} tab={active} editBar={<EditBar tab={active} />} /> : <div className="screen amber">NO TABS FOR THIS ROLE. OPEN LAYOUT TO ADD ONE.</div>}
+        </ErrorBoundary>
       </main>
-      <StatusBar />
-      {dialog === "link" && <ConnectDialog onClose={close} />}
-      {dialog === "join" && <JoinDialog onClose={close} />}
-      {dialog === "craft" && <CraftPicker onClose={close} />}
-      <EditorDialogs />
+      <ErrorBoundary what="STATUS BAR">
+        <StatusBar />
+      </ErrorBoundary>
+      <ErrorBoundary what="DIALOG" resetKey={dialog ?? ""} onClose={close}>
+        {dialog === "link" && <ConnectDialog onClose={close} />}
+        {dialog === "join" && <JoinDialog onClose={close} />}
+        {dialog === "craft" && <CraftPicker onClose={close} />}
+      </ErrorBoundary>
+      <ErrorBoundary what="LAYOUT EDITOR">
+        <EditorDialogs />
+      </ErrorBoundary>
       <CRTOverlay enabled={crt} />
     </div>
   );

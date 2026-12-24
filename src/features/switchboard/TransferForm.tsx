@@ -44,7 +44,7 @@ export function TransferForm(props: { parts: PartInfo[]; resources: string[]; di
           </option>
         ))}
       </select>
-      <input value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ""))} inputMode="decimal" aria-label="Amount" style={{ width: 64 }} />
+      <input value={amount} onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ""))} inputMode="decimal" aria-label="Amount" className="u-width-64px" />
       <button className="sb-sw on green" type="submit" disabled={!ok}>
         MOVE
       </button>

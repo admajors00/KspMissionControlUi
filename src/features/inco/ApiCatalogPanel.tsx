@@ -16,23 +16,23 @@ export function ApiCatalogPanel() {
     return api.filter((e) => !s || e.apistring.toLowerCase().includes(s) || e.name?.toLowerCase().includes(s)).slice(0, 200);
   }, [api, q]);
   return (
-    <div className="row" style={{ alignItems: "flex-start" }}>
-      <div style={{ flex: "2 1 520px" }} className="panel-body">
+    <div className="row u-align-items-flex-start">
+      <div className="panel-body u-flex-2_1_520px">
         <div className="row">
-          <label className="field" style={{ flex: 3 }}>
+          <label className="field u-flex-3">
             FILTER ({api.length} KEYS)
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="e.g. orbit, v.alt, mj." />
           </label>
-          <div style={{ flex: 1, display: "flex", alignItems: "flex-end" }}>
+          <div className="u-flex-1 u-display-flex u-align-items-flex-end">
             <PushButton label="RELOAD a.api" onPress={() => catalog.load()} disabled={link !== "open"} />
           </div>
         </div>
-        <div className="screen" style={{ maxHeight: 300, overflow: "auto", fontSize: 16 }}>
+        <div className="screen u-max-height-300px u-overflow-auto u-font-size-16px">
           <table className="table">
             <thead>
               <tr>
                 <th>KEY</th>
-                <th style={{ textAlign: "left" }}>DESCRIPTION</th>
+                <th className="u-text-align-left">DESCRIPTION</th>
                 <th>UNITS</th>
                 <th>TYPE</th>
               </tr>
@@ -46,7 +46,7 @@ export function ApiCatalogPanel() {
                   title={e.isAction ? "Action — send from the CAPCOM command line" : "Click to watch live"}
                 >
                   <td>{e.apistring}</td>
-                  <td style={{ textAlign: "left" }} className="dim">
+                  <td className="dim u-text-align-left">
                     {e.name}
                   </td>
                   <td className="dim">{e.units}</td>
@@ -57,7 +57,7 @@ export function ApiCatalogPanel() {
           </table>
         </div>
       </div>
-      <div style={{ flex: "1 1 320px" }}>
+      <div className="u-flex-1_1_320px">
         <Watch keys={watch} onRemove={(k) => setWatch((w) => w.filter((x) => x !== k))} />
       </div>
     </div>
@@ -73,14 +73,14 @@ function Watch({ keys, onRemove }: { keys: string[]; onRemove: (k: string) => vo
     return s.length > 40 ? s.slice(0, 40) + "…" : s;
   };
   return (
-    <div className="screen" style={{ minHeight: 120 }}>
+    <div className="screen u-min-height-120px">
       <div className="dim">WATCH LIST — CLICK A TLM ROW</div>
       {keys.map((k, i) => (
-        <div key={k} style={{ display: "flex", justifyContent: "space-between", gap: 8 }}>
-          <button onClick={() => onRemove(k)} style={{ background: "none", border: "none", color: "var(--red)", cursor: "pointer" }} aria-label={`Remove ${k}`}>
+        <div key={k} className="u-display-flex u-justify-content-space-between u-gap-8px">
+          <button onClick={() => onRemove(k)} className="u-background-none u-border-none u-color-var--red u-cursor-pointer" aria-label={`Remove ${k}`}>
             ✕
           </button>
-          <span style={{ flex: 1 }}>{k}</span>
+          <span className="u-flex-1">{k}</span>
           <span>{show(vals[i])}</span>
         </div>
       ))}

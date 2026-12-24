@@ -57,6 +57,14 @@ export class KrpcSurface implements SurfaceDirectory {
     return rows.filter((w) => Number.isFinite(w.lat) && Number.isFinite(w.lon));
   }
 
+  async launchSites(): Promise<SurfaceWaypoint[]> {
+    const s = this.session();
+    if (!s) return [];
+    const sites = await s.spaceCenter.getLaunchSites();
+    const rows = await Promise.all(sites.map(async (x) => ({ name: x.name, body: await x.body.getName(), lat: x.latitude, lon: x.longitude })));
+    return rows.filter((w) => Number.isFinite(w.lat) && Number.isFinite(w.lon)); // a site with no spawn point has NaN
+  }
+
   private async body(name: string): Promise<SpaceCenter.CelestialBody> {
     const s = this.session();
     if (!s) throw new Error("kRPC is not connected");

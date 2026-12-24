@@ -7,6 +7,7 @@ npm run dev        # Vite dev server on :5173 (also hosts the ops hub and config
 npm run mock       # fake KSP: Telemachus :8085, kRPC :50001, JRTI :8080
 npm test           # Vitest
 npm run typecheck  # tsc -b
+npm run lint       # oxlint
 npm run build      # static files into dist/, relative paths
 npm run package    # GameData zip that Telemachus itself serves (see below)
 ```
@@ -41,7 +42,7 @@ Players copy `GameData` into their KSP folder, start a flight, and open **http:/
 - **Toggles send an explicit state.** For example, `f.sas[true]` is computed from live `v.sasValue`, so network lag can't cause a double toggle.
 - **`p.paused` codes** (1 paused, 2 no power, 3 antenna off, 4 no antenna, 5 not in flight) light annunciators and inhibit flight controls. Time warp and pause stay available.
 - **Guarded commands:** STAGE, ABORT, QUICKSAVE, QUICKLOAD and REVERT sit behind a two-step cover-and-switch. ABORT, QUICKLOAD and REVERT also need a second flip within 2 s. On the raw command line, these commands need a second **CONFIRM** press.
-- **Cameras:** `/telemachus/cameras/<name>` snapshots load through an `<img>` tag, double-buffered so a refresh or a source switch never flashes black. Each monitor has a source switcher (a drop-down of every camera, with ◀ ▶ either side) and a frame-rate selector (0.5–4 FPS); its choice is remembered. The camera list is re-read every 10 s, so hull cams that come online show up. The list endpoint sends no CORS headers unless `ALLOWED_ORIGINS` includes this page, so when the browser can't read it directly, the app asks the Vite dev/preview server for it instead (`/__telemachus/cameras?hp=host:port`, see `vite.config.ts`); this needs no Telemachus config change. If you host `dist/` on another web server, that relay isn't there: set `ALLOWED_ORIGINS`, or add cameras by name with **+ CAM**.
+- **Cameras:** `/telemachus/cameras/<name>` snapshots load through an `<img>` tag, double-buffered so a refresh or a source switch never flashes black. Each monitor has a source switcher (a drop-down of every camera, with ◀ ▶ either side) and a frame-rate selector (0.5–4 FPS); its choice is remembered. The camera list is re-read every 10 s, so hull cams that come online show up. The list endpoint sends no CORS headers unless `ALLOWED_ORIGINS` includes this page, so when the browser can't read it directly, the app asks the Vite dev/preview server for it instead (`/__telemachus/cameras?hp=host:port`, see `server/http/cameraRelay.ts`); this needs no Telemachus config change. If you host `dist/` on another web server, that relay isn't there: set `ALLOWED_ORIGINS`, or add cameras by name with **+ CAM**.
 - **Strip charts** plot against arrival time, not game UT, so pause, time warp and revert/quickload can't scramble them. A trace starts at the left edge and fills to the right; once the 120 s window is full it scrolls smoothly, newest sample at the right edge. A loss of signal over 3 s leaves a gap in the trace, and a backwards UT jump (revert/quickload) starts a fresh trace.
 
 ## Architecture
@@ -83,7 +84,7 @@ Routing rules: kRPC answers every key and command it maps, for the followed craf
 
 ## Mock server
 
-`mock/server.ts` speaks the same protocol: `+`, `-`, `rate` and `run`, plus `unknown` for unrecognized keys. It flies a three-stage 2D ascent around Kerbin. It also serves three SVG "cameras" (`TelemachusFlightCamera` and two Hullcam-style `RPMCamera-ExtCam1`/`RPMCamera-ExtCam2`) for testing the switcher, and a mock `a.api` list. Like Telemachus, it also lists a `vesselview` camera that answers 503 because VesselView isn't installed, and the UI hides it. Start the mock with `MOCK_VESSELVIEW=1` to play a game that has VesselView: `a.mods.vesselview` is then true and the camera draws.
+`mock/server.ts` speaks the same protocol: `+`, `-`, `rate` and `run`, plus `unknown` for unrecognized keys. It flies a three-stage 2D ascent around Kerbin. It also serves three SVG "cameras" (`TelemachusFlightCamera` and two Hullcam-style `RPMCamera-ExtCam1`/`RPMCamera-ExtCam2`) for testing the switcher, and a mock `a.api` list. Like Telemachus, it also lists a `vesselview` camera that answers 503 because VesselView isn't installed, and the UI hides it. Start the mock with `MOCK_VESSELVIEW=1` to play a game that has VesselView: `a.mods.vesselview` is then true and the camera draws. Start it with `MOCK_MECHJEB=0` to play a game without MechJeb: MechJeb panels and `mj.` buttons should then explain that it's missing.
 
 To emulate signal states, type `0`–`5` and Enter in its terminal, or call `GET /mock/paused/<code>`. To skip the ascent, `GET /mock/orbit` puts the rocket in a 100 km circular orbit (`/mock/orbit/<metres>` for another height); `/mock/orbit?rendezvous` puts it a few hundred metres from meeting Relay Sat 1 where their orbits cross.
 

@@ -1,5 +1,5 @@
 import { createStore } from "zustand/vanilla";
-import { type ClientMsg, OPS_PATH, type PublicState, type ServerMsg, type SimSupState } from "../../../shared/ops/protocol";
+import { type ClientMsg, type MissionEvent, OPS_PATH, type PublicState, type ServerMsg, type SimSupState } from "../../../shared/ops/protocol";
 import { type Role, type RoleDef, permsOf } from "../../../shared/ops/roles";
 import type { PartInfo } from "../../../shared/parts/types";
 import { DEFAULT_CONFIG } from "../layout/defaults";
@@ -9,6 +9,8 @@ import type { AppEvents } from "./events";
 
 const IDENTITY_KEY = "mc.ops.me";
 const MAX_RETRIES = 8;
+/** As many as the hub keeps. */
+const MAX_EVENTS = 3000;
 
 export interface OpsState {
   connected: boolean;
@@ -20,6 +22,8 @@ export interface OpsState {
   identity: { name: string; role: Role } | null;
   pub: PublicState | null;
   sim: SimSupState | null;
+  /** The mission log as the hub lets this browser see it (secret events for SimSup, or after the debrief). */
+  events: MissionEvent[];
   simParts: Record<string, { parts: PartInfo[]; candidates: Record<string, string[]> }>;
   lastError: string | null;
 }
@@ -34,6 +38,7 @@ const REDUCE: { [T in ServerMsg["t"]]: (m: Extract<ServerMsg, { t: T }>, s: OpsS
   hello: (m) => ({ id: m.id, local: !!m.local }),
   state: (m) => ({ pub: m.state }),
   simsup: (m) => ({ sim: m.state }),
+  events: (m, s) => ({ events: m.reset ? m.events : [...s.events, ...m.events].slice(-MAX_EVENTS) }),
   "sim.parts": (m, s) => ({ simParts: { ...s.simParts, [m.craftId]: { parts: m.parts, candidates: m.candidates } } }),
   error: (m) => ({ lastError: m.text }),
 };
@@ -69,6 +74,7 @@ export class OpsClient {
       }),
       pub: null,
       sim: null,
+      events: [],
       simParts: {},
       lastError: null,
     }));

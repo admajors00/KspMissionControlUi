@@ -24,6 +24,11 @@ export interface FeatureModule {
   autoLinks?: (s: Services) => AutoLink[];
   /** What the armed keyboard can do. The first one listed in the app is the default. */
   controlSchemes?: (s: Services) => ControlScheme[];
+  /**
+   * Prefixes of the keys its modules save per copy (`mc.map.` + copyKey). Those of panels no longer in the layout are
+   * removed when the app starts.
+   */
+  savedPerCopy?: readonly string[];
   /** Work that goes on whatever is on screen. Returns the function that stops it. */
   start?: (s: Services) => () => void;
 }

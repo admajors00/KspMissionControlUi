@@ -16,7 +16,7 @@ export function TriggerFields({ value, onChange }: { value: TriggerDraft; onChan
   const set = (p: Partial<TriggerDraft>) => onChange({ ...value, ...p });
   return (
     <>
-      <label className="field" style={{ minWidth: 170 }}>
+      <label className="field u-min-width-170px">
         WHEN
         <select value={kind} onChange={(e) => set({ kind: e.target.value as TriggerDraft["kind"] })}>
           <option value="now">NOW</option>
@@ -45,7 +45,7 @@ export function TriggerFields({ value, onChange }: { value: TriggerDraft; onChan
       )}
       {kind === "event" && (
         <>
-          <label className="field" style={{ minWidth: 200 }}>
+          <label className="field u-min-width-200px">
             EVENT
             <select value={event} onChange={(e) => set({ event: e.target.value as TriggerDraft["event"] })}>
               {EVENTS.map((x) => (

@@ -4,6 +4,7 @@ import { CMD, K } from "../../core/api/keys";
 import { asBool } from "../../core/api/protocol";
 import { KRPC } from "../../core/links/ids";
 import { Lamp, PushButton, SevenSeg } from "../../ui/components";
+import { NeedsKrpc } from "../../widgets/Needs";
 import { SystemToggle } from "../../widgets/SystemToggle";
 import { driveControl } from "./DriveControl";
 import { DriveMeter } from "./DriveMeter";
@@ -34,7 +35,7 @@ export function DriveControlPanel() {
   const sasOn = asBool(sas) === true;
 
   const pedal = (axis: "throttle" | "steer", label: string) => (
-    <label className="field" style={{ flex: 1 }}>
+    <label className="field u-flex-1">
       {label}
       <input
         type="range"
@@ -55,14 +56,10 @@ export function DriveControlPanel() {
   return (
     <div className="drive">
       {!krpcOk && (
-        <div className="screen amber drive-notice">
-          {krpc
-            ? "WAITING FOR KRPC — DRIVING NEEDS THE KRPC LINK (KRPC LAMP)."
-            : "DRIVING NEEDS KRPC: TELEMACHUS CAN'T SET WHEEL THROTTLE OR STEERING (ITS FLY-BY-WIRE ONLY TURNS THE REACTION WHEELS). ENABLE KRPC IN LINK."}
-        </div>
+        <NeedsKrpc what="DRIVING" detail="TELEMACHUS CAN'T SET WHEEL THROTTLE OR STEERING: ITS FLY-BY-WIRE ONLY TURNS THE REACTION WHEELS." />
       )}
-      <div className="row" style={{ alignItems: "flex-start" }}>
-        <div className="panel-body" style={{ flex: "0 0 190px" }}>
+      <div className="row u-align-items-flex-start">
+        <div className="panel-body u-flex-0_0_190px">
           <PushButton
             label={armed ? "DRIVE KEYS ARMED — SAFE" : "ARM DRIVE KEYS"}
             lit={armed}
@@ -72,7 +69,7 @@ export function DriveControlPanel() {
             onPress={() => (armed ? keyboard.disarm() : keyboard.arm(drive.id))}
             title="W/S throttle, A/D steer, B brake, C cruise, Caps Lock gentle. Esc safes."
           />
-          <div className="annunciators" style={{ gridTemplateColumns: "1fr 1fr" }}>
+          <div className="annunciators u-grid-template-columns-1fr_1fr">
             <Lamp label="KRPC" on={krpcOk} color="green" title="Wheel commands go through kRPC" />
             <Lamp label="GROUND" on={onGround} color="green" title="Landed or splashed" />
             <Lamp label="BRAKES" on={brakesOn || brakeHeld} color="red" title="Brakes set (W/S releases a parking brake)" />
@@ -87,7 +84,7 @@ export function DriveControlPanel() {
           </div>
         </div>
 
-        <div className="keypad" aria-label="Drive keys" style={{ flex: "0 0 auto" }}>
+        <div className="keypad u-flex-0_0_auto" aria-label="Drive keys">
           {KEYS.map((row, i) => (
             <div className="keypad-row" key={i}>
               {row.map(([k, label], j) =>
@@ -108,7 +105,7 @@ export function DriveControlPanel() {
           ))}
         </div>
 
-        <div className="panel-body" style={{ flex: "1 1 300px" }}>
+        <div className="panel-body u-flex-1_1_300px">
           <DriveMeter label="WHEEL THROTTLE" value={out.throttle} actual={wt} left="REV" right="FWD" centre />
           <DriveMeter label="STEERING" value={-out.steer} actual={ws !== undefined ? -ws : undefined} left="L" right="R" centre />
           <div className="row">
@@ -118,31 +115,31 @@ export function DriveControlPanel() {
         </div>
       </div>
 
-      <div className="row drive-settings" style={{ alignItems: "stretch" }}>
-        <div className="panel-body" style={{ flex: "1 1 160px" }}>
+      <div className="row drive-settings u-align-items-stretch">
+        <div className="panel-body u-flex-1_1_160px">
           <label className="field">
             MOTOR LIMIT {Math.round(limit * 100)}%
             <input type="range" min={0.1} max={1} step={0.05} value={limit} onChange={(e) => drive.setLimit(Number(e.target.value))} />
           </label>
         </div>
-        <div className="panel-body" style={{ flex: "2 1 300px" }}>
-          <div className="row" style={{ alignItems: "center" }}>
+        <div className="panel-body u-flex-2_1_300px">
+          <div className="row u-align-items-center">
             <SevenSeg label="CRUISE SET" value={cruise.target.toFixed(0)} unit="m/s" tone={cruise.on ? "amber" : "green"} />
-            <div className="btn-grid" style={{ gridTemplateColumns: "repeat(3, 1fr)" }}>
+            <div className="btn-grid u-grid-columns-3">
               <PushButton label="−" onPress={() => drive.setCruise(cruise.on, cruise.target - 1)} />
               <PushButton label={cruise.on ? "OFF" : "SET"} lit={cruise.on} tone="amber" disabled={!armed} onPress={() => drive.setCruise(!cruise.on)} />
               <PushButton label="+" onPress={() => drive.setCruise(cruise.on, cruise.target + 1)} />
             </div>
           </div>
         </div>
-        <div className="panel-body" style={{ flex: "1.4 1 220px" }}>
-          <div className="row" style={{ alignItems: "center" }}>
+        <div className="panel-body u-flex-1_4_1_220px">
+          <div className="row u-align-items-center">
             <SevenSeg label="TRIP" value={trip >= 10000 ? (trip / 1000).toFixed(1) : trip.toFixed(0)} unit={trip >= 10000 ? "km" : "m"} tone="green" />
             <PushButton label="RESET" onPress={() => trips.reset()} title="Reset the trip meter and the track" />
           </div>
         </div>
       </div>
-      <p className="dim" style={{ margin: 0, fontSize: 11, lineHeight: 1.4 }}>
+      <p className="dim u-margin-0 u-font-size-11px u-line-height-1_4">
         ARMED: W/S THROTTLE · A/D STEER · B HOLD BRAKE · C CRUISE AT CURRENT SPEED · CAPS LOCK GENTLE · ESC SAFES. W/S RELEASE A SET PARKING
         BRAKE. TURN SAS OFF TO STEER. PITCH AND ROLL ARE THE CONTROL PART'S: SET "CONTROL FROM HERE" ON A PART FACING FORWARD.
       </p>

@@ -69,6 +69,8 @@ export function OrbitMapCanvas({ scene, viewKey, label }: { scene: OrbitScene; v
   const start: View = { azimuth: (scene.craft ? (Math.atan2(scene.craft.pos[1], scene.craft.pos[0]) * 180) / Math.PI : 0) + 30, elevation: ELEVATION, zoom: 1 };
   const current = view?.key === viewKey ? view : start;
   const ready = !!scene.craft || scene.items.length > 0;
+  // after every render: fixes the view the first time a craft is there to face (the check stops it repeating)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (ready && view?.key !== viewKey) setView({ ...start, key: viewKey });
   });
@@ -129,7 +131,7 @@ export function OrbitMapCanvas({ scene, viewKey, label }: { scene: OrbitScene; v
           change.current((v) => ({ azimuth: v.azimuth - movementX * 0.4, elevation: v.elevation + movementY * 0.4 }));
         }}
       />
-      <div style={{ display: "flex", gap: 6, justifyContent: "flex-end" }}>
+      <div className="u-display-flex u-gap-6px u-justify-content-flex-end">
         <button type="button" className="chip" aria-label="Zoom out" onClick={() => change.current((v) => ({ zoom: v.zoom / 1.4 }))}>−</button>
         <button type="button" className="chip" aria-label="Zoom in" onClick={() => change.current((v) => ({ zoom: v.zoom * 1.4 }))}>+</button>
         <button type="button" className="chip" title="Zoom to take in every orbit shown" onClick={() => change.current(() => ({ zoom: wholeView }))}>FIT ALL</button>

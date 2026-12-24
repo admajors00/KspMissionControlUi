@@ -42,7 +42,7 @@ export function Palette({ dest }: { dest: { tab: string; group?: string | null }
           </button>
         ))}
       </div>
-      <p className="dim" style={{ fontSize: 11, margin: 0 }}>
+      <p className="dim u-font-size-11px u-margin-0">
         CLICK TO ADD, OR DRAG ONTO THE CONSOLE.
       </p>
       <div className="palette-list">

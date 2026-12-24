@@ -21,6 +21,7 @@ function fakeSurface(over: Partial<SurfaceDirectory> = {}) {
     },
     hasOcean: async () => true,
     waypoints: async () => [{ name: "Alpha", body: "Kerbin", lat: 3, lon: 4 }],
+    launchSites: async () => [{ name: "KSC", body: "Kerbin", lat: 0, lon: -74 }],
     ...over,
   };
   return { dir, asked };
@@ -59,6 +60,17 @@ describe("terrain maps", () => {
     const rss = new TerrainMaps({ surface: () => null }, storage);
     rss.want("Kerbin", 6371000);
     expect(rss.store.getState().heights).toEqual({});
+  });
+
+  it("shows a loading body every few rows, not after each one (the map redraws its picture each time)", async () => {
+    const { dir } = fakeSurface();
+    const maps = new TerrainMaps({ surface: () => dir }, memoryStorage());
+    let shown = 0;
+    maps.store.subscribe((s, prev) => void (s.heights !== prev.heights && shown++));
+    maps.want("Kerbin", R);
+    await settle();
+    expect(maps.store.getState().heights[KEY]?.loaded).toBe(TERRAIN_ROWS);
+    expect(shown).toBe(TERRAIN_ROWS / 6);
   });
 
   it("stops when the link changes, and carries on when asked again", async () => {
@@ -136,7 +148,7 @@ describe("surface tracker", () => {
     expect(tracker.store.getState().craft).toHaveLength(1);
     dir = null;
     await tracker.read();
-    expect(tracker.store.getState()).toEqual({ craft: [], positions: {}, waypoints: [], bodies: [] });
+    expect(tracker.store.getState()).toEqual({ craft: [], positions: {}, waypoints: [], sites: null, bodies: [] });
   });
 
   it("keeps what it had when a read fails", async () => {

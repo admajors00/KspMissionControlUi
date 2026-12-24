@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { type RefObject, useEffect, useMemo, useRef, useState } from "react";
 import { fmtLatLon } from "../../ui/format";
 import { biomeAt } from "./biomes";
 import { closeUpHeight } from "./closeUp";
 import { insetBox } from "./drawCloseUp";
 import { drawGroundMap } from "./drawGroundMap";
+import type { LatLon } from "../../core/links/types";
 import type { GroundScene } from "./mapDrawing";
 import { biomeImage, closeUpImage, reliefImage } from "./mapImages";
 import { heightRange, isComplete, surfaceHeight } from "./terrain";
@@ -22,7 +23,8 @@ export function GroundTrackCanvas({ scene, label, closeUpOpen, onCloseUpOpen }: 
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const [size, setSize] = useState({ w: 0, dpr: 1 });
-  const [pointer, setPointer] = useState<{ lat: number; lon: number } | null>(null);
+  // the readout under the map keeps the pointer itself, so moving the mouse doesn't redraw the map
+  const point = useRef<(p: LatLon | null) => void>(null);
   // remade as each row of terrain arrives (a new grid object), not on every telemetry update
   const { terrain, biomes, closeUp } = scene;
   const relief = useMemo(() => (terrain?.loaded ? reliefImage(terrain) : null), [terrain]);
@@ -54,7 +56,7 @@ export function GroundTrackCanvas({ scene, label, closeUpOpen, onCloseUpOpen }: 
     if (!g) return;
     g.setTransform(size.dpr, 0, 0, size.dpr, 0, 0);
     drawGroundMap(g, w, h, scene, { relief, biomes: biomeLayer, closeUp: closeUpOpen ? closeLayer : null });
-  });
+  }, [w, h, size.dpr, scene, relief, biomeLayer, closeLayer, closeUpOpen]);
 
   return (
     <div className="ground-map" ref={box}>
@@ -67,22 +69,32 @@ export function GroundTrackCanvas({ scene, label, closeUpOpen, onCloseUpOpen }: 
           style={w ? { width: w, height: h } : undefined}
           onPointerMove={(e) => {
             const r = e.currentTarget.getBoundingClientRect();
-            setPointer({ lat: 90 - ((e.clientY - r.top) / r.height) * 180, lon: ((e.clientX - r.left) / r.width) * 360 - 180 });
+            point.current?.({ lat: 90 - ((e.clientY - r.top) / r.height) * 180, lon: ((e.clientX - r.left) / r.width) * 360 - 180 });
           }}
-          onPointerLeave={() => setPointer(null)}
+          onPointerLeave={() => point.current?.(null)}
         />
         {closeLayer && w > 0 && <InsetToggle open={closeUpOpen} title={scene.closeUpTitle ?? "CLOSE-UP"} w={w} h={h} onOpen={onCloseUpOpen} />}
       </div>
-      {pointer && <div className="ground-map-pointer">{underPointer(scene, pointer.lat, pointer.lon)}</div>}
+      <PointerReadout scene={scene} point={point} />
     </div>
   );
+}
+
+/** What is under the pointer. Its own component, so only this redraws as the pointer moves. */
+function PointerReadout({ scene, point }: { scene: GroundScene; point: RefObject<((p: LatLon | null) => void) | null> }) {
+  const [at, setAt] = useState<LatLon | null>(null);
+  useEffect(() => {
+    point.current = setAt;
+    return () => void (point.current = null);
+  }, [point]);
+  return at && <div className="ground-map-pointer">{underPointer(scene, at.lat, at.lon)}</div>;
 }
 
 /** The close-up's minimise button on its title bar, or, minimised, a tab in the map's corner that brings it back. */
 function InsetToggle({ open, title, w, h, onOpen }: { open: boolean; title: string; w: number; h: number; onOpen: (open: boolean) => void }) {
   if (!open) {
     return (
-      <button type="button" className="ground-map-inset-toggle" style={{ right: 6, bottom: 8 }} title="Show the close-up" onClick={() => onOpen(true)}>
+      <button type="button" className="ground-map-inset-toggle u-right-6px u-bottom-8px" title="Show the close-up" onClick={() => onOpen(true)}>
         {`▸ ${title.toUpperCase()}`}
       </button>
     );

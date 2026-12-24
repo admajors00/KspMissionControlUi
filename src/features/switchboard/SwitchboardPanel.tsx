@@ -1,9 +1,8 @@
 import { useMemo, useState } from "react";
 import { boardOwners, canWorkBoard, type SwitchboardKind } from "../../../shared/ops/roles";
 import type { PartCommand } from "../../../shared/parts/types";
-import { useDifficulty, useLinkState, useMyRole, useNamedTelemetry, useOps, useParts, usePartsPolling, useRoles, useServices } from "../../app/hooks";
+import { useDifficulty, useMyRole, useNamedTelemetry, useOps, useParts, usePartsPolling, useRoles, useServices } from "../../app/hooks";
 import { K } from "../../core/api/keys";
-import { KRPC } from "../../core/links/ids";
 import type { BoardContext } from "./BoardContext";
 import { useBoardLayout } from "./boardLayout";
 import { BOARD, isOnBoard } from "./boards";
@@ -29,7 +28,6 @@ export function SwitchboardPanel({ config: { kind } }: { config: SwitchboardConf
   const { resources, hint } = BOARD[kind];
   const parts = useParts((s) => s.parts);
   const error = useParts((s) => s.error);
-  const krpc = useLinkState(KRPC);
   const { name } = useNamedTelemetry({ name: K.name });
   const hard = useDifficulty() === "hard";
   const { ctx, error: refused } = useBoardContext(kind, hard);
@@ -40,7 +38,6 @@ export function SwitchboardPanel({ config: { kind } }: { config: SwitchboardConf
   const folders = useMemo(() => buildFolders(kind, shown, layout, resources, hard), [kind, shown, layout, resources, hard]);
   const present = resources.filter((r) => parts.some((p) => p.resources.some((x) => x.name === r && x.max > 0)));
 
-  if (krpc !== "open") return <div className="screen amber">SWITCHBOARDS NEED THE KRPC LINK (LINK → ENABLE KRPC).</div>;
   if (error) return <div className="screen amber">{error}</div>;
   return (
     <>

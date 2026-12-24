@@ -1,3 +1,4 @@
+import { MAP_PREFS } from "./OrbitMapPanel";
 import type { FeatureModule } from "../../app/feature";
 import { defineModule } from "../../app/module";
 import { definePreset } from "../../app/panel";
@@ -14,6 +15,7 @@ const tgt = (field: string, label: string, format: string, unit?: string, hideEm
 
 export const fido: FeatureModule = {
   id: "fido",
+  savedPerCopy: [MAP_PREFS],
   sources: [orbitSource, targetSource],
   modules: [
     defineModule({ kind: "orbit-plot", title: "ORBIT PLOT", category: "TRAJECTORY", description: "The orbit drawn around its body (the map).", Render: OrbitPlotPanel }),

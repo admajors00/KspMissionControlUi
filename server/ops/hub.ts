@@ -17,6 +17,8 @@ interface Client {
   ws: WebSocket;
   /** On the game PC: may edit roles. */
   local: boolean;
+  /** What it has been sent, so a change sends only what's new. */
+  sent: { state: string; sim: string; log: { epoch: number; secret: boolean; lastId: number } | null };
 }
 
 export interface HubOptions {
@@ -96,10 +98,10 @@ export class OpsHub {
 
   private onConnection(ws: WebSocket, local: boolean) {
     const id = `C${++this.seq}`;
-    const c: Client = { id, ws, local };
+    const c: Client = { id, ws, local, sent: { state: "", sim: "", log: null } };
     this.clients.set(id, c);
     this.send(c, { t: "hello", id, local });
-    this.send(c, { t: "state", state: this.mission.publicState() });
+    this.update(c, JSON.stringify({ t: "state", state: this.mission.publicState() } satisfies ServerMsg), "");
     ws.on("message", (data) => {
       let msg: ClientMsg;
       try {
@@ -126,7 +128,6 @@ export class OpsHub {
       scenarios: this.registry.list().map((s) => s.info),
       faults: this.engine.views(),
       craft: this.connection.craft,
-      events: this.mission.events,
       cascade: this.engine.getCascade(),
     };
   }
@@ -135,16 +136,30 @@ export class OpsHub {
     if (this.pending) return;
     this.pending = setTimeout(() => {
       this.pending = null;
-      const pub: ServerMsg = { t: "state", state: this.mission.publicState() };
-      const sim: ServerMsg = { t: "simsup", state: this.simSupState() };
-      for (const c of this.clients.values()) {
-        this.send(c, pub);
-        if (this.mission.perms(c.id).simsup) this.send(c, sim);
-      }
+      const pub = JSON.stringify({ t: "state", state: this.mission.publicState() } satisfies ServerMsg);
+      const sim = JSON.stringify({ t: "simsup", state: this.simSupState() } satisfies ServerMsg);
+      for (const c of this.clients.values()) this.update(c, pub, sim);
     }, 80);
   }
 
+  /** Send a browser what changed since it was last sent anything: the states only if different, and new log events. */
+  private update(c: Client, pub: string, sim: string) {
+    const simsup = this.mission.perms(c.id).simsup;
+    if (pub !== c.sent.state) this.sendRaw(c, (c.sent.state = pub));
+    if (simsup && sim && sim !== c.sent.sim) this.sendRaw(c, (c.sent.sim = sim));
+    if (!simsup) c.sent.sim = "";
+    const secret = simsup || this.mission.debriefPublished;
+    const log = c.sent.log;
+    const reset = !log || log.epoch !== this.mission.logEpoch || log.secret !== secret;
+    const events = this.mission.visibleEvents(secret, reset ? 0 : log.lastId);
+    if (reset || events.length) this.send(c, { t: "events", events, reset });
+    c.sent.log = { epoch: this.mission.logEpoch, secret, lastId: this.mission.events.at(-1)?.id ?? (reset ? 0 : log.lastId) };
+  }
+
   private send(c: Client, m: ServerMsg) {
-    if (c.ws.readyState === c.ws.OPEN) c.ws.send(JSON.stringify(m));
+    this.sendRaw(c, JSON.stringify(m));
+  }
+  private sendRaw(c: Client, text: string) {
+    if (c.ws.readyState === c.ws.OPEN) c.ws.send(text);
   }
 }

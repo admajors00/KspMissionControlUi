@@ -1,17 +1,8 @@
-import { useState } from "react";
-import { useServices } from "../../app/hooks";
-import { readJson, writeJson } from "../../core/lib/storage";
-import { type GroundMapPrefs, parseGroundMapPrefs } from "./groundMap";
+import { useSavedPrefs } from "../../app/hooks";
+import { parseGroundMapPrefs } from "./groundMap";
+
+/** Where each copy of the ground map keeps its choices (a prefix: the copy key follows). */
+export const GROUND_MAP_PREFS = "mc.groundmap.";
 
 /** This map's choices, kept in this browser under the module's copy key. */
-export function useGroundMapPrefs(id: string) {
-  const { storage } = useServices();
-  const key = `mc.groundmap.${id}`;
-  const [prefs, setPrefs] = useState<GroundMapPrefs>(() => readJson(storage, key, parseGroundMapPrefs));
-  const change = (p: Partial<GroundMapPrefs>) => {
-    const next = { ...prefs, ...p };
-    setPrefs(next);
-    writeJson(storage, key, next);
-  };
-  return [prefs, change] as const;
-}
+export const useGroundMapPrefs = (id: string) => useSavedPrefs(GROUND_MAP_PREFS + id, parseGroundMapPrefs);

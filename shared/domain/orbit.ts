@@ -155,3 +155,17 @@ export function groundTrack(
 
 /** KSP's, kRPC's and the mock's words for a craft sitting on the ground or the sea. */
 export const onGround = (situation: string) => /^(pre-?launch|landed|splash|standing by)/i.test(situation);
+
+/**
+ * A body's radius when nothing describes it: a point's distance from its centre less its altitude there, rounded to
+ * three figures so it doesn't jitter as telemetry arrives. Undefined when that isn't positive.
+ */
+export function measuredRadius(fromCentre: number, altitude: number): number | undefined {
+  const r = Number((fromCentre - altitude).toPrecision(3));
+  return r > 0 ? r : undefined;
+}
+
+/** The note a map shows for the followed craft's path. */
+export function orbitStatus(grounded: boolean, orbit: Elements | undefined): string {
+  return grounded ? "ON THE SURFACE" : !orbit ? "NO ORBIT SOLUTION" : orbit.ecc >= 1 ? "ESCAPE TRAJECTORY" : `INC ${orbit.inc.toFixed(1)}°`;
+}

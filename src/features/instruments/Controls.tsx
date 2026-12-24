@@ -1,5 +1,5 @@
 import { type CSSProperties, type ReactNode, useMemo, useState } from "react";
-import { useLinkState, useRoleMayCommand, useSend, useSignal } from "../../app/hooks";
+import { useLinkState, useMissingMod, useRoleMayCommand, useSend, useSignal } from "../../app/hooks";
 import type { ModuleProps } from "../../app/module";
 import { WithValues } from "../../app/sources";
 import { action, asBool, asNumber } from "../../core/api/protocol";
@@ -47,6 +47,7 @@ export function Toggles({ config: { items, columns } }: ModuleProps<TogglesConfi
 export function Buttons({ config: { items, columns, gate } }: ModuleProps<ButtonsConfig>) {
   const send = useSend();
   const may = useMayPress(gate);
+  const missingMod = useMissingMod();
   const keys = useMemo(() => items.flatMap((b) => [...(b.litKey ? [b.litKey] : []), ...conditionKeys(b.enabledWhen)]), [items]);
   if (!items.length) return <NoItems what="BUTTONS" />;
   return (
@@ -56,6 +57,7 @@ export function Buttons({ config: { items, columns, gate } }: ModuleProps<Button
           {items.map((b, i) => {
             const lit = !!b.litKey && asBool(read(b.litKey)) === true;
             const cmd = lit && b.litCmd ? b.litCmd : b.cmd;
+            const missing = missingMod(cmd);
             return (
               <PushButton
                 key={i}
@@ -63,9 +65,9 @@ export function Buttons({ config: { items, columns, gate } }: ModuleProps<Button
                 lit={b.litKey ? lit : undefined}
                 tone={b.tone}
                 face={b.face}
-                disabled={!may || !cmd || !allHold(b.enabledWhen, read)}
+                disabled={!may || !cmd || !!missing || !allHold(b.enabledWhen, read)}
                 onPress={() => send(cmd)}
-                title={cmd}
+                title={missing ?? cmd}
               />
             );
           })}
@@ -78,11 +80,12 @@ export function Buttons({ config: { items, columns, gate } }: ModuleProps<Button
 export function Guarded({ config: { items, justify } }: ModuleProps<GuardedConfig>) {
   const send = useSend();
   const { canCommand } = useSignal();
+  const missingMod = useMissingMod();
   if (!items.length) return <NoItems what="SWITCHES" />;
   return (
     <div className={`row ${justify === "center" ? "justify-center" : "justify-around"}`}>
       {items.map((g, i) => (
-        <GuardedSwitch key={i} label={g.label} onFire={() => send(g.cmd)} disabled={!canCommand || !g.cmd} armMs={g.armMs} />
+        <GuardedSwitch key={i} label={g.label} onFire={() => send(g.cmd)} disabled={!canCommand || !g.cmd || !!missingMod(g.cmd)} armMs={g.armMs} title={missingMod(g.cmd)} />
       ))}
     </div>
   );

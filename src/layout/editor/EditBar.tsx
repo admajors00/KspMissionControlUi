@@ -23,7 +23,7 @@ export function EditBar({ tab }: { tab: TabDef }) {
     layout.edit((t) => insertItem(t, item, { tab: tab.id }));
   };
   return (
-    <div className="edit-bar" role="region" aria-label="Layout editor" style={{ gridColumn: "span 12" }}>
+    <div className="edit-bar u-grid-column-span_12" role="region" aria-label="Layout editor">
       <div className="edit-bar-row">
         <strong>LAYOUT EDIT — {tab.name}</strong>
         <span className="dim">
@@ -85,7 +85,7 @@ export function EditBar({ tab }: { tab: TabDef }) {
       </div>
       {msg && (
         <div className="edit-bar-row">
-          <span className="screen amber" style={{ flex: 1, padding: "4px 8px" }}>
+          <span className="screen amber u-flex-1 u-padding-4px_8px">
             {msg}
           </span>
           <button className="chip" onClick={() => setMsg(null)}>

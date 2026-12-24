@@ -2,7 +2,7 @@ import { useNamedTelemetry, useNumbers } from "../../app/hooks";
 import { K } from "../../core/api/keys";
 import { asNumber, type TelemetryValue } from "../../core/api/protocol";
 import { type BurnVector, type PlannedNode, muOf, stateAtUT } from "./maneuver";
-import { onGround, orbitOf } from "../../../shared/domain/orbit";
+import { measuredRadius, onGround, orbitOf } from "../../../shared/domain/orbit";
 import { useOrbit } from "../../app/useOrbit";
 
 /** The maneuver nodes Telemachus reports, earliest first, with their place in its list. */
@@ -29,7 +29,7 @@ export function useFlightPlan() {
   const mu = el && speed !== undefined ? muOf(el, speed) : undefined;
   const orbit = el && mu && now !== undefined ? stateAtUT(el, now, mu, body) : undefined;
   // The body's radius is what's left of the periapsis when its altitude is taken off
-  const radius = el && peA !== undefined ? el.sma * (1 - el.ecc) - peA : undefined;
+  const radius = el && peA !== undefined ? measuredRadius(el.sma * (1 - el.ecc), peA) : undefined;
   const grounded = typeof situation === "string" && onGround(situation);
   const inOrbit = !!orbit && !grounded && orbit.ecc < 1 && peA !== undefined && peA > 0;
 

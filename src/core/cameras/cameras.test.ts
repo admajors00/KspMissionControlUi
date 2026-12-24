@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { mergeFeeds, jrtiHostPort, DEFAULT_JRTI } from "../services/CameraService";
 import { JrtiCameraSource } from "./jrtiSource";
-import { TelemachusCameraSource, modInstalled } from "./telemachusSource";
-import { normaliseKey } from "./types";
+import { TelemachusCameraSource } from "./telemachusSource";
+import { newRoute, normaliseKey } from "./types";
 
 const LIST = [{ id: 10, name: "Rover.NavCam", videoUrl: "/api/v1/camera/10/stream", previewUrl: "/api/v1/camera/10/preview", snapshotUrl: "/api/v1/camera/10/snapshot", canPan: false }];
 
@@ -30,6 +30,16 @@ describe("JRTI camera source", () => {
     expect(c.streamUrl).toBe("http://ksp:8080/api/v1/camera/10/stream");
     expect(c.previewUrl).toBe("http://ksp:8080/api/v1/camera/10/preview");
     expect(c.snapshotUrl(5)).toBe("http://ksp:8080/api/v1/camera/10/snapshot?t=5");
+  });
+
+  it("remembers the route for the next source made with the same memory (the service makes one per read)", async () => {
+    const relay = "http://192.168.1.5:5173/__jrti/api/v1/cameras?hp=ksp%3A8080";
+    const { f, calls } = fakeFetch({ [relay]: ok(LIST) });
+    const route = newRoute();
+    await new JrtiCameraSource({ hostPort: "ksp:8080" }, f, "http://192.168.1.5:5173", route).list();
+    calls.length = 0;
+    await new JrtiCameraSource({ hostPort: "ksp:8080" }, f, "http://192.168.1.5:5173", route).list();
+    expect(calls).toEqual([`GET ${relay}`]);
   });
 
   it("falls back to the dev-server relay when JRTI won't let this page read it, and keeps using it", async () => {
@@ -77,13 +87,6 @@ describe("camera list", () => {
     expect((await tm.list()).cameras.map((c) => c.key)).toEqual(["telemachus:TelemachusFlightCamera"]);
     const withMod = new TelemachusCameraSource("http://ksp:8085", (mod) => mod === "vesselview");
     expect((await withMod.list()).cameras.map((c) => c.key)).toEqual(["telemachus:TelemachusFlightCamera", "telemachus:vesselview"]);
-  });
-  it("reads mod flags from a.mods, treating a missing value as not installed", () => {
-    expect(modInstalled({ vesselview: true }, "vesselview")).toBe(true);
-    expect(modInstalled({ vesselview: "True" }, "vesselview")).toBe(true);
-    expect(modInstalled({ vesselview: false }, "vesselview")).toBe(false);
-    expect(modInstalled(undefined, "vesselview")).toBe(false);
-    expect(modInstalled([1, 2], "vesselview")).toBe(false);
   });
   it("offers Telemachus's flight camera when its list can't be read", () => {
     expect(mergeFeeds({}, [], tm).map((c) => c.key)).toEqual(["telemachus:TelemachusFlightCamera"]);

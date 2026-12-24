@@ -98,7 +98,7 @@ function CommandLine(props: { enabled: boolean }) {
           }
         }}
       />
-      <button className={`pb ${confirm ? "red-face" : "amber-face"}`} disabled={!props.enabled} style={{ minWidth: 110 }}>
+      <button className={`pb ${confirm ? "red-face" : "amber-face"} u-min-width-110px`} disabled={!props.enabled}>
         {confirm ? "CONFIRM" : "EXECUTE"}
       </button>
     </form>

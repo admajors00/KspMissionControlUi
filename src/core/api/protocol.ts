@@ -61,7 +61,7 @@ export function parsePush(text: string): ServerPush {
   try {
     obj = JSON.parse(text);
   } catch {
-    obj = JSON.parse(text.replace(/([:\[,]\s*)(-?)(nan|NaN|-?Infinity)(?=\s*[,\]}])/g, '$1"$2$3"'));
+    obj = JSON.parse(text.replace(/([:[,]\s*)(-?)(nan|NaN|-?Infinity)(?=\s*[,\]}])/g, '$1"$2$3"'));
   }
   for (const k of Object.keys(obj)) {
     if (k === "unknown" || k === "errors") continue;
