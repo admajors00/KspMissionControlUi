@@ -118,6 +118,8 @@ export interface BodyInfo {
   spin?: { ut: number; angle: number };
   /** Null for the star. */
   orbit: OrbitState | null;
+  /** Gravitational parameter (m³/s²), which gives the size of its sphere of influence; undefined when not known. */
+  mu?: number;
 }
 
 /** The orbits of everything, not only the followed craft. */

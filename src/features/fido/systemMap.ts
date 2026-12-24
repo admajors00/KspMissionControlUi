@@ -22,6 +22,19 @@ export function bodyPositions(bodies: readonly BodyInfo[], centre: string, ut: n
   return at;
 }
 
+/** Where one body is at `ut` on a map round `centre`; undefined when it isn't on that map (not round the centre). */
+export function bodyAt(bodies: readonly BodyInfo[], centre: string, name: string, ut: number): Vec3 | undefined {
+  let p: Vec3 = [0, 0, 0];
+  for (let at = name, hops = 0; hops < 16; hops++) {
+    if (at === centre) return p;
+    const o = bodies.find((b) => b.name === at)?.orbit;
+    if (!o) return undefined;
+    p = add(p, place(o, ut));
+    at = o.body;
+  }
+  return undefined;
+}
+
 const place = (o: OrbitState, ut: number): Vec3 => {
   const el = elementsAt(o, ut);
   return positionAt(el, el.ta);

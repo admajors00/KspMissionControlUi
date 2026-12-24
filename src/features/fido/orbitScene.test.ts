@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { OrbitState } from "../../../shared/domain/kepler";
 import { radiusAt } from "../../../shared/domain/orbit";
+import { stateAtUT } from "./maneuver";
 import { type OrbitSceneInput, orbitScene } from "./orbitScene";
 
 const R = 600000;
@@ -87,6 +88,26 @@ describe("3D orbit map scene", () => {
     expect(withRelay.items).toHaveLength(1);
     expect(withRelay.extent).toBe(without.extent);
     expect(withRelay.everything).toBeGreaterThan(3_000_000);
+  });
+
+  it("cuts the orbit where it enters the Mun's SOI, and leaves out the marks it won't reach", () => {
+    const sma = (700000 + 12e6) / 2, ecc = (12e6 - 700000) / (12e6 + 700000);
+    const transfer = { sma, ecc, inc: 0, lan: 0, argPe: 0, ta: 0 };
+    const tApo = Math.PI * Math.sqrt(sma ** 3 / MU);
+    const munMotion = 360 / (2 * Math.PI * Math.sqrt(12e6 ** 3 / MU));
+    const bodies = [
+      { name: "Kerbin", radius: R, orbit: null, mu: MU },
+      { name: "Mun", radius: 200000, mu: 6.5138398e10, orbit: { body: "Kerbin", sma: 12e6, ecc: 0, inc: 0, lan: 0, argPe: 0, m0: 180 - munMotion * tApo, ut: 0, motion: munMotion } },
+    ];
+    const { scene, notes } = orbitScene(
+      input({ elements: transfer, speed: Math.sqrt(MU * (2 / 700000 - 1 / sma)), bodies, plan: { orbit: stateAtUT(transfer, 0, MU, "Kerbin"), now: 0, inOrbit: true, target: undefined } }),
+    );
+    const far = Math.max(...scene.orbit!.map((p) => Math.hypot(...p)));
+    expect(far).toBeLessThan(12e6 - 100000); // stops at the SOI, short of apoapsis
+    expect(scene.marks.map((m) => m.label)).not.toContain("Ap");
+    expect(scene.coast).toHaveLength(1);
+    expect(scene.changes[0].label).toBe("SOI MUN");
+    expect(notes).toContainEqual(expect.stringMatching(/^ENTERS MUN SOI IN /));
   });
 
   it("says when the ground track can't be drawn", () => {

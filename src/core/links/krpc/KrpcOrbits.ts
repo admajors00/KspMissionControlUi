@@ -62,14 +62,15 @@ async function readBodies(s: KrpcSession): Promise<BodyInfo[]> {
   const bodies = await s.spaceCenter.getBodies();
   return Promise.all(
     [...bodies].map(async ([name, b]): Promise<BodyInfo> => {
-      const [radius, atmosphere, rotation, initial, orbit] = await Promise.all([
+      const [radius, atmosphere, rotation, initial, orbit, mu] = await Promise.all([
         b.getEquatorialRadius(),
         b.getAtmosphereDepth(),
         b.getRotationalPeriod(),
         b.getInitialRotation(),
         b.getOrbit(),
+        b.getGravitationalParameter(),
       ]);
-      return { name, radius, atmosphere: atmosphere || undefined, rotation, spin: { ut: 0, angle: initial * DEG }, orbit: orbit && (await read(orbit)) };
+      return { name, radius, atmosphere: atmosphere || undefined, rotation, spin: { ut: 0, angle: initial * DEG }, orbit: orbit && (await read(orbit)), mu: mu || undefined };
     }),
   );
 }

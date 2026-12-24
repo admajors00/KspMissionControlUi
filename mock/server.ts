@@ -17,7 +17,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { extname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { MOCK_BODIES, type MockTarget, startKrpcMock } from "./krpc";
-import { mockBody, mockBodyOrbit } from "./bodies";
+import { mockBody, mockBodyOrbit, mockGM } from "./bodies";
 import { createMockWorld } from "./krpcWorld";
 import { startJrtiMock } from "./jrti";
 
@@ -85,6 +85,10 @@ const s = {
   launched: false,
   partTemp: 290,
 };
+
+// MOCK_ORBIT=<km> starts the craft coasting on a circular orbit that high, to try the maps and maneuvers without flying there
+const START_ORBIT = Number(process.env.MOCK_ORBIT) * 1000;
+if (START_ORBIT > 0) Object.assign(s, { y: R + START_ORBIT, vx: Math.sqrt(MU / (R + START_ORBIT)), launched: true, gear: false });
 
 const mass = () => s.stages.slice(0, s.stage + 1).reduce((m, st) => m + st.dry + st.fuel, 0);
 const r = () => Math.hypot(s.x, s.y);
@@ -363,6 +367,7 @@ function read(key: string, args: string[]): unknown {
       case "b.rotationPeriod": return b.rotation;
       case "b.rotationAngle": return krpcWorld.rotationAngle(ofBody);
       case "b.referenceBody": return o?.parent ?? ofBody;
+      case "b.o.gravParameter": return mockGM(ofBody);
     }
     const orbital: Record<string, number | undefined> = { "b.o.sma": o?.sma, "b.o.eccentricity": o?.ecc, "b.o.inclination": o?.inc, "b.o.lan": o?.lan, "b.o.argumentOfPeriapsis": o?.argPe, "b.o.timeToPe": o?.timeToPe, "b.o.period": o?.period };
     if (orbital[key] !== undefined) return orbital[key];

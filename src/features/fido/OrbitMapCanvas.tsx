@@ -9,6 +9,8 @@ const AMBER = "#ffb000";
 const NODE = "#ff8c1a";
 const DRAFT = "#ffffff";
 const TARGET = "#ff6fd8";
+/** Bodies as they'll be, and the SOI changes. */
+const GHOST = "#9fd0ff";
 const HEIGHT = 360;
 const ELEVATION = 25;
 
@@ -36,7 +38,13 @@ export interface OrbitScene {
   marks: OrbitMark[];
   /** The orbits planned maneuver nodes make; `draft` is the one being drawn up, not yet sent. */
   plans: { path: Vec3[]; draft: boolean }[];
+  /** The rest of the current path, past an SOI change, before any node. */
+  coast: Vec3[][];
   nodes: { pos: Vec3; label: string; draft: boolean }[];
+  /** Bodies where they'll be when the craft meets them. */
+  ghosts: { pos: Vec3; radius: number; label: string }[];
+  /** Where the path changes sphere of influence (or ends on another body). */
+  changes: { pos: Vec3; label: string }[];
   /** Where the craft and its target are when closest. */
   approach?: { craft: Vec3; target: Vec3; label: string; /** Near enough to matter: marked brightly. */ close: boolean };
   craft?: { pos: Vec3; label: string };
@@ -256,7 +264,22 @@ function drawScene(g: CanvasRenderingContext2D, w: number, h: number, s: OrbitSc
   const apart = (i: MapItem) => scale * Math.hypot(i.pos[0] - i.around[0], i.pos[1] - i.around[1], i.pos[2] - i.around[2]);
   const items = s.items.filter((i) => i.kind === "craft" || apart(i) > 8);
   for (const i of items) if (apart(i) > 8) ring(i.path, i.color, i.kind === "body" ? 0.6 : 0.85);
+  for (const gh of s.ghosts) {
+    // a body as it will be: an outline, and its name with when
+    const p = see(gh.pos);
+    g.globalAlpha = 0.7;
+    g.strokeStyle = GHOST;
+    g.lineWidth = 1.2;
+    g.setLineDash([3, 3]);
+    g.beginPath();
+    g.arc(sx(p), sy(p), Math.max(4, gh.radius * scale), 0, Math.PI * 2);
+    g.stroke();
+    g.setLineDash([]);
+    labels.push({ text: gh.label, color: GHOST, x: sx(p), y: sy(p), gap: Math.max(4, gh.radius * scale), alpha: 0.8, priority: 1.5 });
+    g.globalAlpha = 1;
+  }
   if (s.orbit) ring(s.orbit, GREEN, 1);
+  for (const c of s.coast) ring(c, GREEN, 0.75, [8, 4]);
   for (const p of s.plans) ring(p.path, p.draft ? DRAFT : NODE, 0.9, p.draft ? [6, 4] : undefined);
   for (const i of items) {
     const p = see(i.pos);
@@ -268,6 +291,14 @@ function drawScene(g: CanvasRenderingContext2D, w: number, h: number, s: OrbitSc
     const p = see(m.pos);
     g.globalAlpha = isHidden(p, R) ? 0.35 : 1;
     dot(p, 3, m.label === "AN" || m.label === "DN" ? "#7fd0ff" : AMBER, m.label, 1);
+  }
+  for (const c of s.changes) {
+    const p = see(c.pos);
+    g.globalAlpha = isHidden(p, R) ? 0.4 : 1;
+    g.strokeStyle = GHOST;
+    g.lineWidth = 1.5;
+    g.strokeRect(sx(p) - 3.5, sy(p) - 3.5, 7, 7);
+    labels.push({ text: c.label, color: GHOST, x: sx(p), y: sy(p), gap: 4, alpha: g.globalAlpha, priority: 3 });
   }
   for (const n of s.nodes) {
     const p = see(n.pos);
