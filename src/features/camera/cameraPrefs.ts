@@ -20,9 +20,3 @@ export function parsePrefs(raw: unknown, fallback = DEFAULT_CAMERA): CamPrefs {
   if (!v || typeof v.sel !== "string") return { sel: normaliseKey(fallback), fps: 1, size: "full", chosen: false };
   return { sel: normaliseKey(v.sel), fps: FPS_OPTIONS.includes(v.fps!) ? v.fps! : 1, size: v.size === "preview" ? "preview" : "full", chosen: v.chosen === true };
 }
-
-/** Button label: drop the prefixes Telemachus adds ("RPMCamera-ExtCam1" → "ExtCam1", "TelemachusFlightCamera" → "Flight"). */
-export function shortName(n: string): string {
-  const s = n.replace(/^RPMCamera-/i, "").replace(/^Telemachus/, "").replace(/Camera$/, "") || n;
-  return s.length > 12 ? s.slice(0, 11) + "…" : s;
-}
