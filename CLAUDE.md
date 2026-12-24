@@ -6,7 +6,7 @@ project for playing KSP with friends, each person on their own console (FLIGHT, 
 `C:\Program Files (x86)\Steam\steamapps\common\Kerbal Space Program\GameData`.
 
 The README is a short intro (features, setup, mod dependencies, screenshots); the user guides are in `docs/` (USER_GUIDE, MISSION_OPS, MULTIPLAYER, CAMERAS, DEVELOPMENT). This file is the
-working context: how things fit, conventions, and what's still open.
+working context: how things fit, conventions, and what's still open. **Follow [docs/CODE_STANDARDS.md](docs/CODE_STANDARDS.md) for every change.**
 
 ## Run, test, build
 
