@@ -157,6 +157,7 @@ export class KrpcLink implements RoutableLink, CraftDirectory, TargetDirectory, 
     const v = this.tracker.vesselById(id);
     if (!s || !v) throw new Error("Craft not found");
     await s.spaceCenter.setActiveVessel(v);
+    this.tracker.forgetCraftList();
   }
   async setPhysicsRange(id: string, metres: number): Promise<void> {
     const v = this.tracker.vesselById(id);

@@ -1,4 +1,5 @@
 import type { SpaceCenter } from "@krpc-org/krpc";
+import { SharedRequest } from "../../lib/shared";
 import type { CraftInfo, CraftSelection } from "../types";
 import { type CraftHandles, resolveCraftHandles } from "./handles";
 import type { KrpcSession, StreamHandle } from "../../../../shared/krpc/session";
@@ -18,6 +19,7 @@ export interface SelectionStore {
 export class CraftTracker {
   private session: KrpcSession | null = null;
   private readonly vessels = new Map<string, SpaceCenter.Vessel>();
+  private readonly craftList = new SharedRequest<CraftInfo[]>(2000);
   private names = new Map<string, string>();
   private activeId: string | null = null;
   private selection: { id: string; name: string } | null;
@@ -57,6 +59,11 @@ export class CraftTracker {
   followsActive(): boolean {
     return this.resolvedId !== null && this.resolvedId === this.activeId;
   }
+  /** The next listCraft asks the game again. */
+  forgetCraftList(): void {
+    this.craftList.forget();
+  }
+
   vesselById(id: string): SpaceCenter.Vessel | undefined {
     return this.vessels.get(id);
   }
@@ -100,6 +107,7 @@ export class CraftTracker {
             const id = v ? this.remember(v) : null;
             if (id === this.activeId) return;
             this.activeId = id;
+            this.craftList.forget(); // the list marks the active craft
             void this.reresolve();
           },
           () => {},
@@ -111,9 +119,17 @@ export class CraftTracker {
     }
   }
 
-  async listCraft(): Promise<CraftInfo[]> {
+  /**
+   * Every flyable craft. About nine calls per craft, and the craft picker, the target list and the map trackers all
+   * ask, so callers within a couple of seconds share one answer.
+   */
+  listCraft(): Promise<CraftInfo[]> {
     const s = this.session;
-    if (!s) return [];
+    if (!s) return Promise.resolve([]);
+    return this.craftList.get(s, () => this.readCraft(s));
+  }
+
+  private async readCraft(s: KrpcSession): Promise<CraftInfo[]> {
     const all = await s.spaceCenter.getVessels();
     const rows = await Promise.all(
       all.map(async (v) => {

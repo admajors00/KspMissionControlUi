@@ -1,31 +1,24 @@
 import type { SpaceCenter } from "@krpc-org/krpc";
 import type { OrbitState } from "../../../../shared/domain/kepler";
 import type { KrpcSession } from "../../../../shared/krpc/session";
+import { SharedRequest } from "../../lib/shared";
 import type { BodyInfo, OrbitDirectory } from "../types";
 
 const DEG = 180 / Math.PI;
 
 /** Orbits of every body and any craft, through kRPC. */
 export class KrpcOrbits implements OrbitDirectory {
+  /** Bodies don't change during a game: read once per connection (about 6 calls a body), shared by every caller. */
+  private readonly bodies = new SharedRequest<BodyInfo[]>(Infinity);
+
   constructor(
     private readonly session: () => KrpcSession | null,
     private readonly vessel: (id: string) => SpaceCenter.Vessel | undefined,
   ) {}
 
-  async listBodies(): Promise<BodyInfo[]> {
-    const bodies = await this.session()?.spaceCenter.getBodies();
-    return Promise.all(
-      [...(bodies ?? [])].map(async ([name, b]): Promise<BodyInfo> => {
-        const [radius, atmosphere, rotation, initial, orbit] = await Promise.all([
-          b.getEquatorialRadius(),
-          b.getAtmosphereDepth(),
-          b.getRotationalPeriod(),
-          b.getInitialRotation(),
-          b.getOrbit(),
-        ]);
-        return { name, radius, atmosphere: atmosphere || undefined, rotation, spin: { ut: 0, angle: initial * DEG }, orbit: orbit && (await read(orbit)) };
-      }),
-    );
+  listBodies(): Promise<BodyInfo[]> {
+    const s = this.session();
+    return s ? this.bodies.get(s, () => readBodies(s)) : Promise.resolve([]);
   }
 
   async craftOrbits(ids: readonly string[]): Promise<Record<string, OrbitState>> {
@@ -62,4 +55,21 @@ async function read(o: SpaceCenter.Orbit): Promise<OrbitState | null> {
   const motion = ecc < 1 ? 360 / period : Math.sqrt((await around.getGravitationalParameter()) / Math.abs(sma) ** 3) * DEG;
   const state: OrbitState = { body, sma, ecc, inc: inc * DEG, lan: lan * DEG, argPe: argPe * DEG, m0: m0 * DEG, ut, motion };
   return Object.values(state).every((v) => typeof v === "string" || Number.isFinite(v)) ? state : null;
+}
+
+/** Every body's size, rotation and orbit. */
+async function readBodies(s: KrpcSession): Promise<BodyInfo[]> {
+  const bodies = await s.spaceCenter.getBodies();
+  return Promise.all(
+    [...bodies].map(async ([name, b]): Promise<BodyInfo> => {
+      const [radius, atmosphere, rotation, initial, orbit] = await Promise.all([
+        b.getEquatorialRadius(),
+        b.getAtmosphereDepth(),
+        b.getRotationalPeriod(),
+        b.getInitialRotation(),
+        b.getOrbit(),
+      ]);
+      return { name, radius, atmosphere: atmosphere || undefined, rotation, spin: { ut: 0, angle: initial * DEG }, orbit: orbit && (await read(orbit)) };
+    }),
+  );
 }
