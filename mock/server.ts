@@ -233,7 +233,7 @@ function dvStage(i: number) {
   const dv = st.isp ? st.isp * 9.81 * Math.log(m0 / m1) : 0;
   const twr = st.thrust ? st.thrust / (m0 * 9.81) : 0;
   const burn = st.thrust ? (st.fuel * 1000 * st.isp * 9.81) / (st.thrust * 1000) : 0;
-  return { stage: i, deltaVVac: dv, deltaVASL: dv * 0.85, deltaVActual: dv, TWRVac: twr, TWRASL: twr, TWRActual: twr, ispVac: st.isp, burnTime: burn, stageMass: m0, dryMass: m1, fuelMass: st.fuel, startMass: m0, endMass: m1 };
+  return { stage: i, deltaVVac: dv, deltaVASL: dv * 0.85, deltaVActual: dv, thrustVac: st.thrust, TWRVac: twr, TWRASL: twr, TWRActual: twr, ispVac: st.isp, burnTime: burn, stageMass: m0, dryMass: m1, fuelMass: st.fuel, startMass: m0, endMass: m1 };
 }
 
 function read(key: string, args: string[]): unknown {

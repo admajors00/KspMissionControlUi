@@ -66,6 +66,8 @@ GUIDO's attitude indicator works like KSP's navball: a gimbal ball that turns in
 
 The node being drawn up is kept while you switch tabs.
 
+**WARP TO NODE** on **TIME WARP CONTROL** warps to the next node: it stops 30 s before the burn starts, which is the node's time less half the burn (worked out from KSP's stage figures for thrust, Isp and mass). It goes as fast as KSP allows, slowing a rate at a time so it never has less than about 10 real seconds at the current rate, and the last stretch is left at 1×. The line beside it says how long it has to go. Press it again, **WARP STOP**, the dial or the game's own warp keys to stop; it gives up whenever someone else changes the warp. It works with Telemachus alone.
+
 ## Target
 
 **TARGET** picks another craft (needs kRPC) or a body, and shows its range and relative velocity. When the target goes round the same body as the craft, the relative velocity is also split into **X RADIAL**, **Y NORMAL** and **Z PROGRADE**: the craft's velocity relative to the target, along the same axes as a maneuver node, so a node with the opposite numbers burned now would cancel it. When both are in orbit it adds the **closest approach**, the **time to it** and the **relative inclination** of the two orbits. The approach follows the planned nodes, as on the 3D map. These are worked out in the browser from both orbits.

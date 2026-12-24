@@ -6,6 +6,7 @@ import { action } from "../../core/api/protocol";
 import { CMD, K, WARP_RATES } from "../../core/api/keys";
 import { buttons, readouts, rotary, widget } from "../../core/layout/instruments";
 import { type GroundTrackConfig, GroundTrackMap, GroundTrackSettings, parseGroundTrack } from "./GroundTrackMap";
+import { WarpToNodeButton } from "./WarpToNodeButton";
 
 const warpLabel = (r: number) => `${r >= 1000 ? r / 1000 + "K" : r}×`;
 
@@ -26,6 +27,13 @@ export const retro: FeatureModule = {
       parseConfig: parseGroundTrack,
       Render: GroundTrackMap,
       Settings: GroundTrackSettings,
+    }),
+    defineModule({
+      kind: "warp-to-node",
+      title: "WARP TO NODE",
+      category: "TRAJECTORY",
+      description: "Warps to just before the next maneuver node's burn, slowing down as it gets close.",
+      Render: WarpToNodeButton,
     }),
   ],
   panels: [
@@ -53,7 +61,7 @@ export const retro: FeatureModule = {
       type: "time-warp",
       title: "TIME WARP CONTROL",
       category: "TRAJECTORY",
-      description: "Warp selector, warp stop, pause and map view.",
+      description: "Warp selector, warp to the next node, warp stop, pause and map view.",
       span: 4,
       hazard: true,
       modules: () => [
@@ -66,6 +74,7 @@ export const retro: FeatureModule = {
           ],
           { columns: 0, gate: "role" },
         ),
+        widget("warp-to-node"),
       ],
     }),
   ],
