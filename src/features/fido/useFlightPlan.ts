@@ -1,19 +1,9 @@
 import { useNamedTelemetry, useNumbers } from "../../app/hooks";
 import { K } from "../../core/api/keys";
-import { asNumber, type TelemetryValue } from "../../core/api/protocol";
-import { type BurnVector, type PlannedNode, muOf, stateAtUT } from "./maneuver";
+import { parseNodes } from "../../core/api/nodes";
+import { muOf, stateAtUT } from "./maneuver";
 import { measuredRadius, onGround, orbitOf } from "../../../shared/domain/orbit";
 import { useOrbit } from "../../app/useOrbit";
-
-/** The maneuver nodes Telemachus reports, earliest first, with their place in its list. */
-export function parseNodes(raw: TelemetryValue | undefined): (PlannedNode & { index: number })[] {
-  if (!Array.isArray(raw)) return [];
-  return (raw as Record<string, TelemetryValue>[]).flatMap((n, index) => {
-    const ut = asNumber(n?.UT);
-    const dv = Array.isArray(n?.deltaV) ? (n.deltaV as TelemetryValue[]).map((x) => asNumber(x) ?? 0) : [];
-    return ut === undefined || dv.length !== 3 ? [] : [{ index, ut, dv: dv as BurnVector }];
-  });
-}
 
 /**
  * The followed craft's orbit, its target's (when they go round the same body) and its maneuver nodes: what planning a

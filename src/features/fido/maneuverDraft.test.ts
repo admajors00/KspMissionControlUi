@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { stateAtUT } from "./maneuver";
 import { type Draft, DV_RANGE, ManeuverDraft, NEW_DRAFT, SLIDER_STEPS, TIME_RANGE, afterDelete, anchorTime, draftUT, expStep, fmtStep, hasRelativeNodes, nudge, periodAt, stepPosition, withDraft } from "./maneuverDraft";
-import { parseNodes } from "./useFlightPlan";
+import { parseNodes } from "../../core/api/nodes";
 
 const MU = 3.5316e12;
 const craft = stateAtUT({ sma: 700000, ecc: 0, inc: 0, lan: 0, argPe: 0, ta: 0 }, 100, MU, "Kerbin");
