@@ -13,6 +13,8 @@ export function ZoomControl({ cam }: { cam: FeedCamera }) {
     return () => {
       cancelled = true;
     };
+    // a new camera object arrives with every list read; only another camera means asking again
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [cam.key]);
   if (!zoom) return null;
   const step = async (factor: number) => {

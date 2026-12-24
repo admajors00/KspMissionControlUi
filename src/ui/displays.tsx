@@ -14,7 +14,7 @@ export function SevenSeg(props: {
 }) {
   // DSEG fonts: "8" lights every segment, so a row of 8s draws the unlit "ghost" segments.
   const shown = props.value.replace(/[^0-9.:\- ]/g, "-");
-  const ghost = shown.replace(/[0-9\-]/g, "8").replace(/ /g, "!");
+  const ghost = shown.replace(/[0-9-]/g, "8").replace(/ /g, "!");
   const tone = props.tone === "green" ? "green" : props.tone === "red" ? "red" : "";
   return (
     <div className={`seg ${tone} ${props.size ?? ""}`} role="group" aria-label={`${props.label} ${props.value} ${props.unit ?? ""}`}>

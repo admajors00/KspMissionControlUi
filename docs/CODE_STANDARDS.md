@@ -12,11 +12,14 @@ Each of these must pass:
 
 1. `npm run typecheck`: no errors.
 2. `npm test`: everything passes, including `test/architecture.test.ts`.
-3. For a UI change: check it in a browser against `npm run mock`. Click through what you changed and watch the console for
+3. `npm run lint` (oxlint, `.oxlintrc.json`): no errors, no new warnings. It checks the rules of hooks and effect
+   dependencies; a dependency left out on purpose gets a disable comment that says why. (ESLint's TypeScript parser
+   doesn't support TypeScript 7, which this project uses.)
+4. For a UI change: check it in a browser against `npm run mock`. Click through what you changed and watch the console for
    errors. If KSP is running, it holds the mock's ports: start the mock with `PORT`, `KRPC_PORT` and `JRTI_PORT` set to
    spare ports, and never send test commands to the real game.
-4. For a server change (`server/**`, the Vite plugins): restart `npm run dev`. Server code doesn't hot-reload.
-5. Report what you checked and what you didn't. "Tested against the mock" is not "tested in KSP".
+5. For a server change (`server/**`, the Vite plugins): restart `npm run dev`. Server code doesn't hot-reload.
+6. Report what you checked and what you didn't. "Tested against the mock" is not "tested in KSP".
 
 ## 2. Layers
 

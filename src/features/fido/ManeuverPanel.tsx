@@ -183,7 +183,8 @@ function NumberInput({ value, onChange }: { value: number; onChange: (v: number)
   const [text, setText] = useState(String(value));
   useEffect(() => {
     if (Number(text) !== value) setText(String(value));
-    // only when the value changes from outside (a step button, another node)
+    // only when the value changes from outside (a step button, another node), not as the user types
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value]);
   return (
     <input

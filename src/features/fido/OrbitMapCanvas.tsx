@@ -69,6 +69,8 @@ export function OrbitMapCanvas({ scene, viewKey, label }: { scene: OrbitScene; v
   const start: View = { azimuth: (scene.craft ? (Math.atan2(scene.craft.pos[1], scene.craft.pos[0]) * 180) / Math.PI : 0) + 30, elevation: ELEVATION, zoom: 1 };
   const current = view?.key === viewKey ? view : start;
   const ready = !!scene.craft || scene.items.length > 0;
+  // after every render: fixes the view the first time a craft is there to face (the check stops it repeating)
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (ready && view?.key !== viewKey) setView({ ...start, key: viewKey });
   });

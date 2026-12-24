@@ -7,6 +7,7 @@ npm run dev        # Vite dev server on :5173 (also hosts the ops hub and config
 npm run mock       # fake KSP: Telemachus :8085, kRPC :50001, JRTI :8080
 npm test           # Vitest
 npm run typecheck  # tsc -b
+npm run lint       # oxlint
 npm run build      # static files into dist/, relative paths
 npm run package    # GameData zip that Telemachus itself serves (see below)
 ```

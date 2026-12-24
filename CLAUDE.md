@@ -15,12 +15,13 @@ npm run dev        # Vite dev server on :5173, listens on all interfaces. Also h
 npm run mock       # fake KSP: Telemachus :8085, kRPC :50001, JRTI :8080 (use instead of the game)
 npm test           # vitest (unit + integration; the hub/kRPC integration tests start real local servers)
 npm run typecheck  # tsc -b
+npm run lint       # oxlint (.oxlintrc.json): rules of hooks, effect dependencies
 npm run build      # typecheck + vite build
 npm run package    # build + scripts/package.mjs: a static build that Telemachus itself can serve (no Node for players)
 ```
 
 - **Server-side code does not hot-reload.** `server/**` and the Vite plugins load once, so after changing them restart `npm run dev`.
-- Before handing work back, run `npm test` and `npm run typecheck`. For UI changes, also check them in the browser against `npm run mock`. If KSP itself is running it holds the same ports: move the mock with `PORT`, `KRPC_PORT` and `JRTI_PORT`, and don't send test commands to the real game.
+- Before handing work back, run `npm test`, `npm run typecheck` and `npm run lint`. For UI changes, also check them in the browser against `npm run mock`. If KSP itself is running it holds the same ports: move the mock with `PORT`, `KRPC_PORT` and `JRTI_PORT`, and don't send test commands to the real game.
 - The user commits manually. Make each topic its own commit, and **commit only when asked**.
 
 ## How it talks to the game
