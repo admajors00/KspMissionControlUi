@@ -55,8 +55,8 @@ export class KrpcGame implements GameActions {
           e = { vessel: v, name: await v.getName(), reader: new KrpcPartsReader(v, (o) => this.session.idOf(o), this.session.spaceCenter) };
           this.crafts.set(id, e);
         } else e.name = await v.getName();
-        // Unloaded craft (out of physics range) have no parts in memory: kRPC returns an empty list.
-        const loaded = id === activeId || (await (await v.getParts()).getAll().then((a) => a.length > 0, () => false));
+        // Unloaded craft (out of physics range) have no parts in memory. One call, rather than listing every part.
+        const loaded = id === activeId || (await v.getLoaded().catch(() => false));
         out.push({ id, name: e.name, active: id === activeId, loaded });
       }),
     );

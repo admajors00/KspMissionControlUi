@@ -242,7 +242,8 @@ function procedures(world: MockWorld, objects: Objects): Proc[] {
   prop("Vessel", "Name", t.string, (c) => c.name);
   prop("Vessel", "Type", t.en("VesselType"), (c) => c.type);
   prop("Vessel", "Situation", t.en("VesselSituation"), (c) => c.situation());
-  prop("Vessel", "Loaded", t.bool, () => true);
+  // a craft without a parts model stands for one out of physics range, which has no parts in memory
+  prop("Vessel", "Loaded", t.bool, (c, _o, i) => i === world.active || !!c.partsSim);
   prop("Vessel", "Packed", t.bool, (_c, _o, i) => world.packed(i));
   prop("Vessel", "PhysicsRange", t.float, (c, _o, i) => (i === world.active ? 2500 : c.physicsRange || 350));
   sc("Vessel_set_PhysicsRange", [t.cls("Vessel"), t.float], undefined, ([self, v]) => void (craftOf(self).c.physicsRange = v as number));
