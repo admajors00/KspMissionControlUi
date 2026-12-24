@@ -157,6 +157,8 @@ export interface SurfaceDirectory {
   /** The body has a sea (where the terrain is below 0, the surface is water). */
   hasOcean(body: string): Promise<boolean>;
   waypoints(): Promise<SurfaceWaypoint[]>;
+  /** The launch sites this game has (Making History adds some, and planet packs move them). */
+  launchSites(): Promise<SurfaceWaypoint[]>;
 }
 
 /** Telemetry and commands from one source, with a lifecycle. Both game links satisfy this. */

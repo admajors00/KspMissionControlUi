@@ -44,7 +44,7 @@ export function GroundTrackMap({ config, ctx }: ModuleProps<GroundTrackConfig>) 
   const followed = useSession((s) => s.craft.resolvedId);
 
   const tracker = useService(surfaceTracker);
-  const { craft, positions, waypoints, bodies } = useStore(tracker.store);
+  const { craft, positions, waypoints, sites, bodies } = useStore(tracker.store);
   // The map is read for the body kRPC describes: its own radius tells a planet pack's body from a stock one
   const known = bodies.find((x) => x.name === here);
   const radius = known?.radius;
@@ -69,7 +69,7 @@ export function GroundTrackMap({ config, ctx }: ModuleProps<GroundTrackConfig>) 
   }, [trails, here, craftName, lat, lon, ut]);
 
   const colorOf = (c: CraftInfo) => markerColor(others.indexOf(c));
-  const places = placesOn(here, radius ?? b?.radius, waypoints);
+  const places = placesOn(here, radius ?? b?.radius, waypoints, sites);
   const markers: GroundMarker[] = [
     ...places.filter((p) => prefs.places.includes(p.id)).map((p): GroundMarker => ({ lat: p.lat, lon: p.lon, label: p.name, color: placeColor(p), kind: p.kind })),
     ...chosen.flatMap((c): GroundMarker[] => {

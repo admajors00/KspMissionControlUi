@@ -153,5 +153,6 @@ describe("kRPC integration", () => {
     expect(await link.surface.hasOcean("Kerbin")).toBe(true);
     expect(await link.surface.hasOcean("Mun")).toBe(false);
     expect(await link.surface.waypoints()).toEqual(MOCK_WAYPOINTS);
+    expect((await link.surface.launchSites()).map((s) => `${s.name}@${s.body}`)).toEqual(["KSC@Kerbin", "Island Airfield@Kerbin", "Woomerang@Kerbin"]);
   });
 });

@@ -36,6 +36,11 @@ describe("what can be marked", () => {
     expect(placesOn("Kerbin", undefined, waypoints).map((p) => p.id)).toEqual(["wp:Alpha"]);
     expect(placesOn("Mun", 200000, waypoints)).toEqual([{ id: "wp:Arch", name: "Arch", kind: "waypoint", lat: 1, lon: 2 }]);
   });
+  it("uses the game's own launch sites when it has listed them", () => {
+    const game = [{ name: "Woomerang", body: "Kerbin", lat: 45, lon: 136 }, { name: "Mun Pad", body: "Mun", lat: 0, lon: 0 }];
+    expect(placesOn("Kerbin", 6371000, [], game).map((p) => p.id)).toEqual(["site:Woomerang"]);
+    expect(placesOn("Kerbin", 600000, []).map((p) => p.id)).toEqual(["site:KSC", "site:Island Airfield"]);
+  });
   it("offers craft on this body's surface, not the followed one", () => {
     const list = [craft("me", "Kerbin", "Landed"), craft("rover", "Kerbin", "landed"), craft("boat", "Kerbin", "Splashed down"), craft("sat", "Kerbin", "Orbiting"), craft("base", "Mun", "Landed")];
     expect(surfaceCraft(list, "Kerbin", "me").map((c) => c.id)).toEqual(["rover", "boat"]);

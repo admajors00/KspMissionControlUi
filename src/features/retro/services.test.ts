@@ -21,6 +21,7 @@ function fakeSurface(over: Partial<SurfaceDirectory> = {}) {
     },
     hasOcean: async () => true,
     waypoints: async () => [{ name: "Alpha", body: "Kerbin", lat: 3, lon: 4 }],
+    launchSites: async () => [{ name: "KSC", body: "Kerbin", lat: 0, lon: -74 }],
     ...over,
   };
   return { dir, asked };
@@ -136,7 +137,7 @@ describe("surface tracker", () => {
     expect(tracker.store.getState().craft).toHaveLength(1);
     dir = null;
     await tracker.read();
-    expect(tracker.store.getState()).toEqual({ craft: [], positions: {}, waypoints: [], bodies: [] });
+    expect(tracker.store.getState()).toEqual({ craft: [], positions: {}, waypoints: [], sites: null, bodies: [] });
   });
 
   it("keeps what it had when a read fails", async () => {

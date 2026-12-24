@@ -13,10 +13,12 @@ export interface SurfaceState {
   /** Where the watched craft are, by id. */
   positions: Record<string, SurfacePosition>;
   waypoints: SurfaceWaypoint[];
+  /** The game's launch sites, or null until it has said (or when it can't: then the map shows the stock ones). */
+  sites: SurfaceWaypoint[] | null;
   /** Radius and rotation of the bodies, when a link knows them (modded systems differ from the stock table). */
   bodies: BodyInfo[];
 }
-const NOTHING: SurfaceState = { craft: [], positions: {}, waypoints: [], bodies: [] };
+const NOTHING: SurfaceState = { craft: [], positions: {}, waypoints: [], sites: null, bodies: [] };
 
 /**
  * What the ground track maps show besides the followed craft: other craft and where they are, and the waypoints. The
@@ -69,6 +71,8 @@ export class SurfaceTracker {
         keep(this.session.craftDirectory()?.listCraft(), (craft) => ({ craft })),
         keep(dir.waypoints(), (waypoints) => ({ waypoints })),
         this.store.getState().bodies.length ? undefined : keep(this.session.orbits()?.listBodies(), (bodies) => ({ bodies })),
+        // launch sites don't move during a game: asked once per connection
+        this.store.getState().sites ? undefined : keep(dir.launchSites(), (sites) => ({ sites })),
       ]);
     }
     const { craft } = this.store.getState();
