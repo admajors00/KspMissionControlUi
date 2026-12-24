@@ -20,7 +20,9 @@ Telemachus's camera snapshots are fixed at 300×300, about one frame a second, a
 2. In flight, open JRTI's settings with **Ctrl+Alt+F8** and turn on **auto-stream new cameras**, or open cameras one by one with **Ctrl+Alt+F7**. Max FPS, resolution and JPEG quality are set there too; each camera costs about as much GPU as the game's own view.
 3. In Mission Control, **LINK → JRTI**. The host defaults to the Telemachus host and the port to `8080`. Until you change its checkbox, JRTI turns itself on whenever it answers (checked when the page opens and each time Telemachus connects).
 
-Every camera monitor then lists JRTI cameras first, with a ZOOM (field of view) control and FULL / PREVIEW stream size. Monitors you haven't pointed anywhere yet switch to the first JRTI camera by themselves. Telemachus cameras stay in the list. Camera names come from Hullcam; give cameras names that include the craft (JRTI's part menu has a name field), so each person can find theirs.
+Every camera monitor then lists JRTI cameras first, with a ZOOM (field of view) control and FULL / PREVIEW stream size. Monitors you haven't pointed anywhere yet switch to the first JRTI camera by themselves. Telemachus cameras stay in the list.
+
+The list only shows cameras on the craft you follow (the craft menu in the top bar, or KSP's active craft). JRTI names each camera `<craft name>.<camera name>`, such as `Acapello kerbalism.NavCam`, and the monitor keeps the ones that start with your craft's name. Telemachus cameras are only listed while you follow the active craft, because Telemachus only captures that one. Until the craft's name is known, every camera is listed.
 
 How it connects:
 - Video loads straight from JRTI in an `<img>` tag, from any device.

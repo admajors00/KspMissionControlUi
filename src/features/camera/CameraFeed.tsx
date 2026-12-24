@@ -147,6 +147,7 @@ function CameraFeed({ id }: { id: string }) {
           </button>
         </form>
       )}
+      {cameras.length === 0 && <p className="dim cam-hint">NO CAMERAS ON THIS CRAFT.</p>}
       {jrti.enabled && jrtiStatus && !jrtiStatus.ok && (
         <p className="dim cam-hint">{jrtiStatus.error ?? "JRTI NOT REACHABLE"} — IS JRTI INSTALLED AND A FLIGHT LOADED? (LINK → JRTI)</p>
       )}
