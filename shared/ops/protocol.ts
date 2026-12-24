@@ -62,7 +62,6 @@ export interface PublicState {
   difficulty: Difficulty;
   /** Wall-clock ms the mission was started by FLIGHT (null: not started). */
   missionStart: number | null;
-  events: MissionEvent[];
   debriefPublished: boolean;
   engine: EngineStatus;
   /** The live role table (names, descriptions, permissions). */
@@ -157,8 +156,6 @@ export interface SimSupState {
   scenarios: ScenarioInfo[];
   faults: FaultView[];
   craft: CraftEntry[];
-  /** All events, secret ones included. */
-  events: MissionEvent[];
   /** Brownout cascade: low charge also shuts down reaction wheels (KSP does this anyway at zero). */
   cascade: boolean;
 }
@@ -192,6 +189,12 @@ export type ServerMsg =
   | { t: "hello"; id: string; local: boolean }
   | { t: "state"; state: PublicState }
   | { t: "simsup"; state: SimSupState }
+  /**
+   * The mission log, sent apart from the state so a change doesn't resend it all. `reset`: these are the whole log
+   * (on joining, after a reset, or when this browser may now see secret events); otherwise they follow what it has.
+   * SimSup and, once the debrief is published, everyone get the secret ones too.
+   */
+  | { t: "events"; events: MissionEvent[]; reset: boolean }
   /** `candidates`: per scenario id, the part ids its "part" parameter may point at on this craft. */
   | { t: "sim.parts"; craftId: string; parts: PartInfo[]; candidates: Record<string, string[]> }
   | { t: "error"; text: string };

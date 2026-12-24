@@ -8,7 +8,7 @@ import WebSocket from "ws";
 import type { WebSocketServer } from "ws";
 import { startKrpcMock } from "../../mock/krpc";
 import { createMockWorld } from "../../mock/krpcWorld";
-import type { ClientMsg, PublicState, ServerMsg, SimSupState } from "../../shared/ops/protocol";
+import type { ClientMsg, MissionEvent, PublicState, ServerMsg, SimSupState } from "../../shared/ops/protocol";
 import type { PartInfo } from "../../shared/parts/types";
 import { OpsHub } from "./hub";
 
@@ -29,6 +29,9 @@ class Client {
   parts: { craftId: string; parts: PartInfo[]; candidates: Record<string, string[]> } | null = null;
   errors: string[] = [];
   local: boolean | null = null;
+  events: MissionEvent[] = [];
+  /** Every log message received, to check that changes don't resend the whole log. */
+  logMsgs: { reset: boolean; count: number }[] = [];
   ready: Promise<void>;
   constructor() {
     this.ws = new WebSocket(`ws://localhost:${port}/__ops`);
@@ -40,6 +43,10 @@ class Client {
       if (m.t === "sim.parts") this.parts = m;
       if (m.t === "error") this.errors.push(m.text);
       if (m.t === "hello") this.local = m.local;
+      if (m.t === "events") {
+        this.events = m.reset ? m.events : [...this.events, ...m.events];
+        this.logMsgs.push({ reset: m.reset, count: m.events.length });
+      }
     });
   }
   send(m: ClientMsg) {
@@ -116,7 +123,8 @@ describe("mission ops hub", () => {
     sim.send({ t: "sim.arm", spec: { scenario: "battery-short", craftId: relay.id, craftName: relay.name, params: { part: bankB.id, rate: 10 }, trigger: { kind: "now" } } });
     await until(() => sim.sim?.faults[0]?.phase === "active");
     await until(() => world.crafts[2].partsSim!.parts[2].resources[0].amount < before - 5);
-    expect(fd.pub!.events.some((e) => /short/i.test(e.text))).toBe(false);
+    expect(fd.events.some((e) => /short/i.test(e.text))).toBe(false);
+    expect(sim.events.some((e) => /short/i.test(e.text))).toBe(true); // SimSup sees it
     // EECOM notices and reports, then isolates battery-B (in the game, as the switchboard would)
     eecom.send({ t: "report", text: "EC dropping fast", craft: "Relay Sat 1" });
     world.crafts[2].partsSim!.parts[2].resources[0].enabled = false;
@@ -129,7 +137,7 @@ describe("mission ops hub", () => {
     await new Promise((r) => setTimeout(r, 1500));
     expect(world.crafts[2].partsSim!.parts[2].resources[0].amount).toBeCloseTo(level, 1); // valve closed
     sim.send({ t: "sim.publish", on: true });
-    await until(() => !!fd.pub?.events.some((e) => /STARTED Battery short/.test(e.text)));
+    await until(() => fd.events.some((e) => /STARTED Battery short/.test(e.text)));
   });
 
   it("takes role edits from the game PC: applied for everyone, saved, permissions follow", async () => {
@@ -144,7 +152,10 @@ describe("mission ops hub", () => {
     pc.send({ t: "roles.set", roles });
     await until(() => other.pub!.roles.find((r) => r.id === "EECOM")?.name === "POWER");
     expect(savedRoles).toHaveLength(1);
-    expect(other.pub!.events.some((e) => /Roles and permissions updated/.test(e.text))).toBe(true);
+    await until(() => other.events.some((e) => /Roles and permissions updated/.test(e.text)));
+    // the whole log came once, on joining; after that only what was new
+    expect(other.logMsgs[0].reset).toBe(true);
+    expect(other.logMsgs.slice(1).every((m) => !m.reset && m.count <= 2)).toBe(true);
     pc.ws.close();
     other.ws.close();
   });

@@ -8,7 +8,8 @@ import { EventLog } from "../../widgets/EventLog";
 const EMPTY: never[] = [];
 
 export function DebriefPanel() {
-  const events = useOps((s) => s.sim?.events ?? EMPTY);
+  // the module requires SimSup, and the hub sends SimSup every event, secret ones included
+  const events = useOps((s) => s.events);
   const start = useOps((s) => s.pub?.missionStart ?? null);
   const faults = useOps((s) => s.sim?.faults ?? EMPTY);
   return (

@@ -72,12 +72,11 @@ export function joinHub(s: Services): void {
     rules: ["ABORT BELOW 10% EC"],
     difficulty: "easy",
     missionStart: null,
-    events: [],
     debriefPublished: false,
     engine: { state: "idle" },
     roles: DEFAULT_ROLES,
   };
-  s.ops.store.setState({ connected: true, id: "C1", pub, sim: { scenarios: defaultScenarios().list().map((x) => x.info), faults: [], craft: [], events: [], cascade: false } });
+  s.ops.store.setState({ connected: true, id: "C1", pub, sim: { scenarios: defaultScenarios().list().map((x) => x.info), faults: [], craft: [], cascade: false }, events: [] });
 }
 
 /** Every mod Telemachus can report, all installed. */
