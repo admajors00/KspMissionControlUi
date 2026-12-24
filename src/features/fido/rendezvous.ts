@@ -1,4 +1,6 @@
 /** Meeting another craft: where the planned path comes closest to the target's orbit. */
+import { defineService } from "../../app/services";
+import { LastAnswer } from "../../core/lib/memo";
 import type { OrbitState } from "../../../shared/domain/kepler";
 import type { Vec3 } from "../../ui/navballMath";
 import { type BurnVector, type NodeLeg, cross, dot, muOfState, norm, stateOf, sub, unit } from "./maneuver";
@@ -87,3 +89,18 @@ export function closestApproach(o: OrbitState, legs: readonly NodeLeg[], target:
   const c = stateAtTime(orbitAtTime(o, after, ut), ut), t = stateAtTime(target, ut);
   return { ut, distance: norm(sub(c.r, t.r)), craft: c.r, target: t.r, speed: norm(sub(c.v, t.v)) };
 }
+
+/**
+ * closestApproach for everyone who asks with the same orbits, nodes and time: the 3D map and each module showing a
+ * `@target` field would otherwise each work it out (2–3 ms) on every telemetry update.
+ */
+export class SharedApproach {
+  private readonly memo = new LastAnswer<Approach | undefined>();
+
+  get(o: OrbitState, legs: readonly NodeLeg[], target: OrbitState, now: number): Approach | undefined {
+    const key = JSON.stringify([o, legs.map((l) => [l.ut, l.after]), target, now]);
+    return this.memo.get(key, () => closestApproach(o, legs, target, now));
+  }
+}
+
+export const sharedApproach = defineService(() => new SharedApproach());

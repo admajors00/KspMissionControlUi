@@ -1,10 +1,9 @@
 import { useState } from "react";
 import type { BodyInfo, CraftInfo } from "../../core/links/types";
-import { CheckList, CheckRow, ChipRow, markerColor } from "../../ui/CheckList";
+import { CheckList, CheckRow, ChipRow } from "../../ui/CheckList";
 import { chosenCraft, toggleCraft } from "../../core/links/craftChoice";
+import { craftColor } from "./orbitScene";
 import { type MapPrefs, bodyTree } from "./systemMap";
-
-export const craftColor = (list: readonly CraftInfo[], c: CraftInfo) => markerColor(list.indexOf(c));
 
 /** What the map shows: its centre, the bodies, and which craft. */
 export function MapControls(props: {
