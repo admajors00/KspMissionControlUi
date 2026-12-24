@@ -5,6 +5,7 @@ import { K } from "../../core/api/keys";
 import { KRPC } from "../../core/links/ids";
 import { rates } from "../../core/services/PartsService";
 import { SevenSeg } from "../../ui/components";
+import { NeedsKrpc } from "../../widgets/Needs";
 import { fmtKerbinDuration, timeLeft } from "./timeLeft";
 
 /**
@@ -27,7 +28,7 @@ export function LifeSupportPanel() {
         <SevenSeg label="CREW" value={String(crew ?? "--")} unit={`/ ${seats ?? "--"}`} tone="green" />
       </div>
       {krpc !== "open" ? (
-        <div className="screen amber">LIFE SUPPORT NEEDS THE KRPC LINK.</div>
+        <NeedsKrpc what="LIFE SUPPORT" />
       ) : present.length === 0 ? (
         <div className="screen dim">NO KERBALISM LIFE-SUPPORT RESOURCES ON THIS CRAFT (KERBALISM NOT INSTALLED, OR AN UNCREWED CRAFT).</div>
       ) : (

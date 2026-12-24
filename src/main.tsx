@@ -4,6 +4,7 @@ import "@fontsource/vt323";
 import "@fontsource/share-tech-mono";
 import "@fontsource/stardos-stencil/700.css";
 import "./ui/theme.css";
+import "./ui/styles.css";
 import { ServicesProvider } from "./app/ServicesProvider";
 import { createServices } from "./app/services";
 import { browserStorage } from "./core/lib/storage";

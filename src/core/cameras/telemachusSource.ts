@@ -1,5 +1,4 @@
 import { DEFAULT_CAMERA, listCameras, snapshotUrl } from "../api/cameras";
-import { type TelemetryValue, asBool } from "../api/protocol";
 import type { CameraListResult, CameraSource, FeedCamera } from "./types";
 
 /**
@@ -7,11 +6,6 @@ import type { CameraListResult, CameraSource, FeedCamera } from "./types";
  * "VesselView" needs the VesselView mod: without it Telemachus answers every snapshot with 503.
  */
 const NEEDS_MOD: Record<string, string> = { VesselView: "vesselview" };
-
-/** Is this mod flagged as installed in Telemachus's `a.mods` value? Unknown (no value yet) counts as not installed. */
-export function modInstalled(mods: TelemetryValue | undefined, mod: string): boolean {
-  return typeof mods === "object" && mods !== null && !Array.isArray(mods) && asBool(mods[mod]) === true;
-}
 
 /** Can Telemachus draw a camera of this type, given which mods are installed? */
 export function cameraDrawable(type: string, installed: (mod: string) => boolean): boolean {

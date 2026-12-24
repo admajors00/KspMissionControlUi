@@ -18,6 +18,7 @@ export const switchboard: FeatureModule = {
       description: "Per-part switches for power, propellant, comms or life support (kRPC), with folders.",
       defaultConfig: () => ({ kind: "power" }),
       parseConfig: parseBoard,
+      requires: ["krpc"],
       Render: SwitchboardPanel,
       Settings: SwitchboardSettings,
     }),

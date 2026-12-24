@@ -23,7 +23,7 @@ function ModuleView({ module, itemId }: { module: ModuleSpec; itemId: string }) 
       {module.title && <h3 className="module-title">{module.title}</h3>}
       {def ? (
         <ModuleBoundary kind={module.kind}>
-          <Gates requires={def.requires}>
+          <Gates requires={def.requires} what={(module.title || def.title).toUpperCase()}>
             <def.Render module={module} itemId={itemId} />
           </Gates>
         </ModuleBoundary>

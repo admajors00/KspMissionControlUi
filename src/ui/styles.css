@@ -1,0 +1,10 @@
+/*
+ * Classes that used to be inline styles, and newer small helpers. theme.css holds the look of the console; this file
+ * holds layout helpers, so components keep style={{}} for values worked out at runtime only (CODE_STANDARDS §7).
+ */
+
+/* why a module or part of one can't be shown (widgets/Needs.tsx, layout/gates.tsx) */
+.needs { font-size: 12px; line-height: 1.4; }
+.needs .dim { margin-top: 4px; }
+
+.btn-grid.cols-2 { grid-template-columns: repeat(2, 1fr); }

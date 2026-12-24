@@ -4,6 +4,7 @@ import { CMD, K } from "../../core/api/keys";
 import { asBool } from "../../core/api/protocol";
 import { KRPC } from "../../core/links/ids";
 import { Lamp, PushButton, SevenSeg } from "../../ui/components";
+import { NeedsKrpc } from "../../widgets/Needs";
 import { SystemToggle } from "../../widgets/SystemToggle";
 import { driveControl } from "./DriveControl";
 import { DriveMeter } from "./DriveMeter";
@@ -55,11 +56,7 @@ export function DriveControlPanel() {
   return (
     <div className="drive">
       {!krpcOk && (
-        <div className="screen amber drive-notice">
-          {krpc
-            ? "WAITING FOR KRPC — DRIVING NEEDS THE KRPC LINK (KRPC LAMP)."
-            : "DRIVING NEEDS KRPC: TELEMACHUS CAN'T SET WHEEL THROTTLE OR STEERING (ITS FLY-BY-WIRE ONLY TURNS THE REACTION WHEELS). ENABLE KRPC IN LINK."}
-        </div>
+        <NeedsKrpc what="DRIVING" detail="TELEMACHUS CAN'T SET WHEEL THROTTLE OR STEERING: ITS FLY-BY-WIRE ONLY TURNS THE REACTION WHEELS." />
       )}
       <div className="row" style={{ alignItems: "flex-start" }}>
         <div className="panel-body" style={{ flex: "0 0 190px" }}>

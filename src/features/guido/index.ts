@@ -14,7 +14,7 @@ export const guido: FeatureModule = {
   id: "guido",
   modules: [
     defineModule({ kind: "navball", title: "NAVBALL", category: "GUIDANCE", description: "KSP-style navball (gimbal) with prograde, normal and radial markers.", Render: NavballInstrument }),
-    defineModule({ kind: "mechjeb", title: "MECHJEB SMART A.S.S.", category: "GUIDANCE", description: "MechJeb attitude commands (needs MechJeb).", Render: MechJebPanel }),
+    defineModule({ kind: "mechjeb", title: "MECHJEB SMART A.S.S.", category: "GUIDANCE", description: "MechJeb attitude commands (needs MechJeb).", requires: ["mod:mechjeb"], Render: MechJebPanel }),
     defineModule({ kind: "manual-control", title: "MANUAL CONTROL", category: "GUIDANCE", description: "Keyboard flying (WASD QE, IJKL HN) and fly-by-wire sliders.", Render: ManualControlPanel }),
   ],
   panels: [

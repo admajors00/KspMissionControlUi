@@ -5,6 +5,7 @@ import type { TabDef } from "../../shared/config/model";
 import type { Difficulty, PublicState } from "../../shared/ops/protocol";
 import { type Role, type RoleDef, type RolePerms, permsOf } from "../../shared/ops/roles";
 import { K } from "../core/api/keys";
+import { modInstalled } from "../core/api/mods";
 import { type TelemetryValue, asNumber } from "../core/api/protocol";
 import { type LayoutState, tabsOf } from "../core/layout/LayoutStore";
 import type { LinkState } from "../core/links/types";
@@ -68,6 +69,11 @@ export function useSession<T>(select: (s: SessionState) => T): T {
 /** One link's state; "idle" while it's switched off. */
 export function useLinkState(id: string): LinkState {
   return useSession((s) => linkState(s, id));
+}
+
+/** Is this mod reported in Telemachus's `a.mods`? False until Telemachus has said (see core/api/mods.ts). */
+export function useModInstalled(mod: string): boolean {
+  return useTelemetryState((s) => modInstalled(s.values[K.mods], mod));
 }
 
 /** Can the craft hear us? `code` is Telemachus's p.paused (0 = flight signal good); canCommand also asks the role. */

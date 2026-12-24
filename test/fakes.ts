@@ -2,6 +2,8 @@ import { defaultScenarios } from "../server/fault/registry";
 import type { PublicState } from "../shared/ops/protocol";
 import { DEFAULT_ROLES, SINGLE_PLAYER } from "../shared/ops/roles";
 import type { LinkProvider, LinkState, RoutableLink, TelemetryValues } from "../src/core/links/types";
+import { K } from "../src/core/api/keys";
+import { KRPC } from "../src/core/links/ids";
 import { memoryStorage } from "../src/core/lib/storage";
 import { createServices, type Services } from "../src/app/services";
 
@@ -75,6 +77,17 @@ export function joinHub(s: Services): void {
     roles: DEFAULT_ROLES,
   };
   s.ops.store.setState({ connected: true, id: "C1", pub, sim: { scenarios: defaultScenarios().list().map((x) => x.info), faults: [], craft: [], events: [], cascade: false } });
+}
+
+/** Every mod Telemachus can report, all installed. */
+export const ALL_MODS = { far: true, mechjeb: true, scansat: true, rpm: true, realchute: true, kos: true, vesselview: true, astrogator: true, principia: true, kerbalism: true };
+
+/** Everything a module can require: the hub joined as the all-permissions role, kRPC open and every mod installed. */
+export function meetEverything(s: Services): void {
+  joinHub(s);
+  const krpc = { id: KRPC, label: "KRPC", state: "open" as const, error: null, fallback: false };
+  s.session.store.setState((st) => ({ links: { ...st.links, [KRPC]: krpc } }));
+  s.telemetry.receive({ [K.mods]: ALL_MODS });
 }
 
 /** The app's services on a fake game and memory storage. `links` collects one link per connect. */

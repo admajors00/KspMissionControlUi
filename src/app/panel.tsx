@@ -9,8 +9,12 @@ import { type ModuleInit, type ModuleSpec, modulesOf } from "../core/layout/modu
 export const CATEGORIES = ["GENERAL", "FLIGHT", "PROPULSION", "GUIDANCE", "TRAJECTORY", "SYSTEMS", "COMMS", "SURFACE", "MISSION OPS", "SIMSUP"] as const;
 export type Category = (typeof CATEGORIES)[number];
 
-/** Something a module can't work without; the layout shows why it's missing instead of the module (layout/gates.tsx). */
-export type Requirement = "ops" | "simsup";
+/**
+ * Something a module can't work without; the layout shows why it's missing instead of the module (layout/gates.tsx).
+ * "ops": the mission ops hub. "simsup": a role with the SimSup permission. "krpc": the kRPC link, open.
+ * "mod:<name>": a mod Telemachus reports in `a.mods` (core/api/mods.ts).
+ */
+export type Requirement = "ops" | "simsup" | "krpc" | `mod:${string}`;
 
 type Config = Record<string, unknown>;
 
