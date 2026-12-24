@@ -66,3 +66,28 @@ more commits that type-check, pass the tests and build on their own. IDs refer t
 
 Typecheck, tests, lint and build. Then a browser check against the mock: with kRPC on and off, with JRTI off, and with
 MechJeb reported missing. Then update CLAUDE.md, the guides and the review (what was done, and anything left).
+
+## Outcome
+
+All four steps are done on `review-fixes`. Typecheck, 435 tests, lint and build pass. Checked in the browser against the
+mock with kRPC on and off, with JRTI off and with MechJeb missing: no module failed, every one that can't work said why,
+and the console was clean. **Not checked in real KSP.**
+
+Where the result differs from the plan:
+
+- **No `"jrti"` requirement.** Without JRTI, the camera panels use Telemachus's own camera feed, so nothing needs to be
+  hidden. `Requirement` is `"ops" | "simsup" | "krpc" | "mod:<name>"`.
+- **Names:** the module boundary is the shared `ErrorBoundary` (`src/ui`), with `resetKey` and RETRY. The keyboard check
+  is `ControlScheme.unavailable()`, which returns the reason instead of a boolean.
+- **E-1:** the pictures are rebuilt every 6 rows (`SHOW_EVERY_ROWS`), and with the rows read so far when the link drops.
+- **E-2, parts reads:** no kRPC streams. Streams would mean fewer messages, but kRPC evaluates every stream on every
+  physics frame. Hundreds of them would cost the game more, and that can't be measured without KSP. Instead, a full read happens every 4th poll and the polls in between read only resource amounts and solar flow.
+- **E-4:** the orbit scene is a pure, tested builder (`fido/orbitScene.ts`), but it isn’t memoized yet. Its
+  inputs change on every telemetry update, so a memo would rarely hit. Worth measuring in a real game with many craft.
+- **E-7:** kRPC isn't loaded lazily. It adds about 124 KB (40 KB gzipped) to the main chunk, and its compiler is already
+  loaded only when needed. Loading the rest lazily would make every kRPC call asynchronous behind a wrapper, which isn't
+  worth it.
+- **G-5:** the classes are in `src/ui/styles.css` as `u-<property>-<value>` utilities, so `theme.css` keeps only the
+  look of the screens.
+- **G-7:** oxlint instead of ESLint: typescript-eslint doesn't accept TypeScript 7 yet. It checks the rules of hooks
+  (error) and effect dependencies (warning).

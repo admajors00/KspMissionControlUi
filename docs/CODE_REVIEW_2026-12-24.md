@@ -2,6 +2,8 @@
 
 *Second review. Covers everything since the first one ([CODE_QUALITY_REPORT.md](CODE_QUALITY_REPORT.md), commit `6fb7603`): 43 commits on `main`, about 18,600 lines added. That includes the feature-module rebuild, the 3D orbit map, modular panels, the RETRO ground track map and the camera changes. Judged against [CODE_STANDARDS.md](CODE_STANDARDS.md) and the new rule on optional mods proposed in §2. Nothing was changed; this file only records findings.*
 
+*Update: the findings were fixed on branch `review-fixes`. See [REVIEW_FIXES_PLAN.md](REVIEW_FIXES_PLAN.md#outcome) for what was done and how it differs from what is suggested here.*
+
 ## 1. Summary
 
 The structure has held up. Two large features (modular panels and the ground track map) landed without breaking a layer rule. Every module with settings validates them, and the test suite grew from 219 to 408 tests. The RETRO map is the best example in the codebase of "pure logic in tested files, thin components".
