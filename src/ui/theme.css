@@ -914,3 +914,11 @@ input[type="range"]:not([orient="vertical"]):disabled::-moz-range-thumb { backgr
 .kp-item.current .kp-label::before { content: "● "; color: var(--amber); }
 .kp-key { color: var(--phosphor-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .kp-label { white-space: nowrap; }
+
+/* A map's chip row anchors the lists its DropLists open: they float over the map, across the row, so the panel keeps its size */
+.chip-row.map-chips { position: relative; }
+.check-list.drop {
+  position: absolute; left: 0; right: 0; bottom: calc(100% + 6px); z-index: 20;
+  padding: 6px 10px; background: #020c05; border: 1px solid var(--amber-dim); border-radius: 4px;
+  box-shadow: 0 6px 18px #000, inset 0 0 10px #000;
+}

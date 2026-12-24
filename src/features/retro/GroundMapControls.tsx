@@ -1,7 +1,6 @@
-import { useState } from "react";
 import { chosenCraft, toggleCraft } from "../../core/links/craftChoice";
 import type { CraftInfo } from "../../core/links/types";
-import { CheckList, CheckRow, ChipRow } from "../../ui/CheckList";
+import { CheckRow, ChipRow, DropList } from "../../ui/CheckList";
 import { type GroundMapPrefs, type Place, chooseAll, toggleId } from "./groundMap";
 
 /** What the ground track map marks: craft on the surface, launch sites and waypoints, and the trail. */
@@ -18,27 +17,12 @@ export function GroundMapControls(props: {
   onClearTrail: () => void;
 }) {
   const { prefs, onChange, craft, places, colorOf, placeColor, canList } = props;
-  const [open, setOpen] = useState(false);
   const chosen = chosenCraft(prefs.craft, craft);
   const shown = chosen.length + places.filter((p) => prefs.places.includes(p.id)).length;
   return (
     <>
       <ChipRow>
-        <button type="button" className={`chip ${open ? "on" : ""}`} aria-expanded={open} onClick={() => setOpen(!open)}>
-          {`SURFACE (${shown}) ${open ? "▴" : "▾"}`}
-        </button>
-        <button type="button" className={`chip ${prefs.biomes ? "on" : ""}`} aria-pressed={prefs.biomes} title="Colour the map by biome (needs kRPC)" onClick={() => onChange({ biomes: !prefs.biomes })}>
-          BIOMES
-        </button>
-        <button type="button" className={`chip ${prefs.trail ? "on" : ""}`} aria-pressed={prefs.trail} onClick={() => onChange({ trail: !prefs.trail })}>
-          TRAIL
-        </button>
-        <button type="button" className="chip" title="Forget the path flown so far" onClick={props.onClearTrail}>
-          CLEAR TRAIL
-        </button>
-      </ChipRow>
-      {open && (
-        <CheckList label="Craft and places on the map">
+        <DropList chip={`SURFACE (${shown})`} label="Craft and places on the map">
           {craft.map((c) => (
             <CheckRow
               key={c.id}
@@ -71,8 +55,17 @@ export function GroundMapControls(props: {
               </button>
             </div>
           )}
-        </CheckList>
-      )}
+        </DropList>
+        <button type="button" className={`chip ${prefs.biomes ? "on" : ""}`} aria-pressed={prefs.biomes} title="Colour the map by biome (needs kRPC)" onClick={() => onChange({ biomes: !prefs.biomes })}>
+          BIOMES
+        </button>
+        <button type="button" className={`chip ${prefs.trail ? "on" : ""}`} aria-pressed={prefs.trail} onClick={() => onChange({ trail: !prefs.trail })}>
+          TRAIL
+        </button>
+        <button type="button" className="chip" title="Forget the path flown so far" onClick={props.onClearTrail}>
+          CLEAR TRAIL
+        </button>
+      </ChipRow>
     </>
   );
 }
