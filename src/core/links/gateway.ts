@@ -1,6 +1,6 @@
 /**
  * The game gateway: the dev/preview server forwards the three game links on its own origin
- * (see gameGateway() in vite.config.ts):
+ * (see server/http/gameGateway.ts):
  *
  *   /__game/telemachus/...  → Telemachus (8085), WebSocket /datalink and HTTP camera snapshots
  *   /__game/krpc/           → kRPC's Protobuf-over-WebSockets server (50001)

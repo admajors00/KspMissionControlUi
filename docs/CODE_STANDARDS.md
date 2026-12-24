@@ -94,6 +94,9 @@ functions with no React and no I/O, next to a `*.test.ts`. Components call them.
 
 **No module-level mutable state.** No top-level `let`, no singletons, no hidden caches. State lives in a service (one set per
 `createServices`) or in React state.
+The one exception is a counter that only makes ids unique (`newId` in `shared/config/model.ts`, `newFolderId` in
+`switchboard/folders.ts`): nothing reads it back, and tests compare shapes, not ids. A cache that several readers share
+(`SharedRequest`, `LastAnswer` in `core/lib/`) belongs to a service or link instance, never to the module.
 
 **No hidden side effects between services.** A service doesn't reach into another to make something happen. It emits an
 event, and `app/wiring.ts` decides the reaction.

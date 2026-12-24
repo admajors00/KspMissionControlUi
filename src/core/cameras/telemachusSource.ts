@@ -1,5 +1,5 @@
 import { DEFAULT_CAMERA, listCameras, snapshotUrl } from "../api/cameras";
-import type { CameraListResult, CameraSource, FeedCamera } from "./types";
+import { type CameraListResult, type CameraSource, type FeedCamera, type RouteMemory, newRoute } from "./types";
 
 /**
  * Camera types Telemachus lists whether or not it can draw them, with the `a.mods` flag of the mod that draws them.
@@ -22,6 +22,7 @@ export class TelemachusCameraSource implements CameraSource {
     private readonly httpBase: string,
     /** Which mods are installed (`a.mods`), to leave out cameras that need a missing one. */
     private readonly installed: (mod: string) => boolean = () => false,
+    private readonly route: RouteMemory = newRoute(),
   ) {}
 
   camera(name: string, type: string, manual = false): FeedCamera {
@@ -39,7 +40,7 @@ export class TelemachusCameraSource implements CameraSource {
   }
 
   async list(signal?: AbortSignal): Promise<CameraListResult> {
-    const r = await listCameras(this.httpBase, signal);
+    const r = await listCameras(this.httpBase, this.route, signal);
     return {
       cameras: r.cameras.filter((c) => cameraDrawable(c.type, this.installed)).map((c) => this.camera(c.name, c.type)),
       ok: r.fromServer,

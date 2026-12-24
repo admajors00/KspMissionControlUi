@@ -55,6 +55,16 @@ export interface CameraListResult {
   error?: string;
 }
 
+/**
+ * Which way a source last reached its game mod: straight, or through the dev server's relay when CORS blocks the page.
+ * Kept by CameraService (sources are made afresh for each read), so once the relay is needed it's tried first and the
+ * browser stops logging a CORS error every poll.
+ */
+export interface RouteMemory {
+  last: "direct" | "relay";
+}
+export const newRoute = (): RouteMemory => ({ last: "direct" });
+
 export interface CameraSource {
   readonly id: CameraSourceId;
   readonly label: string;

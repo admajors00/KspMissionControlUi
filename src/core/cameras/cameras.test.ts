@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { mergeFeeds, jrtiHostPort, DEFAULT_JRTI } from "../services/CameraService";
 import { JrtiCameraSource } from "./jrtiSource";
 import { TelemachusCameraSource } from "./telemachusSource";
-import { normaliseKey } from "./types";
+import { newRoute, normaliseKey } from "./types";
 
 const LIST = [{ id: 10, name: "Rover.NavCam", videoUrl: "/api/v1/camera/10/stream", previewUrl: "/api/v1/camera/10/preview", snapshotUrl: "/api/v1/camera/10/snapshot", canPan: false }];
 
@@ -30,6 +30,16 @@ describe("JRTI camera source", () => {
     expect(c.streamUrl).toBe("http://ksp:8080/api/v1/camera/10/stream");
     expect(c.previewUrl).toBe("http://ksp:8080/api/v1/camera/10/preview");
     expect(c.snapshotUrl(5)).toBe("http://ksp:8080/api/v1/camera/10/snapshot?t=5");
+  });
+
+  it("remembers the route for the next source made with the same memory (the service makes one per read)", async () => {
+    const relay = "http://192.168.1.5:5173/__jrti/api/v1/cameras?hp=ksp%3A8080";
+    const { f, calls } = fakeFetch({ [relay]: ok(LIST) });
+    const route = newRoute();
+    await new JrtiCameraSource({ hostPort: "ksp:8080" }, f, "http://192.168.1.5:5173", route).list();
+    calls.length = 0;
+    await new JrtiCameraSource({ hostPort: "ksp:8080" }, f, "http://192.168.1.5:5173", route).list();
+    expect(calls).toEqual([`GET ${relay}`]);
   });
 
   it("falls back to the dev-server relay when JRTI won't let this page read it, and keeps using it", async () => {
