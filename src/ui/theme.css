@@ -361,8 +361,10 @@ button { font: inherit; color: inherit; }
 .dim { color: var(--phosphor-dim); text-shadow: none; }
 .warn { color: var(--amber); }
 .alarm { color: var(--red); }
-.camera { position: relative; aspect-ratio: 4 / 3; max-height: 420px; background: #000; border: 3px solid #000; box-shadow: 0 0 0 2px var(--bezel); overflow: hidden; }
-.camera img { width: 100%; height: 100%; object-fit: cover; filter: contrast(1.1) saturate(0.8) sepia(0.15); }
+/* One shape for every feed, so switching cameras never resizes the panel: JRTI streams are 16:9, and Telemachus's
+   square snapshots fit inside it with black bars. */
+.camera { position: relative; aspect-ratio: 16 / 9; max-height: 420px; background: #000; border: 3px solid #000; box-shadow: 0 0 0 2px var(--bezel); overflow: hidden; }
+.camera img { width: 100%; height: 100%; object-fit: contain; filter: contrast(1.1) saturate(0.8) sepia(0.15); }
 .camera .reticle { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .camera .cam-osd { position: absolute; left: 6%; bottom: 3%; font-family: var(--mono); font-size: 16px; color: rgba(51,255,102,0.85); text-shadow: 0 0 4px #000, 0 0 2px #000; pointer-events: none; white-space: nowrap; overflow: hidden; max-width: 90%; text-overflow: ellipsis; }
 .camera .no-signal { position: absolute; inset: 0; display: grid; place-items: center; font-family: var(--seg14); color: var(--amber); font-size: 18px; text-shadow: var(--glow); background: repeating-radial-gradient(circle at 50% 50%, #111 0 1px, #000 1px 3px); }
@@ -723,8 +725,7 @@ input[type="range"]:not([orient="vertical"]):disabled::-moz-range-thumb { backgr
 .track-text { fill: #7cff9b; font: 10px "Share Tech Mono", monospace; }
 
 /* ---------- JRTI streams ---------- */
-.camera.wide { aspect-ratio: 16 / 9; }
-.camera img.hq { object-fit: contain; filter: none; }
+.camera img.hq { filter: none; }
 .cam-zoom { display: inline-flex; align-items: center; gap: 4px; }
 .cam-zoom-val { font-family: var(--mono); font-size: 11px; color: #7cff9b; min-width: 62px; text-align: center; }
 .cam-zoom-val.warn { color: var(--amber, #ffb000); }

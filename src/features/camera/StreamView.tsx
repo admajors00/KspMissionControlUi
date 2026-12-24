@@ -21,7 +21,7 @@ export function StreamView(props: { cam: FeedCamera; size: "full" | "preview"; i
   );
   const src = `${url}${url.includes("?") ? "&" : "?"}mc=${attempt}`;
   return (
-    <div className="camera wide">
+    <div className="camera">
       <img
         key={src}
         className="hq"

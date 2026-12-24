@@ -7,25 +7,10 @@
       "sub": "OVERVIEW",
       "items": [
         {
-          "id": "kmy0ii0r82g3m",
-          "span": 2,
-          "kind": "group",
-          "frame": false,
-          "layout": "stack",
-          "items": [
-            {
-              "id": "imy0igp5t0fsp",
-              "span": 2,
-              "kind": "panel",
-              "type": "mission-clocks"
-            },
-            {
-              "id": "imy0igz8a1ir1",
-              "span": 2,
-              "kind": "panel",
-              "type": "time-warp"
-            }
-          ]
+          "id": "CAUTION & WARNING",
+          "span": 3,
+          "kind": "panel",
+          "type": "caution"
         },
         {
           "id": "FLIGHT DYNAMICS SUMMARY",
@@ -102,21 +87,36 @@
           }
         },
         {
-          "id": "CAUTION & WARNING",
-          "span": 4,
+          "id": "imy0igp5t0fsp",
+          "span": 3,
+          "height": 340,
           "kind": "panel",
-          "type": "caution"
+          "type": "mission-clocks"
         },
         {
           "id": "FIDO TV — CAMERA 1",
-          "span": 4,
-          "height": 620,
+          "span": 3,
+          "height": 410,
           "kind": "panel",
           "type": "camera",
           "title": "CAMERA VIEW",
           "config": {
             "feed": "flight"
           }
+        },
+        {
+          "id": "pmy0yoycy3z70",
+          "span": 6,
+          "height": 570,
+          "kind": "panel",
+          "type": "ground-track"
+        },
+        {
+          "id": "pmy0ypk424avp",
+          "span": 3,
+          "height": 570,
+          "kind": "panel",
+          "type": "orbit-map-3d"
         }
       ]
     },
@@ -126,8 +126,9 @@
       "sub": "COMMAND",
       "items": [
         {
-          "id": "kmy0i56us2o0l",
+          "id": "kmy0ynr562rl4",
           "span": 6,
+          "height": 610,
           "kind": "group",
           "frame": false,
           "layout": "stack",
@@ -139,10 +140,25 @@
               "type": "critical-commands"
             },
             {
-              "id": "VEHICLE SYSTEMS",
+              "id": "gmy0yn0p70wal",
               "span": 6,
-              "kind": "panel",
-              "type": "vehicle-systems"
+              "kind": "group",
+              "frame": true,
+              "items": [
+                {
+                  "id": "VEHICLE SYSTEMS",
+                  "span": 8,
+                  "height": 310,
+                  "kind": "panel",
+                  "type": "vehicle-systems"
+                },
+                {
+                  "id": "pmy0ynb7j1c6z",
+                  "span": 4,
+                  "kind": "panel",
+                  "type": "time-warp"
+                }
+              ]
             }
           ]
         },
@@ -466,7 +482,7 @@
         {
           "id": "imy0e562u6gtw",
           "span": 11,
-          "height": 360,
+          "height": 200,
           "kind": "panel",
           "type": "manual-control",
           "title": "FLY-BY-WIRE"
@@ -746,37 +762,41 @@
       "sub": "COMMS / API",
       "items": [
         {
-          "id": "DATA LINK",
-          "span": 4,
-          "kind": "panel",
-          "type": "data-link"
-        },
-        {
-          "id": "COMMNET",
-          "span": 4,
-          "kind": "panel",
-          "type": "commnet"
-        },
-        {
-          "id": "INSTALLED MODS (a.mods)",
-          "span": 4,
-          "kind": "panel",
-          "type": "mods"
-        },
-        {
-          "id": "API CATALOG — LIVE PROBE",
-          "span": 12,
-          "kind": "panel",
-          "type": "api-catalog"
+          "id": "kmy0yzcbf6u35",
+          "span": 3,
+          "kind": "group",
+          "frame": false,
+          "layout": "stack",
+          "items": [
+            {
+              "id": "DATA LINK",
+              "span": 3,
+              "kind": "panel",
+              "type": "data-link"
+            },
+            {
+              "id": "COMMNET",
+              "span": 3,
+              "height": 180,
+              "kind": "panel",
+              "type": "commnet"
+            }
+          ]
         },
         {
           "id": "COMMS SWITCHBOARD",
-          "span": 6,
+          "span": 4,
           "kind": "panel",
           "type": "switchboard",
           "config": {
             "kind": "comms"
           }
+        },
+        {
+          "id": "API CATALOG — LIVE PROBE",
+          "span": 5,
+          "kind": "panel",
+          "type": "api-catalog"
         }
       ]
     },
@@ -786,15 +806,9 @@
       "sub": "SURFACE DRIVE",
       "items": [
         {
-          "id": "ATTITUDE — SLOPE / TILT",
-          "span": 3,
-          "height": 460,
-          "kind": "panel",
-          "type": "rover-attitude"
-        },
-        {
           "id": "DRIVE CAMERA",
           "span": 3,
+          "height": 430,
           "kind": "panel",
           "type": "camera",
           "title": "DRIVE CAMERA",
@@ -803,8 +817,23 @@
           }
         },
         {
-          "id": "SURFACE NAV",
+          "id": "ATTITUDE — SLOPE / TILT",
           "span": 3,
+          "height": 430,
+          "kind": "panel",
+          "type": "rover-attitude"
+        },
+        {
+          "id": "DRIVE CONTROL — WHEELS",
+          "span": 6,
+          "height": 420,
+          "kind": "panel",
+          "type": "drive-control"
+        },
+        {
+          "id": "SURFACE NAV",
+          "span": 4,
+          "height": 390,
           "kind": "panel",
           "type": "data",
           "title": "SURFACE NAV",
@@ -876,16 +905,9 @@
         {
           "id": "TRACK",
           "span": 3,
-          "height": 380,
+          "height": 390,
           "kind": "panel",
           "type": "track"
-        },
-        {
-          "id": "DRIVE CONTROL — WHEELS",
-          "span": 10,
-          "height": 350,
-          "kind": "panel",
-          "type": "drive-control"
         }
       ]
     },
@@ -945,6 +967,12 @@
           "span": 12,
           "kind": "panel",
           "type": "mission-log"
+        },
+        {
+          "id": "INSTALLED MODS (a.mods)",
+          "span": 4,
+          "kind": "panel",
+          "type": "mods"
         }
       ]
     },
