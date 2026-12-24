@@ -129,7 +129,7 @@ export function OrbitMapCanvas({ scene, viewKey, label }: { scene: OrbitScene; v
           change.current((v) => ({ azimuth: v.azimuth - movementX * 0.4, elevation: v.elevation + movementY * 0.4 }));
         }}
       />
-      <div style={{ display: "flex", gap: 6, justifyContent: "flex-end" }}>
+      <div className="u-display-flex u-gap-6px u-justify-content-flex-end">
         <button type="button" className="chip" aria-label="Zoom out" onClick={() => change.current((v) => ({ zoom: v.zoom / 1.4 }))}>−</button>
         <button type="button" className="chip" aria-label="Zoom in" onClick={() => change.current((v) => ({ zoom: v.zoom * 1.4 }))}>+</button>
         <button type="button" className="chip" title="Zoom to take in every orbit shown" onClick={() => change.current(() => ({ zoom: wholeView }))}>FIT ALL</button>

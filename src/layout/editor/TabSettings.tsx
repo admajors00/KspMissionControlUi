@@ -46,7 +46,7 @@ export function TabSettings({ id }: { id: string }) {
               </label>
             ))}
           </div>
-          <span className="dim" style={{ fontSize: 11 }}>
+          <span className="dim u-font-size-11px">
             IN LAYOUT EDIT EVERY TAB SHOWS. A BROWSER WITH NO ROLE SEES ONLY TABS LEFT OPEN TO EVERYONE.
           </span>
         </div>

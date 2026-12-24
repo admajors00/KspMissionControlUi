@@ -94,7 +94,7 @@ function PointerReadout({ scene, point }: { scene: GroundScene; point: RefObject
 function InsetToggle({ open, title, w, h, onOpen }: { open: boolean; title: string; w: number; h: number; onOpen: (open: boolean) => void }) {
   if (!open) {
     return (
-      <button type="button" className="ground-map-inset-toggle" style={{ right: 6, bottom: 8 }} title="Show the close-up" onClick={() => onOpen(true)}>
+      <button type="button" className="ground-map-inset-toggle u-right-6px u-bottom-8px" title="Show the close-up" onClick={() => onOpen(true)}>
         {`▸ ${title.toUpperCase()}`}
       </button>
     );

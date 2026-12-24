@@ -22,20 +22,20 @@ export function EnginePanel() {
           ops.send({ t: "sim.connect", address: addr.trim() || "localhost", port: Number(port) || DEFAULT_KRPC.port });
         }}
       >
-        <label className="field" style={{ flex: 3 }}>
+        <label className="field u-flex-3">
           KRPC HOST (FROM THE DEV SERVER)
           <input value={addr} onChange={(e) => setAddr(e.target.value)} />
         </label>
-        <label className="field" style={{ flex: 1 }}>
+        <label className="field u-flex-1">
           PORT
           <input value={port} onChange={(e) => setPort(e.target.value.replace(/\D/g, ""))} />
         </label>
         <button className="pb amber-face" type="submit">CONNECT</button>
       </form>
-      <p className="dim" style={{ fontSize: 11, margin: 0 }}>
+      <p className="dim u-font-size-11px u-margin-0">
         THE ENGINE RUNS IN THE DEV SERVER WITH ITS OWN KRPC CONNECTION ("MISSION CONTROL FAULT ENGINE"). "LOCALHOST" WHEN KSP RUNS ON THE SAME PC.
       </p>
-      <div className="row" style={{ marginTop: 8, flexWrap: "wrap" }}>
+      <div className="row u-margin-top-8px u-flex-wrap-wrap">
         <PushButton label="EASY" lit={pub.difficulty === "easy"} onPress={() => ops.send({ t: "difficulty", value: "easy" })} title="Switchboards show each bank's and tank's level" />
         <PushButton label="HARD" lit={pub.difficulty === "hard"} tone="amber" onPress={() => ops.send({ t: "difficulty", value: "hard" })} title="Switchboards show only craft totals: faults found by isolation tests" />
         <PushButton label="BROWNOUT CASCADE" lit={!!sim?.cascade} tone="amber" onPress={() => ops.send({ t: "sim.cascade", on: !sim?.cascade })} title="On a craft with an active fault, charge under 10% shuts down its reaction wheels until it's back over 25%" />

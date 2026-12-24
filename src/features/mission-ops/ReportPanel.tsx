@@ -19,20 +19,20 @@ export function ReportPanel() {
           setText("");
         }}
       >
-        <label className="field" style={{ flex: 1 }}>
+        <label className="field u-flex-1">
           {role ?? "STATION"} REPORTS
           <input value={text} onChange={(e) => setText(e.target.value)} placeholder="WHAT DO YOU SEE? e.g. EC DOWN 2 PERCENT A MINUTE IN SUNLIGHT" />
         </label>
         <button className="pb red-face" type="submit" disabled={!role}>REPORT</button>
       </form>
-      <div className="row" style={{ flexWrap: "wrap", marginTop: 6 }}>
+      <div className="row u-flex-wrap-wrap u-margin-top-6px">
         {QUICK.map((q) => (
           <button key={q} className="role-chip none" disabled={!role} onClick={() => report(q)}>
             {q}
           </button>
         ))}
       </div>
-      <p className="dim" style={{ fontSize: 11, margin: "6px 0 0" }}>REPORTS GO TO THE MISSION LOG FOR FLIGHT, AND THEIR TIMING INTO THE DEBRIEF.</p>
+      <p className="dim u-font-size-11px u-margin-6px_0_0">REPORTS GO TO THE MISSION LOG FOR FLIGHT, AND THEIR TIMING INTO THE DEBRIEF.</p>
     </>
   );
 }

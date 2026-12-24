@@ -78,7 +78,7 @@ export function CraftPicker({ onClose }: { onClose: () => void }) {
             <p className="dim">KRPC LINK {krpcLink.toUpperCase()} — WAITING FOR THE KRPC SERVER…</p>
           ) : (
             <>
-              <p className="dim" style={{ margin: 0, fontSize: 12, lineHeight: 1.4 }}>
+              <p className="dim u-margin-0 u-font-size-12px u-line-height-1_4">
                 THIS BROWSER'S TELEMETRY, COMMANDS AND KEYBOARD CONTROL GO TO THE CRAFT YOU FOLLOW. OTHER BROWSERS CAN FOLLOW OTHER CRAFT.
                 A CRAFT ONLY RESPONDS WHILE IT IS IN PHYSICS RANGE OF KSP'S ACTIVE CRAFT (IN ORBIT ONLY ~350 M BY DEFAULT) — RAISE ITS RANGE TO KEEP IT
                 FLYING. STAGING AND MANEUVER NODES ONLY WORK ON THE ACTIVE CRAFT.

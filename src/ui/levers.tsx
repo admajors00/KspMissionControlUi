@@ -39,7 +39,7 @@ export function Rotary(props: {
         })}
         <div className="rotary-knob" style={{ transform: `rotate(${angleOf(idx)}deg)` }} aria-hidden />
       </div>
-      <div id={id} className="gs-label" style={{ fontFamily: "var(--stencil)", color: "var(--plate)", letterSpacing: 2 }}>
+      <div id={id} className="gs-label u-font-family-var--stencil u-color-var--plate u-letter-spacing-2px">
         {props.label}
       </div>
     </div>

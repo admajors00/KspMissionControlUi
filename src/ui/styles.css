@@ -12,3 +12,93 @@
 /* a part that failed (ui/ErrorBoundary.tsx) */
 .failed { font-size: 12px; }
 .failed-tools { display: flex; gap: 8px; margin-top: 6px; }
+
+/*
+ * Layout utilities: what used to be fixed inline styles (style={{ flex: 1 }}), one class per declaration, named after
+ * it (u-<property>-<value>). !important keeps them winning over other rules, as the inline styles did. Values worked
+ * out at runtime stay inline. Prefer a named class for a new component; reuse these for one-off layout.
+ */
+.u-align-items-center { align-items: center !important; }
+.u-align-items-flex-end { align-items: flex-end !important; }
+.u-align-items-flex-start { align-items: flex-start !important; }
+.u-align-items-stretch { align-items: stretch !important; }
+.u-background-none { background: none !important; }
+.u-border-none { border: none !important; }
+.u-bottom-8px { bottom: 8px !important; }
+.u-color-var--amber { color: var(--amber) !important; }
+.u-color-var--plate { color: var(--plate) !important; }
+.u-color-var--red { color: var(--red) !important; }
+.u-cursor-pointer { cursor: pointer !important; }
+.u-display-flex { display: flex !important; }
+.u-display-grid { display: grid !important; }
+.u-display-inline { display: inline !important; }
+.u-display-none { display: none !important; }
+.u-filter-drop-shadow0_0_3px_33ff66 { filter: drop-shadow(0 0 3px #33ff66) !important; }
+.u-flex-0_0_190px { flex: 0 0 190px !important; }
+.u-flex-0_0_auto { flex: 0 0 auto !important; }
+.u-flex-1 { flex: 1 !important; }
+.u-flex-1_1_160px { flex: 1 1 160px !important; }
+.u-flex-1_1_300px { flex: 1 1 300px !important; }
+.u-flex-1_1_320px { flex: 1 1 320px !important; }
+.u-flex-1_4_1_220px { flex: 1.4 1 220px !important; }
+.u-flex-2 { flex: 2 !important; }
+.u-flex-2_1_300px { flex: 2 1 300px !important; }
+.u-flex-2_1_520px { flex: 2 1 520px !important; }
+.u-flex-3 { flex: 3 !important; }
+.u-flex-direction-column { flex-direction: column !important; }
+.u-flex-wrap-wrap { flex-wrap: wrap !important; }
+.u-font-family-var--stencil { font-family: var(--stencil) !important; }
+.u-font-family-var--tech { font-family: var(--tech) !important; }
+.u-font-size-10px { font-size: 10px !important; }
+.u-font-size-11px { font-size: 11px !important; }
+.u-font-size-12px { font-size: 12px !important; }
+.u-font-size-15px { font-size: 15px !important; }
+.u-font-size-16px { font-size: 16px !important; }
+.u-font-size-17px { font-size: 17px !important; }
+.u-gap-4px { gap: 4px !important; }
+.u-gap-6px { gap: 6px !important; }
+.u-gap-8px { gap: 8px !important; }
+.u-grid-column-span_12 { grid-column: span 12 !important; }
+.u-grid-columns-3 { grid-template-columns: repeat(3, 1fr) !important; }
+.u-grid-fill-150px { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)) !important; }
+.u-grid-template-columns-1fr_1fr { grid-template-columns: 1fr 1fr !important; }
+.u-inset-0 { inset: 0 !important; }
+.u-justify-content-flex-end { justify-content: flex-end !important; }
+.u-justify-content-space-between { justify-content: space-between !important; }
+.u-letter-spacing-2px { letter-spacing: 2px !important; }
+.u-line-height-1_4 { line-height: 1.4 !important; }
+.u-margin-0 { margin: 0 !important; }
+.u-margin-6px_0_0 { margin: 6px 0 0 !important; }
+.u-margin-8px_0_0 { margin: 8px 0 0 !important; }
+.u-margin-right-12px { margin-right: 12px !important; }
+.u-margin-right-6px { margin-right: 6px !important; }
+.u-margin-top-4px { margin-top: 4px !important; }
+.u-margin-top-6px { margin-top: 6px !important; }
+.u-margin-top-8px { margin-top: 8px !important; }
+.u-max-height-120px { max-height: 120px !important; }
+.u-max-height-220px { max-height: 220px !important; }
+.u-max-height-300px { max-height: 300px !important; }
+.u-max-height-340px { max-height: 340px !important; }
+.u-max-width-70px { max-width: 70px !important; }
+.u-min-height-120px { min-height: 120px !important; }
+.u-min-width-110px { min-width: 110px !important; }
+.u-min-width-120px { min-width: 120px !important; }
+.u-min-width-170px { min-width: 170px !important; }
+.u-min-width-180px { min-width: 180px !important; }
+.u-min-width-200px { min-width: 200px !important; }
+.u-min-width-220px { min-width: 220px !important; }
+.u-overflow-auto { overflow: auto !important; }
+.u-padding-0 { padding: 0 !important; }
+.u-padding-4px_10px { padding: 4px 10px !important; }
+.u-padding-4px_8px { padding: 4px 8px !important; }
+.u-place-items-center { place-items: center !important; }
+.u-position-absolute { position: absolute !important; }
+.u-right-6px { right: 6px !important; }
+.u-text-align-left { text-align: left !important; }
+.u-text-align-right { text-align: right !important; }
+.u-white-space-nowrap { white-space: nowrap !important; }
+.u-width-100pc { width: 100% !important; }
+.u-width-64px { width: 64px !important; }
+.u-width-76px { width: 76px !important; }
+.u-width-92px { width: 92px !important; }
+.u-width-dialog { width: min(760px, 94vw) !important; }

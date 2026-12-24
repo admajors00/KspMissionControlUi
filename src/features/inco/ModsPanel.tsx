@@ -16,7 +16,7 @@ export function ModsPanel() {
         ))}
       </div>
       {(unknown.length > 0 || Object.keys(errors).length > 0) && (
-        <div className="screen amber" style={{ fontSize: 15, maxHeight: 120, overflow: "auto" }}>
+        <div className="screen amber u-font-size-15px u-max-height-120px u-overflow-auto">
           {unknown.map((u) => (
             <div key={u}>UNKNOWN KEY: {u}</div>
           ))}

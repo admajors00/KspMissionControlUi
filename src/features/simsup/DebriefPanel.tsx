@@ -15,7 +15,7 @@ export function DebriefPanel() {
   return (
     <>
       <EventLog events={events} start={start} />
-      <div className="row" style={{ marginTop: 6 }}>
+      <div className="row u-margin-top-6px">
         <PushButton label="EXPORT LOG CSV" onPress={() => downloadText(`simsup-log-${Date.now()}.csv`, eventsCsv(events))} />
         <PushButton label="EXPORT FAULTS JSON" onPress={() => downloadText(`faults-${Date.now()}.json`, JSON.stringify(faults, null, 2), "application/json")} />
       </div>

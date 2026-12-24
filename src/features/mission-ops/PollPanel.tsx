@@ -55,7 +55,7 @@ export function PollPanel() {
             ops.send({ t: "poll.open", question: q });
           }}
         >
-          <label className="field" style={{ flex: 1 }}>
+          <label className="field u-flex-1">
             POLL QUESTION
             <input value={q} onChange={(e) => setQ(e.target.value)} />
           </label>
@@ -65,10 +65,10 @@ export function PollPanel() {
         <div className="screen dim">NO POLL OPEN. FLIGHT CALLS GO/NO-GO POLLS.</div>
       )}
       {pub.pollHistory.length > 0 && (
-        <div className="dim" style={{ fontSize: 11, marginTop: 8 }}>
+        <div className="dim u-font-size-11px u-margin-top-8px">
           LAST:{" "}
           {pub.pollHistory.slice(0, 3).map((p) => (
-            <span key={p.id} style={{ marginRight: 12 }}>
+            <span key={p.id} className="u-margin-right-12px">
               {p.question} → <b>{verdict(p)}</b>
             </span>
           ))}

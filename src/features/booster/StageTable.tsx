@@ -16,7 +16,7 @@ export function StageTable() {
     return undefined;
   };
   return (
-    <div className="screen" style={{ maxHeight: 220, overflow: "auto" }}>
+    <div className="screen u-max-height-220px u-overflow-auto">
       <table className="table">
         <thead>
           <tr>

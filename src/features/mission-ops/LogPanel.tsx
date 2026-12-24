@@ -13,9 +13,9 @@ export function LogPanel() {
   return (
     <>
       <EventLog events={events} start={pub.missionStart} />
-      <div className="row" style={{ marginTop: 6 }}>
+      <div className="row u-margin-top-6px">
         <PushButton label="EXPORT CSV" onPress={() => downloadText(`mission-log-${new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-")}.csv`, eventsCsv(events))} />
-        {!pub.debriefPublished && <span className="dim" style={{ fontSize: 11 }}>FAULT DETAILS APPEAR HERE WHEN SIMSUP PUBLISHES THE DEBRIEF.</span>}
+        {!pub.debriefPublished && <span className="dim u-font-size-11px">FAULT DETAILS APPEAR HERE WHEN SIMSUP PUBLISHES THE DEBRIEF.</span>}
       </div>
     </>
   );

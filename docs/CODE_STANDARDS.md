@@ -135,10 +135,11 @@ MechJeb, Kerbalism, HullCameraVDS / VesselView, KSPCommunityPartModules / kOS, a
 - **Commands go through `CommandService`** (`useSend`, `useSignal().canCommand`) so the role gate and the command log apply.
   Only high-rate stick and wheel input may use `session.run` directly.
 - **Panels draw contents only.** The layout draws the frame, title plate and edit tools (`PanelFrame`). Modules render
-  inside a `display: contents` wrapper, each behind its own `Gates` and error boundary. Declare `requires: ["ops"]` or
-  `["simsup"]` instead of checking inside the component.
-- **Styles:** put styles in `src/ui/theme.css` as classes. Use inline `style={{}}` only for values computed at runtime
-  (a gauge's width, a grid span). Some old inline styles remain; replace them when you work on that component.
+  inside a `display: contents` wrapper, each behind its own `Gates` and error boundary. Declare `requires` (`"ops"`, `"simsup"`,
+  `"krpc"`, `"mod:<name>"`) instead of checking inside the component.
+- **Styles:** a component's look goes in `src/ui/theme.css` as named classes; layout helpers and the `u-<property>-<value>`
+  utilities (what used to be fixed inline styles) are in `src/ui/styles.css`. Use inline `style={{}}` only for values
+  worked out at runtime (a gauge's width, a grid span).
 
 ## 8. Server
 

@@ -16,7 +16,7 @@ export function ImportExport() {
   const size = useMemo(() => `${tabs.length} TABS, ${tabs.reduce((n, t) => n + allItems(t.items).length, 0)} ITEMS`, [tabs]);
   return (
     <EditorDialog title="LAYOUT EXPORT / IMPORT" wide>
-      <p className="dim" style={{ margin: 0, fontSize: 12 }}>
+      <p className="dim u-margin-0 u-font-size-12px">
         YOUR LAYOUT ({size}) AS JSON: COPY OR DOWNLOAD IT TO BACK IT UP OR SHARE IT; PASTE ONE AND APPLY TO LOAD IT. ROLES ARE NOT PART OF IT.
       </p>
       <textarea className="layout-json" value={text} onChange={(e) => setText(e.target.value)} spellCheck={false} aria-label="Layout JSON" />
@@ -27,13 +27,12 @@ export function ImportExport() {
           label="DOWNLOAD"
           onPress={() => downloadText("mission-control-layout.json", text, "application/json")}
         />
-        <label className="pb" style={{ cursor: "pointer" }}>
+        <label className="pb u-cursor-pointer">
           <span className="pip" />
           OPEN FILE…
           <input
             type="file"
-            accept="application/json,.json"
-            style={{ display: "none" }}
+            accept="application/json,.json" className="u-display-none"
             onChange={async (e) => {
               const f = e.target.files?.[0];
               if (f) setText(await f.text());

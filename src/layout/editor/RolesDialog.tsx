@@ -40,7 +40,7 @@ export function RolesDialog() {
     });
   return (
     <EditorDialog title="ROLES & PERMISSIONS" wide>
-      <p className="dim" style={{ fontSize: 12, margin: 0 }}>
+      <p className="dim u-font-size-12px u-margin-0">
         {editable
           ? "CHANGES APPLY TO EVERYONE AT ONCE AND ARE SAVED TO config/default-ui.json."
           : connected

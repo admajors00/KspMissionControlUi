@@ -29,11 +29,11 @@ export function LinkFields(props: {
       {value.enabled && (
         <>
           <div className="row">
-            <label className="field" style={{ flex: 3 }}>
+            <label className="field u-flex-3">
               {props.hostLabel}
               <input value={value.host} onChange={(e) => onChange({ ...value, host: e.target.value })} placeholder={`${props.gameHost} (same as Telemachus)`} />
             </label>
-            <label className="field" style={{ flex: 1 }}>
+            <label className="field u-flex-1">
               {props.portLabel}
               <input value={value.port} inputMode="numeric" onChange={(e) => onChange({ ...value, port: e.target.value.replace(/\D/g, "") })} placeholder={String(props.defaultPort)} />
             </label>

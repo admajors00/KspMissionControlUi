@@ -137,7 +137,7 @@ export function StripChart(props: {
     return () => cancelAnimationFrame(raf);
   }, [history, props.dataKey, props.color, props.window]);
   return (
-    <div className="screen strip" style={{ padding: 0 }}>
+    <div className="screen strip u-padding-0">
       <canvas ref={ref} style={{ height: props.height ?? 150 }} role="img" aria-label={`${props.label} strip chart`} />
       <span className="strip-label">{props.label}</span>
       <span className="strip-value" ref={valRef} />

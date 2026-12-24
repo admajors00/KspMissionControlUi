@@ -21,7 +21,7 @@ export function ManualControlPanel() {
   const { engaged, sliders, output: out } = useStore(flight.store);
 
   const slider = (k: keyof Axes, label: string, step = 0.05) => (
-    <label className="field" style={{ flex: 1 }}>
+    <label className="field u-flex-1">
       {label} {out[k].toFixed(2)}
       <input
         type="range"
@@ -38,8 +38,8 @@ export function ManualControlPanel() {
   );
 
   return (
-    <div className="row" style={{ alignItems: "flex-start" }}>
-      <div className="panel-body" style={{ flex: "0 0 190px" }}>
+    <div className="row u-align-items-flex-start">
+      <div className="panel-body u-flex-0_0_190px">
         <PushButton
           label={armed ? "KEYS ARMED — SAFE" : "ARM KEYBOARD"}
           lit={armed}
@@ -49,12 +49,12 @@ export function ManualControlPanel() {
           onPress={() => (armed ? keyboard.disarm() : keyboard.arm(flight.id))}
           title="Esc also safes the keyboard"
         />
-        <div className="annunciators" style={{ gridTemplateColumns: "1fr 1fr" }}>
+        <div className="annunciators u-grid-template-columns-1fr_1fr">
           <Lamp label="FBW" on={engaged} color="red" title="Fly-by-wire overriding pilot input (only while there is input)" />
           <Lamp label="FINE" on={armed && fine} color="amber" title="Caps Lock: fine control, 25% rotation" />
         </div>
       </div>
-      <div className="keypad" aria-label="Flight keys" style={{ flex: "0 0 auto" }}>
+      <div className="keypad u-flex-0_0_auto" aria-label="Flight keys">
         {KEY_ROWS.map((row, i) => (
           <div className="keypad-row" key={i}>
             {row.map(([k, label], j) =>
@@ -70,7 +70,7 @@ export function ManualControlPanel() {
           </div>
         ))}
       </div>
-      <div className="panel-body" style={{ flex: "1 1 320px" }}>
+      <div className="panel-body u-flex-1_1_320px">
         <div className="row">
           {slider("pitch", "PITCH")}
           {slider("yaw", "YAW")}
@@ -81,7 +81,7 @@ export function ManualControlPanel() {
           {slider("y", "Y (+UP)", 1)}
           {slider("z", "Z (+BACK)", 1)}
         </div>
-        <p className="dim" style={{ margin: 0, fontSize: 11, lineHeight: 1.4 }}>
+        <p className="dim u-margin-0 u-font-size-11px u-line-height-1_4">
           ARMED KEYS WORK ON EVERY STATION: W/S PITCH · A/D YAW · Q/E ROLL · I/K DOWN/UP · J/L LEFT/RIGHT · H/N FWD/BACK · CAPS LOCK FINE · ESC SAFES.
           FLY-BY-WIRE ENGAGES ONLY WHILE A KEY OR SLIDER IS ACTIVE, THEN HANDS CONTROL BACK TO KSP. TRANSLATION NEEDS RCS ON.
         </p>

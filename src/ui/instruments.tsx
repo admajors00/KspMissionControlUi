@@ -31,7 +31,7 @@ export function OrbitPlot(props: {
   const apx = -apR * Math.cos(w) * scale;
   const apy = apR * Math.sin(w) * scale;
   return (
-    <svg viewBox="-140 -140 280 280" style={{ width: "100%", maxHeight: 340 }} role="img" aria-label="Orbit plot">
+    <svg viewBox="-140 -140 280 280" className="u-width-100pc u-max-height-340px" role="img" aria-label="Orbit plot">
       <g stroke="rgba(51,255,102,0.12)">
         {[-120, -80, -40, 0, 40, 80, 120].map((g) => (
           <g key={g}>
@@ -48,7 +48,7 @@ export function OrbitPlot(props: {
         {props.bodyName?.toUpperCase() ?? ""}
       </text>
       {valid && (
-        <g style={{ filter: "drop-shadow(0 0 3px #33ff66)" }}>
+        <g className="u-filter-drop-shadow0_0_3px_33ff66">
           <ellipse
             cx={-c * scale}
             cy={0}

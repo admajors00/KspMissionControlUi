@@ -8,7 +8,7 @@ function KrpcForm(props: { value: LinkValue; onChange: (v: LinkValue) => void; g
   const link = useSession((s) => s.links[KRPC]);
   return (
     <LinkFields {...props} title="KRPC — SEE AND FLY ANY CRAFT IN PHYSICS RANGE" hostLabel="KRPC HOST" portLabel="WEBSOCKETS PORT" defaultPort={DEFAULT_KRPC.port}>
-      <p className="dim" style={{ margin: 0, fontSize: 12, lineHeight: 1.4 }}>
+      <p className="dim u-margin-0 u-font-size-12px u-line-height-1_4">
         NEEDS KRPC 0.8+ WITH ITS "PROTOBUF OVER WEBSOCKETS" SERVER RUNNING (PORT 50001 BY DEFAULT). FROM ANOTHER PC: SET THE SERVER'S ADDRESS TO
         "ANY" AND ADD THIS PAGE'S ORIGIN ({typeof location !== "undefined" ? location.origin.toUpperCase() : ""}) TO ITS ORIGINS. TELEMACHUS STILL
         PROVIDES CAMERAS AND THE VALUES KRPC DOESN'T.

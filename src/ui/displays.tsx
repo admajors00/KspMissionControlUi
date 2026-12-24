@@ -77,7 +77,7 @@ export function Gauge(props: { label: string; value: number | undefined; max: nu
       <div className={`bar ${cls}`}>
         <i style={{ width: `${frac * 100}%` }} />
       </div>
-      <span style={{ textAlign: "right" }}>
+      <span className="u-text-align-right">
         {props.value === undefined ? "----" : props.value.toFixed(props.value < 100 ? 1 : 0)}
         {props.unit ? ` ${props.unit}` : ""}
       </span>

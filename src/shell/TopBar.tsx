@@ -70,8 +70,7 @@ function CraftBox({ onOpen }: { onOpen: () => void }) {
   const canChoose = useSession((s) => !!s.links[KRPC]);
   return (
     <button
-      className="screen craft-box"
-      style={{ fontSize: 17, padding: "4px 10px", minWidth: 220 }}
+      className="screen craft-box u-font-size-17px u-padding-4px_10px u-min-width-220px"
       onClick={onOpen}
       title={canChoose ? "Choose which craft this browser follows" : "Turn on kRPC in the LINK dialog to follow other craft"}
     >
@@ -94,7 +93,7 @@ function LinkLamps() {
   const main = Object.values(links).find((l) => l.fallback);
   return (
     <>
-      <div style={{ width: 92 }}>
+      <div className="u-width-92px">
         <Lamp
           label={!linkOk ? "LOS" : code === 0 ? "AOS" : (SIGNAL_TEXT[code] ?? "SIG")}
           on
@@ -106,7 +105,7 @@ function LinkLamps() {
       {Object.values(links)
         .filter((l) => !l.fallback)
         .map((l) => (
-          <div key={l.id} style={{ width: 76 }}>
+          <div key={l.id} className="u-width-76px">
             <Lamp label={l.label.toUpperCase()} on color={l.state === "open" ? "green" : l.state === "connecting" || l.state === "reconnecting" ? "amber" : "red"} blink={l.state !== "open"} title={`${l.label} link ${l.state}`} />
           </div>
         ))}

@@ -31,7 +31,7 @@ export function ConnectDialog({ onClose }: { onClose: () => void }) {
           TELEMACHUS — KSP HOST : PORT
           <input autoFocus value={host} onChange={(e) => setHost(e.target.value)} placeholder="localhost:8085" />
         </label>
-        <p className="dim" style={{ margin: 0, fontSize: 12, lineHeight: 1.4 }}>
+        <p className="dim u-margin-0 u-font-size-12px u-line-height-1_4">
           CONNECTS TO ws://HOST:PORT/datalink. FOR A REMOTE PC, SET IPADDRESS IN TELEMACHUS config.xml (DEFAULT 0.0.0.0) AND OPEN PORT 8085.
           A VESSEL MUST CARRY A TELEMACHUS ANTENNA THAT IS POWERED AND ACTIVE.
         </p>

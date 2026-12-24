@@ -47,7 +47,7 @@ export function ManeuverNodesPanel() {
                 <td>{fmtDuration(now !== undefined ? n.ut - now : undefined)}</td>
                 <td>{fmtNum(Math.hypot(...n.dv), 1)}</td>
                 <td>{r ? `${r.ap === Infinity ? "ESC" : fmtDist(r.ap).join("")} / ${fmtDist(r.pe).join("")}` : "----"}</td>
-                <td style={{ whiteSpace: "nowrap" }}>
+                <td className="u-white-space-nowrap">
                   <button type="button" className="pb" style={btn} title="Load it into MANEUVER PLANNING to change it" onClick={() => drafts.edit(n.index, n)}>
                     {n.index === editing ? "EDITING" : "EDIT"}
                   </button>{" "}
