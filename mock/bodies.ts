@@ -23,7 +23,12 @@ const ORBITS: Record<string, [string, number, number, number, number, number, nu
   Pol: ["Jool", 179890000, 0.171, 4.25, 15, 2, 0.9],
   Eeloo: ["Sun", 90118820000, 0.26, 6.15, 260, 50, 3.14],
 };
-const GM: Record<string, number> = { Sun: 1.1723328e18, Kerbin: 3.5316e12, Eve: 8.1717302e12, Duna: 3.0136321e11, Jool: 2.82528e14 };
+/** Stock gravitational parameters (m³/s²). */
+const GM: Record<string, number> = {
+  Sun: 1.1723328e18, Moho: 1.6860938e11, Eve: 8.1717302e12, Gilly: 8289449.8, Kerbin: 3.5316e12, Mun: 6.5138398e10, Minmus: 1.7658e9,
+  Duna: 3.0136321e11, Ike: 1.8568369e10, Dres: 2.1484489e10, Jool: 2.82528e14, Laythe: 1.962e12, Vall: 2.074815e11, Tylo: 2.82528e12,
+  Bop: 2.4868349e9, Pol: 7.2170208e8, Eeloo: 7.4410815e10,
+};
 
 export const mockGM = (name: string) => GM[name] ?? 1e10;
 export const mockBody = (name: string) => BODIES[name === "Sun" ? "Kerbol" : name];

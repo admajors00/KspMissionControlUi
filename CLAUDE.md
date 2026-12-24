@@ -97,6 +97,7 @@ Keep logic in pure, tested modules (`shared/config/model.ts`, `shared/ops/roles.
   - Name tags need the **KSPCommunityPartModules** or **kOS** mod, and the user has neither. Without one, kRPC throws on `Part.tag`; the reader catches that once and stops asking.
   - Kerbalism titles contain hidden rich text (`<size=1><color=#00000000>07</color></size>…`), which `cleanTitle()` strips.
 - **Maps:** FIDO's 3D orbit map and RETRO's ground track map share the orbit geometry (`shared/domain/orbit.ts`), the craft choices (`core/links/craftChoice.ts`), the check list (`ui/CheckList.tsx`) and the label placer (`ui/canvasLabels.ts`). The ground track map reads terrain heights and biomes through `SurfaceDirectory` (`CelestialBody.bedrockHeight` and `biomeAt` on a 3° grid, plus a finer close-up around the landing point) and keeps each body's grids in localStorage (`mc.terrain.<body>@<radius>`, `mc.biomes.<body>@<radius>`), keyed by radius so planet packs that reuse a stock name don't share a map.
+- **SOI changes on the 3D map** are predicted in the browser (`fido/trajectory.ts`), not read from KSP: drafts aren't in the game yet, and kRPC-only setups need it too. SOI radii come from each body's `mu` (`BodyInfo.mu`: `b.o.gravParameter[i]` in Telemachus, despite the `o.`) as KSP works them out. `fido/flightScene.ts` places the patches: round the craft's own body where it is now, a whole closed orbit round another body where that body will be, anything else following its body as it moves.
 - **Mods other than Telemachus are optional** (CODE_STANDARDS §6). A module that can't work without kRPC or a mod declares it in `requires`. Controls whose command needs a missing mod (`mj.` → MechJeb, `modForCommand` in `core/api/mods.ts`) are disabled with the reason as a tooltip (`useMissingMod`). A keyboard scheme can refuse to arm (`ControlScheme.unavailable()`). Test it with `MOCK_MECHJEB=0 npm run mock` and with kRPC or JRTI turned off under LINK.
 - **kRPC call volume:** kRPC answers on the game's own thread, so every call costs frame time. Lists many readers want (craft, bodies) go through one `SharedRequest` (`core/lib/shared.ts`). The parts reader does a full read every 4th poll and only amounts in between.
 - **Mission log:** the hub sends it as its own append-only `events` message (`reset` when what a browser may see changes) and skips state messages that haven't changed. Never put the log back into the state messages.
@@ -123,7 +124,8 @@ Everything above was tested against the mock, not KSP. Check these in a real fli
 3. Decoupler crossfeed event names ("Enable Crossfeed" / "Disable Crossfeed").
 4. Part-to-part transfers (`ResourceTransfer.start`).
 5. Kerbalism radiation and stress aren't exposed to kRPC, so SURGEON can't show them.
-6. The ground track map: `Vessel.flight().latitude/longitude` for craft far from the active one, how long the first map of a body takes (7,200 `bedrockHeight` and 7,200 `biomeAt` calls), and whether `WaypointManager.waypoints` lists both contract and player waypoints.
+6. SOI predictions on the 3D map against KSP's own patched conics (an encounter, a flyby, an escape), and that `b.o.gravParameter` reads the same for every body.
+7. The ground track map: `Vessel.flight().latitude/longitude` for craft far from the active one, how long the first map of a body takes (7,200 `bedrockHeight` and 7,200 `biomeAt` calls), and whether `WaypointManager.waypoints` lists both contract and player waypoints.
 
 ## Housekeeping
 

@@ -10,6 +10,8 @@ const RAD = Math.PI / 180;
 export interface OrbitMark {
   label: "Ap" | "Pe" | "AN" | "DN";
   pos: Vec3;
+  /** Where on the orbit (true anomaly). */
+  ta: number;
 }
 
 /** Apsides, and where the orbit crosses the equator (when it's tilted enough to say). */
@@ -17,7 +19,7 @@ export function orbitMarks(o: Elements): OrbitMark[] {
   const marks: OrbitMark[] = [];
   const add = (label: OrbitMark["label"], ta: number) => {
     // an escape trajectory never reaches the points beyond its asymptotes
-    if (1 + o.ecc * Math.cos(ta * RAD) > 0.05) marks.push({ label, pos: positionAt(o, ta) });
+    if (1 + o.ecc * Math.cos(ta * RAD) > 0.05) marks.push({ label, pos: positionAt(o, ta), ta });
   };
   if (o.ecc > 0.001) add("Pe", 0);
   if (o.ecc > 0.001 && o.ecc < 1) add("Ap", 180);

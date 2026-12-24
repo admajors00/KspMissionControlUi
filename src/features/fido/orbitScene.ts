@@ -11,6 +11,9 @@ import type { MapItem, OrbitScene } from "./OrbitMapCanvas";
 import { orbitMarks, surfacePoint, viewExtent } from "./orbit3d";
 import { type Approach, LOOKAHEAD_LAPS } from "./rendezvous";
 import { type MapPrefs, bodyPositions, placeOrbit, spinAt } from "./systemMap";
+import { placeFlight } from "./flightScene";
+import { trajectory } from "./trajectory";
+import { meanAnomaly } from "../../../shared/domain/kepler";
 import type { FlightPlan } from "./useFlightPlan";
 
 const TARGET_COLOR = "#ff6fd8";
@@ -106,26 +109,55 @@ export function orbitScene(i: OrbitSceneInput): OrbitSceneResult {
     if (p) items.push({ ...p, kind: "craft", label: target.name, color: TARGET_COLOR });
   }
   const legs = orbit && plan.orbit && plan.now !== undefined ? planLegs(plan.orbit, i.nodes, plan.now) : [];
-  const isDraft = (l: { ut: number }) => i.draft?.ut === l.ut;
   const approach = tOrbit && plan.inOrbit && target.inOrbit && plan.orbit && plan.now !== undefined ? i.approach(plan.orbit, legs, tOrbit, plan.now) : undefined;
   const crossing = orbit && tOrbit ? relativeNodes(orbit, elementsAt(tOrbit, ut)) : undefined;
 
   const mine = orbit ? positionAt(orbit, orbit.ta) : prefs.mine && located ? surfacePoint(lat, lon, homeSpin, homeRadius) : undefined;
-  const path = orbit && from && orbitPath(orbit, homeRadius).map(shift);
-  const plans = from ? legs.map((l) => ({ path: orbitPath(elementsAt(l.after, l.ut), homeRadius).map(shift), draft: isDraft(l) })) : [];
+  // The path ahead, cut where it changes sphere of influence, through each node
+  const flight =
+    orbit && plan.orbit && plan.now !== undefined && body !== undefined
+      ? placeFlight(trajectory(plan.orbit, plan.now, i.nodes, bodies), { bodies, centre, body, from, now: plan.now, radiusOf, draftUt: i.draft?.ut })
+      : undefined;
+  const path = flight?.orbit ?? (orbit && from && orbitPath(orbit, homeRadius).map(shift));
+  const plans = flight?.plans ?? [];
   const reach = (p: Vec3) => Math.hypot(...p);
-  const everything = Math.max(bodyRadius * 1.25, ...items.flatMap((x) => [x.pos, ...x.path]).map(reach), ...(path ?? []).map(reach), ...plans.flatMap((p) => p.path).map(reach));
+  const everything = Math.max(
+    bodyRadius * 1.25,
+    ...items.flatMap((x) => [x.pos, ...x.path]).map(reach),
+    ...(path ?? []).map(reach),
+    ...plans.flatMap((p) => p.path).map(reach),
+    ...(flight?.coast ?? []).flat().map(reach),
+    ...(flight?.ghosts ?? []).map((g) => reach(g.pos) + g.radius),
+  );
+  // What the view is sized to. Planned orbits and the craft chosen from the list are left out, so drawing up a burn or
+  // ticking a craft never zooms the map: FIT ALL takes them in.
+  const bodiesShown = items.filter((x) => x.kind === "body").flatMap((x) => [x.pos, ...x.path]);
+  const extent =
+    centred && prefs.mine && (orbit || located)
+      ? viewExtent(orbit, bodyRadius)
+      : Math.max(bodyRadius * 1.25, ...bodiesShown.map(reach), ...(path ?? []).map(reach), ...(mine && from ? [reach(shift(mine))] : []));
   const marks = orbit && centred ? orbitMarks(orbit).filter((m) => !crossing || (m.label !== "AN" && m.label !== "DN")) : [];
-  if (orbit && centred && crossing) marks.push({ label: "AN", pos: positionAt(orbit, crossing.an) }, { label: "DN", pos: positionAt(orbit, crossing.dn) });
+  if (orbit && centred && crossing) marks.push({ label: "AN", pos: positionAt(orbit, crossing.an), ta: crossing.an }, { label: "DN", pos: positionAt(orbit, crossing.dn), ta: crossing.dn });
+  /** The craft gets there before it leaves the orbit. */
+  const flown = (ta: number) => {
+    if (!flight || flight.leaves === Infinity || !plan.orbit || plan.now === undefined) return true;
+    const o = plan.orbit;
+    let ahead = meanAnomaly(o.ecc, ta) - (o.m0 + (plan.now - o.ut) * o.motion);
+    if (o.ecc < 1) ahead = ((ahead % 360) + 360) % 360;
+    return ahead >= 0 && ahead / o.motion <= flight.leaves;
+  };
   const scene: OrbitScene = {
     bodyName: centre,
     bodyRadius,
     atmosphere: mid?.atmosphere ?? (centred ? table?.atmo : undefined),
     spin,
     orbit: path,
-    marks: marks.filter((m) => reach(m.pos) > bodyRadius),
+    marks: marks.filter((m) => reach(m.pos) > bodyRadius && flown(m.ta)),
     plans,
-    nodes: from ? legs.map((l) => ({ pos: shift(l.pos), label: isDraft(l) ? "DRAFT" : "NODE", draft: isDraft(l) })) : [],
+    coast: flight?.coast ?? [],
+    nodes: flight?.nodes ?? [],
+    ghosts: flight?.ghosts ?? [],
+    changes: flight?.changes ?? [],
     approach:
       approach && from
         ? { craft: shift(approach.craft), target: shift(approach.target), label: `CA ${fmtDist(approach.distance).join(" ")}`, close: approach.distance < APPROACH_CLOSE }
@@ -137,7 +169,7 @@ export function orbitScene(i: OrbitSceneInput): OrbitSceneResult {
         : undefined,
     landmarks: centre === KSC.body ? [{ label: KSC.name, lat: KSC.lat, lon: KSC.lon }] : [],
     items,
-    extent: centred && prefs.mine && (orbit || located) ? Math.max(viewExtent(orbit, bodyRadius), ...plans.flatMap((p) => p.path).map(reach)) : everything,
+    extent,
     everything,
   };
 
@@ -148,6 +180,7 @@ export function orbitScene(i: OrbitSceneInput): OrbitSceneResult {
     prefs.mine && !from && body !== undefined ? `CRAFT IS AT ${body.toUpperCase()}` : "",
     i.chosen.length > onMap ? `${i.chosen.length - onMap} CRAFT NOT ON THIS MAP` : "",
     target && orbit && !target.sameBody ? `TARGET ${target.name.toUpperCase()} GOES ROUND ANOTHER BODY` : "",
+    ...(flight?.notes ?? []),
     tOrbit ? `REL INC ${relativeInclination(orbit, tOrbit).toFixed(1)}°` : "",
     approach && plan.now !== undefined ? `CLOSEST ${fmtDist(approach.distance).join(" ")} IN ${fmtDuration(approach.ut - plan.now)}` : "",
     tOrbit && plan.inOrbit && target.inOrbit && !approach ? `NO PASS WITHIN ${LOOKAHEAD_LAPS} ORBITS` : "",

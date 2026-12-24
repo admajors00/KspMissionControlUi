@@ -15,7 +15,7 @@ export class TelemachusBodies implements OrbitDirectory {
     const n = Number((await readOnce(this.link, ["b.number"], this.timeoutMs))["b.number"]);
     if (!Number.isInteger(n) || n <= 0) return [];
     const all = Array.from({ length: Math.min(n, 200) }, (_, i) => i);
-    const about = await this.read(all, ["name", "referenceBody", "radius", "maxAtmosphere", "rotationPeriod", "rotationAngle"]);
+    const about = await this.read(all, ["name", "referenceBody", "radius", "maxAtmosphere", "rotationPeriod", "rotationAngle", "o.gravParameter"]);
     const name = (i: number, key = "name") => String(about.text(i, key) ?? "");
     // The star goes round nothing: asking for its orbit only gets errors
     const orbiting = all.filter((i) => name(i, "referenceBody") && name(i, "referenceBody") !== name(i));
@@ -38,6 +38,8 @@ export class TelemachusBodies implements OrbitDirectory {
           rotation: about.num(i, "rotationPeriod"),
           spin: angle === undefined ? undefined : { ut: about.ut, angle },
           orbit: orbiting.includes(i) ? orbitOf(i) : null,
+          // the body's own gravity, despite the "o." (the star's too)
+          mu: about.num(i, "o.gravParameter") || undefined,
         },
       ];
     });

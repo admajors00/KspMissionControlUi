@@ -129,6 +129,7 @@ describe("kRPC integration", () => {
     expect(body("Minmus").orbit).toMatchObject({ body: "Kerbin", sma: 47000000 });
     expect(body("Minmus").orbit!.inc).toBeCloseTo(6, 6);
     expect(body("Kerbin")).toMatchObject({ radius: 600000, atmosphere: 70000 });
+    expect(body("Mun").mu! / 6.5138398e10).toBeCloseTo(1, 5); // a float in kRPC
 
     const relay = (await link.listCraft()).find((c) => c.name === "Relay Sat 1")!;
     const orbits = await link.orbits.craftOrbits!([relay.id, "999999"]);

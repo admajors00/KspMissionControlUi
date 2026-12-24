@@ -1,6 +1,5 @@
-import { useState } from "react";
 import type { BodyInfo, CraftInfo } from "../../core/links/types";
-import { CheckList, CheckRow, ChipRow } from "../../ui/CheckList";
+import { CheckRow, ChipRow, DropList } from "../../ui/CheckList";
 import { chosenCraft, toggleCraft } from "../../core/links/craftChoice";
 import { craftColor } from "./orbitScene";
 import { type MapPrefs, bodyTree } from "./systemMap";
@@ -19,7 +18,6 @@ export function MapControls(props: {
   canList: boolean;
 }) {
   const { prefs, onChange, bodies, craft, name, home, canList } = props;
-  const [open, setOpen] = useState(false);
   const chosen = chosenCraft(prefs.craft, craft);
   const shown = chosen.length + (prefs.mine ? 1 : 0);
   return (
@@ -37,12 +35,7 @@ export function MapControls(props: {
         <button type="button" className={`chip ${prefs.bodies ? "on" : ""}`} aria-pressed={prefs.bodies} onClick={() => onChange({ bodies: !prefs.bodies })}>
           BODIES
         </button>
-        <button type="button" className={`chip ${open ? "on" : ""}`} aria-expanded={open} onClick={() => setOpen(!open)}>
-          {`CRAFT (${shown}) ${open ? "▴" : "▾"}`}
-        </button>
-      </ChipRow>
-      {open && (
-        <CheckList label="Craft on the map">
+        <DropList chip={`CRAFT (${shown})`} label="Craft on the map">
           <CheckRow color="#33ff66" checked={prefs.mine} onToggle={() => onChange({ mine: !prefs.mine })} name={name || "THIS CRAFT"} detail="CURRENT CRAFT" />
           {craft.map((c) => (
             <CheckRow
@@ -62,8 +55,8 @@ export function MapControls(props: {
               <button type="button" className="chip" onClick={() => onChange({ craft: [] })}>NONE</button>
             </div>
           )}
-        </CheckList>
-      )}
+        </DropList>
+      </ChipRow>
     </>
   );
 }
