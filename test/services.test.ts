@@ -7,7 +7,7 @@ import { flightControl } from "../src/features/guido/FlightControl";
 import { FEATURES } from "../src/features/index";
 import { driveControl } from "../src/features/rover/DriveControl";
 import { tripRecorder } from "../src/features/rover/TripRecorder";
-import { fakeServices } from "./fakes";
+import { fakeServices, openKrpc } from "./fakes";
 
 const flush = () => new Promise<void>((r) => queueMicrotask(() => queueMicrotask(() => r())));
 const asRole = (role: string): Partial<PublicState> => ({ roles: DEFAULT_ROLES, roster: [{ id: "C1", name: "Jeb", role }] as PublicState["roster"] });
@@ -100,6 +100,7 @@ describe("keyboard control", () => {
     s.keyboard.register(flightControl(s));
     s.keyboard.register(driveControl(s));
     const k = keyboard();
+    openKrpc(s);
     s.keyboard.arm("drive");
     const detach = s.keyboard.attach(k.target);
     k.down("w");
@@ -116,6 +117,17 @@ describe("keyboard control", () => {
     k.down("Escape");
     expect(s.keyboard.store.getState().armed).toBe(false);
     detach();
+  });
+
+  it("won't arm a scheme that can't run, and says why", () => {
+    const { services: s } = fakeServices();
+    s.keyboard.register(flightControl(s));
+    s.keyboard.register(driveControl(s));
+    s.keyboard.arm("drive");
+    expect(s.keyboard.store.getState().armed).toBe(false);
+    expect(s.log.store.getState().entries.at(-1)?.text).toContain("DRIVING NEEDS THE KRPC LINK");
+    s.keyboard.arm("flight");
+    expect(s.keyboard.store.getState().armed).toBe(true);
   });
 
   it("holds the brake while B is down and cancels cruise", async () => {

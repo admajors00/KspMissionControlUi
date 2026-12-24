@@ -82,11 +82,16 @@ export function joinHub(s: Services): void {
 /** Every mod Telemachus can report, all installed. */
 export const ALL_MODS = { far: true, mechjeb: true, scansat: true, rpm: true, realchute: true, kos: true, vesselview: true, astrogator: true, principia: true, kerbalism: true };
 
+/** As if the kRPC link were switched on and open (no real link behind it). */
+export function openKrpc(s: Services): void {
+  const krpc = { id: KRPC, label: "KRPC", state: "open" as const, error: null, fallback: false };
+  s.session.store.setState((st) => ({ links: { ...st.links, [KRPC]: krpc } }));
+}
+
 /** Everything a module can require: the hub joined as the all-permissions role, kRPC open and every mod installed. */
 export function meetEverything(s: Services): void {
   joinHub(s);
-  const krpc = { id: KRPC, label: "KRPC", state: "open" as const, error: null, fallback: false };
-  s.session.store.setState((st) => ({ links: { ...st.links, [KRPC]: krpc } }));
+  openKrpc(s);
   s.telemetry.receive({ [K.mods]: ALL_MODS });
 }
 

@@ -3,7 +3,9 @@ import { defineService } from "../../app/services";
 import { CMD, K } from "../../core/api/keys";
 import { action, asBool, asNumber } from "../../core/api/protocol";
 import type { KeyValueStore } from "../../core/lib/storage";
+import { KRPC } from "../../core/links/ids";
 import type { CommandSink } from "../../core/links/types";
+import { linkState } from "../../core/services/GameSession";
 import type { CommandLog } from "../../core/services/CommandLog";
 import type { CommandService } from "../../core/services/CommandService";
 import type { ControlScheme, HeldKeys } from "../../core/services/KeyboardControl";
@@ -43,6 +45,8 @@ export class DriveControl implements ControlScheme {
     private readonly telemetry: Pick<TelemetryCache, "value">,
     private readonly log: Pick<CommandLog, "add">,
     private readonly storage: KeyValueStore,
+    /** Is the kRPC link open? Telemachus can't drive wheels, so the scheme needs it. */
+    private readonly krpcOpen: () => boolean,
   ) {
     const saved = Number(storage.get(LIMIT_KEY));
     this.store = createStore<DriveState>(() => ({
@@ -52,6 +56,10 @@ export class DriveControl implements ControlScheme {
       output: NEUTRAL,
       brakeHeld: false,
     }));
+  }
+
+  unavailable() {
+    return this.krpcOpen() ? undefined : "DRIVING NEEDS THE KRPC LINK";
   }
 
   status() {
@@ -145,4 +153,4 @@ export class DriveControl implements ControlScheme {
   }
 }
 
-export const driveControl = defineService((s) => new DriveControl(s.session, s.commands, s.telemetry, s.log, s.storage));
+export const driveControl = defineService((s) => new DriveControl(s.session, s.commands, s.telemetry, s.log, s.storage, () => linkState(s.session.store.getState(), KRPC) === "open"));

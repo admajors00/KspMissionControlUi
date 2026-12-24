@@ -12,6 +12,9 @@ export function TopBar(props: { onConn: () => void; onCraft: () => void; onRole:
   const { canCommand } = useSignal();
   const editing = useLayout((s) => s.editing);
   const keysArmed = useKeyboard((s) => s.armed);
+  // the last scheme used is the one KEYS arms; driving can't run without kRPC
+  const scheme = useKeyboard((s) => s.scheme);
+  const blocked = useSession(() => keyboard.scheme(scheme)?.unavailable?.());
   return (
     <header className="topbar">
       <Brand />
@@ -28,9 +31,9 @@ export function TopBar(props: { onConn: () => void; onCraft: () => void; onRole:
           lit={keysArmed}
           tone="red"
           face={keysArmed ? "red" : undefined}
-          disabled={!canCommand && !keysArmed}
+          disabled={(!canCommand || !!blocked) && !keysArmed}
           onPress={() => (keysArmed ? keyboard.disarm() : keyboard.arm())}
-          title="Keyboard flight control: W/S pitch, A/D yaw, Q/E roll, I/K J/L H/N translate, Caps Lock fine, Esc safes"
+          title={blocked ?? "Keyboard control: W/S pitch, A/D yaw, Q/E roll, I/K J/L H/N translate (driving: W/S A/D B C), Caps Lock fine, Esc safes"}
         />
         <PushButton label="LINK" onPress={props.onConn} />
         <PushButton label="LAYOUT" lit={editing} tone="amber" onPress={() => layout.setEditing(!editing)} title="Edit tabs and panels: add, move, resize, group, copy; roles and the default layout" />

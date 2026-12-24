@@ -21,6 +21,8 @@ export interface ControlScheme {
   readonly keys: ReadonlySet<string>;
   /** Log line when armed. */
   readonly armedText: string;
+  /** Why it can't run now ("NEEDS KRPC"), or undefined when it can. Checked when arming. */
+  unavailable?(): string | undefined;
   /** The scheme's own state, so the status bar can follow `status`. */
   readonly store: Pick<StoreApi<unknown>, "getState" | "getInitialState" | "subscribe">;
   /** Extra text for the status bar while armed, e.g. "FBW". */
@@ -62,6 +64,9 @@ export class KeyboardControl {
     this.schemes.set(scheme.id, scheme);
     if (!this.store.getState().scheme) this.store.setState({ scheme: scheme.id });
   }
+  scheme(id: string): ControlScheme | undefined {
+    return this.schemes.get(id);
+  }
   current(): ControlScheme | undefined {
     return this.schemes.get(this.store.getState().scheme);
   }
@@ -72,6 +77,11 @@ export class KeyboardControl {
     if (!next) return;
     if (!this.gate.mayCommand()) {
       this.log.add("sys", "KEYBOARD CONTROL REFUSED: THIS ROLE MAY NOT COMMAND");
+      return;
+    }
+    const why = next.unavailable?.();
+    if (why) {
+      this.log.add("sys", `KEYBOARD CONTROL REFUSED: ${why}`);
       return;
     }
     const { armed, scheme } = this.store.getState();
